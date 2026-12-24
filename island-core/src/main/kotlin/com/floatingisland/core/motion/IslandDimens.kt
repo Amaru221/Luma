@@ -1,0 +1,199 @@
+package com.floatingisland.core.motion
+
+import com.floatingisland.core.model.AppSearchItem
+import com.floatingisland.core.model.BarcodeItem
+import com.floatingisland.core.model.ChargingItem
+import com.floatingisland.core.model.FlashlightItem
+import com.floatingisland.core.model.IdleItem
+import com.floatingisland.core.model.IslandItem
+import com.floatingisland.core.model.MusicItem
+import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NotesItem
+import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.QuickControlsItem
+import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.TimerItem
+import com.floatingisland.core.model.TransferItem
+import com.floatingisland.core.model.VolumeItem
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Geometry tokens in dp. Initial values are calibrated against the SmartIsland showcase captured at
+ * 360x640 (30 fps) and the Material Capsules store frames; every value is tuned by the visual iteration
+ * loop (emulator screen recording -> measured bounding boxes -> token adjustment).
+ */
+object IslandDimens {
+    // Compact pill
+    const val COMPACT_HEIGHT = 34f
+    const val COMPACT_RADIUS = COMPACT_HEIGHT / 2f
+    const val COMPACT_MIN_WIDTH = 64f
+
+    // Expanded card
+    const val EXPANDED_MARGIN_H = 8f
+    const val EXPANDED_MAX_WIDTH = 408f
+    const val EXPANDED_MIN_WIDTH = 260f
+    const val EXPANDED_RADIUS = 36f
+
+    // Shared shell tokens
+    const val CARD_PADDING = 18f
+    const val TOP_MARGIN = 8f
+    const val ICON_BUBBLE = 44f
+    const val LARGE_ACTION = 46f
+
+    fun expandedWidth(screenWidthDp: Float): Float =
+        min(screenWidthDp - EXPANDED_MARGIN_H * 2f, EXPANDED_MAX_WIDTH).coerceAtLeast(EXPANDED_MIN_WIDTH)
+
+    /** Width of the black capsule while collapsed, content aware. */
+    fun compactWidth(item: IslandItem): Float = when (item) {
+        is com.floatingisland.core.model.CallItem -> 96f
+        is com.floatingisland.core.model.TailscaleItem -> 96f
+        is MusicItem -> 100f
+        is ChargingItem -> 90f
+        is FlashlightItem -> 92f
+        is NotificationItem -> 118f
+        is RecordingItem -> 104f
+        is TimerItem -> 92f
+        is VolumeItem -> 96f
+        is QuickControlsItem -> 92f
+        is BarcodeItem -> 98f
+        is TransferItem -> 104f
+        is NotesItem -> 92f
+        is NavigationItem -> 100f
+        is AppSearchItem -> 96f
+        is IdleItem -> 90f
+    }
+
+    /** Size of the animated tick drawn on the right side of every alert pulse. */
+    const val ALERT_TICK_SIZE = 20f
+
+    /** Horizontal space reserved on the right wing for the animated tick (tick + small gap). */
+    const val ALERT_TICK_ZONE = 22f
+
+    /**
+     * Width of an alert pulse pill. Every alert carries the animated tick on its right side, so the width
+     * adds the tick zone; status pulses (no title) only hold the icon + spacer + tick.
+     */
+    fun alertWidth(title: String): Float =
+        if (title.isEmpty()) 104f else (64f + title.length * 6.9f + 14f).coerceIn(136f, 252f)
+
+    /** Height of the expanded card. */
+    fun expandedHeight(item: IslandItem): Float = when (item) {
+        is com.floatingisland.core.model.CallItem -> 172f
+        is com.floatingisland.core.model.TailscaleItem -> 160f
+        is MusicItem -> 204f
+        is ChargingItem -> 176f
+        is FlashlightItem -> 148f
+        is NotificationItem -> 142f
+        is RecordingItem -> 144f
+        is TimerItem -> 144f
+        is VolumeItem -> 156f
+        is QuickControlsItem -> 196f
+        is BarcodeItem -> 164f
+        is TransferItem -> 148f
+        is NotesItem -> 212f
+        is NavigationItem -> 152f
+        is AppSearchItem -> 176f
+        is IdleItem -> 232f
+    }
+
+    // Card stack shown under the expanded active card: every queued item is listed so tapping the pill
+    // reveals all active pills below the expanded card.
+    const val STACK_MINI_HEIGHT = 46f
+    /** Vertical air between the active card and each stacked pill widget (they are separate widgets). */
+    const val STACK_GAP = 8f
+    const val STACK_TOP_GAP = 8f
+    const val STACK_BOTTOM_PAD = 8f
+    const val STACK_INSET_H = 8f
+
+    /** Extra height added to the expanded shell for [queueSize] queued items (all of them are shown). */
+    fun stackExtraHeight(queueSize: Int): Float {
+        if (queueSize <= 0) return 0f
+        return STACK_TOP_GAP + queueSize * STACK_MINI_HEIGHT + (queueSize - 1) * STACK_GAP + STACK_BOTTOM_PAD
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // Camera hole fit: the capsule wraps the front camera punch-hole with content on both wings and a
+    // black "camera crown" above expanded cards. Nothing is ever drawn behind the camera.
+    // ------------------------------------------------------------------------------------------------
+
+    /** Calibrated default hole size (dp); the user fine-tunes width/height in Island settings. */
+    const val CAMERA_HOLE_DEFAULT = 22f
+    const val CAMERA_HOLE_MIN = 10f
+    const val CAMERA_HOLE_MAX_WIDTH = 48f
+    const val CAMERA_HOLE_MAX_HEIGHT = 30f
+
+    /** Vertical distance from the capsule top to the hole centre (the capsule is centred on the cutout). */
+    const val CAMERA_HOLE_TOP = COMPACT_HEIGHT / 2f
+
+    /** Outer horizontal padding of the hole-aware capsule (hugging the camera hole). */
+    const val CAMERA_HOLE_EDGE_PAD = 3f
+
+    /** Usable content width of each wing (left / right of the hole); compact by design. */
+    const val CAMERA_HOLE_WING_WIDTH = 29f
+
+    /** Gap between the hole edge and the wing content so text never touches the camera. */
+    const val CAMERA_HOLE_CLEARANCE = 2f
+
+    /** Gap between the hole bottom and the card content (top clearance inside an expanded card). */
+    const val CAMERA_HOLE_CARD_GAP = 6f
+
+    /** Smallest top padding used by the expanded cards; [cardHoleTopInset] is measured from here. */
+    const val CAMERA_HOLE_CARD_BASE_PAD = 13f
+
+    /** Extra width the hole adds to a capsule: both wings + outer pads + clearances = 68 dp. */
+    const val CAMERA_HOLE_EXTRA_WIDTH =
+        2f * (CAMERA_HOLE_EDGE_PAD + CAMERA_HOLE_WING_WIDTH + CAMERA_HOLE_CLEARANCE)
+
+    /** Clamps the hole width to the supported calibration range. */
+    fun clampHoleWidth(holeWidthDp: Float): Float = holeWidthDp.coerceIn(CAMERA_HOLE_MIN, CAMERA_HOLE_MAX_WIDTH)
+
+    /** Clamps the hole height to the supported calibration range. */
+    fun clampHoleHeight(holeHeightDp: Float): Float = holeHeightDp.coerceIn(CAMERA_HOLE_MIN, CAMERA_HOLE_MAX_HEIGHT)
+
+    /**
+     * Width of the compact capsule wrapping the hole: wings + clearance + hole + clearance + wings.
+     * Every item gets the same compact capsule (hole + 90 dp = 112 dp with a 22 dp hole).
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun compactWidthWithHole(item: IslandItem, holeWidthDp: Float): Float =
+        clampHoleWidth(holeWidthDp) + CAMERA_HOLE_EXTRA_WIDTH
+
+    /**
+     * Width of an alert pulse pill around the hole. Both wings are symmetric about the hole: the icon sits
+     * on the left wing and the title + animated tick on the right wing. Status pulses (empty title) only
+     * need the icon on the left wing and the tick on the right wing, so they are the compact capsule width.
+     */
+    fun alertWidthWithHole(title: String, holeWidthDp: Float, maxWidthDp: Float = Float.MAX_VALUE): Float {
+        val hole = clampHoleWidth(holeWidthDp)
+        val titleW = title.length * 6.9f + 10f
+        val wing = if (title.isEmpty()) {
+            CAMERA_HOLE_WING_WIDTH
+        } else {
+            max(CAMERA_HOLE_WING_WIDTH, titleW + ALERT_TICK_ZONE)
+        }
+        val raw = hole + 2f * (CAMERA_HOLE_EDGE_PAD + wing + CAMERA_HOLE_CLEARANCE)
+        val minWidth = hole + CAMERA_HOLE_EXTRA_WIDTH
+        // Never wider than the screen (minus side margins): long alert titles are ellipsized inside the wings
+        // instead of pushing the pill off both edges of the display.
+        return min(raw, maxWidthDp).coerceAtLeast(minWidth)
+    }
+
+    /** X offset (dp from the capsule left edge) where the centred hole starts. */
+    fun holeLeftInCapsule(capsuleWidthDp: Float, holeWidthDp: Float): Float =
+        ((capsuleWidthDp - clampHoleWidth(holeWidthDp)) / 2f).coerceAtLeast(0f)
+
+    /**
+     * Extra top padding injected into the content of an expanded card so text/icons never sit behind the
+     * camera hole. The card itself fills the whole shell from the top (no black strip): its background
+     * reaches the shell top and only its content is pushed down by this inset. 21 dp at the default
+     * 22 dp hole (hole bottom 28 dp + 6 dp gap − 13 dp base card padding).
+     */
+    fun cardHoleTopInset(holeHeightDp: Float): Float =
+        (CAMERA_HOLE_TOP + clampHoleHeight(holeHeightDp) / 2f + CAMERA_HOLE_CARD_GAP - CAMERA_HOLE_CARD_BASE_PAD)
+            .coerceAtLeast(0f)
+
+    /** Total expanded shell height when the camera hole is respected: full-bleed card + content inset. */
+    fun expandedHeightWithHole(item: IslandItem, holeHeightDp: Float): Float =
+        expandedHeight(item) + cardHoleTopInset(holeHeightDp)
+}

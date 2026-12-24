@@ -1,0 +1,129 @@
+package com.floatingisland.app.island
+
+import com.floatingisland.core.machine.IslandIntent
+import com.floatingisland.core.machine.IslandReducer
+import com.floatingisland.core.machine.IslandState
+import com.floatingisland.core.machine.TimeoutKind
+import com.floatingisland.core.model.AppSearchItem
+import com.floatingisland.core.model.BarcodeItem
+import com.floatingisland.core.model.ChargingItem
+import com.floatingisland.core.model.FlashlightItem
+import com.floatingisland.core.model.IdleItem
+import com.floatingisland.core.model.IslandItem
+import com.floatingisland.core.model.MusicItem
+import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NotesItem
+import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.QuickControlsItem
+import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.TimerItem
+import com.floatingisland.core.model.TransferItem
+import com.floatingisland.core.model.VolumeItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Single writer around the pure [IslandReducer]. Serialises intents through a channel (so two gestures in
+ * the same frame can never race) and owns the hold / auto-collapse timers.
+ */
+class IslandCoordinator(private val scope: CoroutineScope) {
+
+    private val _state = MutableStateFlow<IslandState>(IslandState.Hidden)
+    val state: StateFlow<IslandState> = _state.asStateFlow()
+
+    private val intents = Channel<IslandIntent>(Channel.UNLIMITED)
+    private var timerJob: Job? = null
+    private var timerKey: String? = null
+
+    /** Demo keeps cards open while exploring; the overlay turns this on. */
+    var autoCollapseEnabled: Boolean = false
+
+    /** When > 0 replaces the per-type auto-collapse duration (driven by the settings sheet). */
+    var autoCollapseMsOverride: Long = 0L
+
+    init {
+        scope.launch {
+            for (intent in intents) handle(intent)
+        }
+    }
+
+    fun send(intent: IslandIntent) {
+        intents.trySend(intent)
+    }
+
+    private fun handle(intent: IslandIntent) {
+        val previous = _state.value
+        val next = IslandReducer.reduce(previous, intent)
+        if (next == previous) return
+        _state.value = next
+        scheduleTimers(next)
+    }
+
+    /**
+     * Schedules (or keeps) the hold/auto-collapse timer of [state]. The timer is identified by [timerKey]:
+     * payload refreshes of the same alert or the same expanded card (music position ticking every second,
+     * battery %, slider drags…) must NOT restart the countdown, otherwise a playing song would postpone an
+     * alert hold or the auto-collapse forever and the pulse/card would stay stuck on screen.
+     */
+    private fun scheduleTimers(state: IslandState) {
+        val collapseMs = if (state is IslandState.Expanded && autoCollapseEnabled) {
+            if (autoCollapseMsOverride > 0L) autoCollapseMsOverride else autoCollapseMs(state.active)
+        } else {
+            0L
+        }
+        val key = when {
+            state is IslandState.Alert -> "alert:${state.alert.contentKey}|${state.alert.holdMs}"
+            state is IslandState.Expanded && collapseMs > 0L -> "collapse:${state.active.key}:$collapseMs"
+            else -> null
+        }
+        if (key == timerKey) return
+        timerJob?.cancel()
+        timerJob = null
+        timerKey = key
+        when {
+            key == null -> Unit
+            state is IslandState.Alert -> {
+                val holdMs = state.alert.holdMs
+                timerJob = scope.launch {
+                    delay(holdMs)
+                    timerKey = null
+                    timerJob = null
+                    intents.send(IslandIntent.Timeout(TimeoutKind.AlertHold))
+                }
+            }
+            state is IslandState.Expanded -> {
+                timerJob = scope.launch {
+                    delay(collapseMs)
+                    timerKey = null
+                    timerJob = null
+                    intents.send(IslandIntent.Timeout(TimeoutKind.AutoCollapse))
+                }
+            }
+        }
+    }
+
+    private fun autoCollapseMs(item: IslandItem): Long = when (item) {
+        is com.floatingisland.core.model.CallItem -> 0L
+        is com.floatingisland.core.model.TailscaleItem -> 0L
+        is MusicItem -> 8_000L
+        is ChargingItem -> 6_500L
+        is FlashlightItem -> 6_000L
+        is NotificationItem -> 7_000L
+        is RecordingItem -> 0L
+        is TimerItem -> 0L
+        is VolumeItem -> 6_000L
+        is QuickControlsItem -> 0L
+        is TransferItem -> 0L
+        is BarcodeItem -> 0L
+        is NotesItem -> 0L
+        is NavigationItem -> 0L
+        is AppSearchItem -> 5_000L
+        is IdleItem -> 0L
+    }
+}

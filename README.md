@@ -1,0 +1,344 @@
+<div align="center">
+  <img src="docs/readme/banner.png" alt="Luma — Tu isla dinámica sobre cualquier app" width="100%" />
+
+  <h3>Una isla dinámica, viva y táctil para cualquier Android.</h3>
+
+  <p>
+    <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white">
+    <img alt="Kotlin 2.0" src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white">
+    <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
+  </p>
+  <p>
+    <img alt="153 tests unitarios" src="https://img.shields.io/badge/tests-153%20en%20verde-2EA043?style=flat-square">
+    <img alt="55 goldens" src="https://img.shields.io/badge/goldens-55-2EA043?style=flat-square">
+    <img alt="APK release 1,5 MB" src="https://img.shields.io/badge/APK%20release-1%2C5%20MB-7C5CFF?style=flat-square">
+    <img alt="Consumo ≈ 0,10 %/h" src="https://img.shields.io/badge/consumo-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
+  </p>
+</div>
+
+**Luma** convierte el hueco de la cámara de tu móvil en una **isla dinámica**: una cápsula negra que
+flota por encima de cualquier app y se transforma en tarjetas vivas para música, carga, linterna,
+notificaciones, llamadas, clima o VPN. No es una demo estática: lee el estado real del teléfono, responde
+a tus toques y se aparta cuando no la necesitas.
+
+Hecha en **Kotlin + Jetpack Compose**, con un núcleo puro (sin Android) para la máquina de estados y la
+física de los springs, un renderer que comparten la demo y el overlay real, y un laboratorio para
+inspeccionar el morphing frame a frame.
+
+> **Nota de marca:** en la ronda 31 la app pasó de llamarse *Floating Island* a **Luma** (nuevo nombre,
+> icono adaptativo aurora, capa monochrome e icono de estado rediseñado). El `applicationId`
+> `com.floatingisland.app` y los nombres internos se mantienen para no romper actualizaciones.
+
+<p align="center">
+  <img src="docs/readme/icon.png" width="96" alt="Icono de Luma" />
+</p>
+
+---
+
+## ✨ Lo que hace especial a Luma
+
+- **Una sola isla, dos renderers gemelos.** El mismo `IslandStage` se usa en la demo, en el Lab y en el
+  overlay real: lo que ves en pantalla es exactamente lo que flotará sobre tus apps.
+- **Overlay real por accesibilidad.** Dibuja **por encima de la barra de estado**, de la pantalla de
+  bloqueo y de apps a pantalla completa; los toques fuera de la isla pasan a la app de abajo.
+- **Dos ventanas de bounds fijos.** Una compacta alrededor del hueco y otra fullscreen para tarjetas,
+  alertas y morphing. Ninguna cambia de tamaño ni de posición: adiós al temblor de Android 16.
+- **Avisos que no interrumpen.** Las alertas son visibles pero **no táctiles**; solo la tarjeta abierta
+  captura toques. La isla se esconde sola con la persiana de notificaciones o cuando desaparece la barra
+  de estado (juegos, vídeo a pantalla completa).
+- **Integraciones de verdad.** Notificaciones con respuesta inline, sesiones de media, linterna,
+  volumen, batería, llamadas del teléfono, **WhatsApp** y **Telegram** (mensajes y llamadas VoIP),
+  Tailscale, clima y avisos de estado del sistema.
+- **Rápida y ligera.** APK release con R8 de **~1,5 MB**; arranque en frío de **273,7 ms** con Baseline
+  Profile en un Nothing A065; **≈ 0,10 %/h** de batería medidos en uso real.
+
+---
+
+## 📸 Capturas
+
+### Píldoras
+
+<p align="center">
+  <img src="docs/readme/pills.png" width="620" alt="Píldoras de Luma: música, carga, notificación, controles, reloj y descarga" />
+</p>
+
+<p align="center"><sub>Izquierda, con el hueco de la cámara integrado; derecha, cápsula equivalente. Música, carga con anillo verde, notificación agrupada, controles rápidos, reloj con batería y transferencia.</sub></p>
+
+### Tarjetas
+
+<p align="center">
+  <img src="docs/readme/cards.jpg" width="860" alt="Tarjetas de Luma: música, clima, controles, notificación, timer, barcode, notas, navegación, transferencia y Tailscale" />
+</p>
+
+### Mensajes y llamadas
+
+<p align="center">
+  <img src="docs/readme/telegram.jpg" width="860" alt="Luma con Telegram: píldora de mensaje, tarjeta con respuesta inline y llamada entrante" />
+</p>
+
+### En el móvil
+
+| Home | Ajustes en español | Overlay en el launcher | Pantalla de bloqueo |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/readme/home.jpg" width="190" alt="Home de Luma" /> | <img src="docs/readme/settings.jpg" width="190" alt="Hoja de ajustes en español" /> | <img src="docs/readme/overlay.jpg" width="190" alt="Pulso de ubicación sobre el launcher" /> | <img src="docs/readme/lock.jpg" width="190" alt="Aviso de bloqueo con candado y tic" /> |
+
+### Animaciones de entrada
+
+<p align="center">
+  <img src="docs/readme/effects.jpg" width="100%" alt="Ocho animaciones de entrada: ninguna, chispas, radar, ondulado, halo, pixels, Vice City y halftone" />
+</p>
+
+<details>
+<summary><b>Avisos de estado del sistema (22 capturas)</b></summary>
+<br/>
+
+<p align="center">
+  <img src="docs/readme/alerts.png" width="720" alt="Avisos de estado: bloqueo, Wi-Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB y más" />
+</p>
+</details>
+
+Más de 150 capturas del proceso (emulador y Nothing A065) en [`docs/screenshots/`](docs/screenshots).
+
+---
+
+## 🧩 Funciones
+
+| Área | Qué incluye |
+|---|---|
+| **Cápsula y tarjetas** | Cápsula compacta con hueco de cámara + **14 tarjetas**: Música, Carga, Linterna, Notificación, Grabación, Timer, Quick controls, Volumen, Transferencia, Barcode, Notas, Navegación, Búsqueda de apps e Idle (reloj + clima). Pila de tarjetas con mini-tarjetas promovibles, swipe horizontal para ciclar píldoras y gestos de arrastre en seek/brillo. |
+| **Carga** | Anillo verde luminoso que empieza arriba-centro, barre a la derecha y se cierra al 100 %; la píldora de carga permanece mientras el móvil está enchufado y deja pasar música, notificaciones y HUD de volumen por encima. Avisos de **carga completa** y **batería baja**. |
+| **Notificaciones** | `NotificationListenerService` real: agrupación por app, texto largo, acciones directas, descarte real y **respuesta inline** con `RemoteInput` (`ReplyActivity`). Pulsos compactos solo con el remitente. Interruptores por tipo en Home. |
+| **WhatsApp y Telegram** | Mensajes de WhatsApp / Business y Telegram / X / Plus con identidad de color propia y respuesta inline. **Llamadas VoIP** de voz y vídeo vía `Notification.CallStyle`: píldora, tarjeta y acciones reales Responder / Rechazar / Colgar / Silenciar. |
+| **Llamadas telefónicas** | Píldora y tarjeta propias con `TelephonyCallback`; Responder, Rechazar, Colgar y Silenciar; convive con las llamadas VoIP. |
+| **Música y volumen** | `MediaSessionManager`: título, artista, carátula real, play/pausa, anterior/siguiente y seek sobre el `MediaController`. Volumen real del sistema con `AudioManager`, mute/unmute, sincronización con teclas físicas y **HUD** en el overlay. |
+| **Linterna, batería y reloj** | Linterna real con `CameraManager` (brillo por niveles si el HAL lo soporta; en Nothing A065 se indica que el brillo es fijo). Batería, carga e Idle con hora, clima y batería. |
+| **Estado del sistema** | Avisos con icono + tic animado para bloqueo/desbloqueo, Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, hotspot, NFC, ahorro de batería, silencio/vibración y datos móviles. |
+| **Tailscale, clima y quick controls** | Píldora con candado animado y tarjeta Connect / Disconnect / Open app para Tailscale. Clima real desde la app del tiempo del teléfono (temperatura, condición, sensación, H/L, UV, viento, humedad). Quick controls con panel de Internet, Bluetooth, DND y linterna. |
+| **Home, Demo, Lab y Live** | Home en español con estado del overlay, permisos y switches persistidos (DataStore). Demo interactiva con 14 toggles; Lab con scrub 0→1, rigidez, damping, slow-mo, HUD y replay; Live con el estado de cada fuente y pruebas de extremo a extremo. |
+| **Ajustes** | Hoja Material 3 en español: apariencia (Material You o 6 paletas), animación, auto-colapso, hápticos, cámara frontal, overlay, efectos de entrada y más. |
+| **Entrada y pulido visual** | 8 animaciones de entrada (Ninguna, Chispas, Radar, Ondulado, Halo, Pixels, Vice City y Halftone), `AnimatedTick`, `AnimatedPadlock`, `WaveSlider`, anillo de carga y tarjetas full-bleed alrededor del hueco. |
+
+> La interfaz de usuario, los textos del sistema y los avisos están en **español**. Algunas capturas de
+> referencia y el contenido de ejemplo del laboratorio conservan textos en inglés.
+
+---
+
+## 🏗️ Arquitectura
+
+```mermaid
+flowchart TB
+    subgraph fuentes["Fuentes reales"]
+        direction TB
+        N["Notificaciones<br/>ListenerService · acciones · RemoteInput"]
+        M["MediaSession · Volumen · Linterna · Batería"]
+        S["Estado del sistema<br/>Wi-Fi · BT · DND · VPN · clima"]
+        C["Llamadas<br/>Teléfono · WhatsApp · Telegram"]
+    end
+
+    subgraph core["island-core · Kotlin/JVM puro"]
+        R["IslandReducer<br/>Hidden · Compact · Expanded · Alert · Dismissing"]
+        T["IslandDimens + IslandMotionTokens<br/>geometría y springs"]
+        R --> T
+    end
+
+    subgraph app[":app · Android + Compose"]
+        CO["IslandCoordinator<br/>actor · un solo escritor"]
+        ST["StateFlow de IslandState"]
+        STAGE["IslandStage<br/>mismo renderer en Demo y Overlay"]
+        DEMO["Home · Demo · Lab · Live"]
+        OV["IslandOverlaySession<br/>ventanas Tight + Fullscreen"]
+        CO --> ST --> STAGE
+        STAGE --> DEMO
+        STAGE --> OV
+    end
+
+    fuentes --> CO
+    CO -- "reduce(state, intent)" --> R
+    T --> STAGE
+    OV --> WM["WindowManager<br/>Accesibilidad / System overlay"]
+```
+
+- **`island-core`** no conoce Android: modelo (`IslandItem`, `IslandAlert`, prioridades), máquina de
+  estados (`IslandState`, `IslandIntent`, `IslandReducer`) y tokens de movimiento/geometría. Se testea
+  como Kotlin/JVM puro.
+- **`IslandCoordinator`** es el único escritor del estado: recibe eventos por un `Channel`, reduce,
+  programa los timers de hold/auto-colapso y expone `StateFlow<IslandState>`.
+- **`IslandStage`** dibuja la cápsula, las alertas y las tarjetas con un `StageController` que anima
+  desde el estado; la demo y el overlay comparten exactamente el mismo renderer.
+- **`IslandOverlaySession`** traduce ese estado a dos ventanas de `WindowManager` con bounds fijos y
+  decide qué ventana es táctil en cada momento.
+
+### El overlay en detalle
+
+| Pieza | Cómo funciona |
+|---|---|
+| **Motor** | `Auto` usa `IslandAccessibilityService` (`TYPE_ACCESSIBILITY_OVERLAY`) si está activo, porque es el único que Android deja dibujar sobre la barra de estado y la pantalla de bloqueo. También existe el motor `System overlay` (`TYPE_APPLICATION_OVERLAY`, requiere “Dibujar sobre otras apps”). |
+| **Dos ventanas** | `Tight` (compacta, alrededor del hueco) y `main` (fullscreen, para tarjetas, alertas y morphing). Ninguna cambia de tamaño o posición; el hand-off se sincroniza con `OnDrawListener` para que no haya frames vacíos ni saltos. |
+| **Modos de `main`** | `Hidden`, `Passthrough` (visible pero `FLAG_NOT_TOUCHABLE`) y `Touchable` (solo con una tarjeta expandida). Las alertas son siempre `Passthrough`: se ven, pero los toques llegan a la app de abajo. |
+| **Persiana e inmersiva** | `SystemUiRules` clasifica las ventanas del sistema: si la persiana ocupa ≥ 35 % de la pantalla o desaparece la barra de estado, la isla se oculta; al cerrarse o volver la barra, reaparece. |
+| **Configuración y rotación** | La sesión se ancla al cutout real, admite cambios de orientación y recoloca las ventanas. |
+| **Privacidad** | El servicio de accesibilidad solo usa los eventos de ventana para saber qué hay delante (persiana, apps inmersivas); no lee ni almacena el texto de la pantalla. Los toques fuera de la isla no pasan por Luma. |
+
+> Tras instalar una nueva versión puede ser necesario **desactivar y reactivar** el servicio de
+> accesibilidad para que Android lo vuelva a enlazar. `uiautomator dump` también reconecta el servicio
+> y puede provocar errores transitorios de `addView`; desactivar/reactivar lo recupera.
+
+---
+
+## 🚀 Compilar y ejecutar
+
+**Requisitos:** JDK 17, Android SDK Platform 35 y un emulador o dispositivo con Android 8.0+ (API 26).
+El proyecto usa Gradle 8.11.1 (wrapper incluido), AGP 8.7.3 y Kotlin 2.0.21. Sin Hilt, sin networking:
+solo Compose, DataStore y ProfileInstaller.
+
+```bash
+git clone https://github.com/Amaru221/Luma.git
+cd Luma
+
+# Tests JVM (63 del núcleo + 90 de la app = 153)
+./gradlew :island-core:test :app:testDebugUnitTest
+
+# APK debug
+./gradlew :app:assembleDebug
+# → app/build/outputs/apk/debug/app-debug.apk  (~21 MB)
+
+# APK release minificado con R8 (sin firmar; hay que firmarlo para instalarlo)
+./gradlew :app:assembleRelease
+# → app/build/outputs/apk/release/app-release-unsigned.apk  (~1,5 MB)
+
+# Build release-like no debuggable para medir rendimiento
+./gradlew :app:assembleBenchmark
+# → app/build/outputs/apk/benchmark/app-benchmark.apk
+```
+
+En Windows usa `.\gradlew.bat` con los mismos argumentos. Instalar y abrir:
+
+```powershell
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+adb shell am start -n com.floatingisland.app/.MainActivity
+```
+
+### Activar el overlay
+
+En la app: **Home → Activar isla flotante** (abre Ajustes → Accesibilidad si hace falta). Para hacerlo
+por ADB:
+
+```powershell
+adb shell settings put secure enabled_accessibility_services com.floatingisland.app/com.floatingisland.app.overlay.IslandAccessibilityService
+adb shell settings put secure accessibility_enabled 1
+adb shell cmd notification allow_listener com.floatingisland.app/com.floatingisland.app.events.IslandNotificationListenerService
+adb shell pm grant com.floatingisland.app android.permission.POST_NOTIFICATIONS
+adb shell appops set com.floatingisland.app SYSTEM_ALERT_WINDOW allow
+```
+
+La pestaña **Live** permite publicar notificaciones de prueba (respuesta inline, WhatsApp, Telegram con
+voz/vídeo, clima, media…) y ver el estado de cada fuente en tiempo real.
+
+### Tests, goldens y rendimiento
+
+```powershell
+# Verificar los 55 goldens en emulador/dispositivo
+$env:ANDROID_SERIAL = "emulator-5554"
+.\gradlew.bat :app:connectedDebugAndroidTest
+
+# Regrabar goldens (la instrumentación se lanza a mano para poder extraerlos)
+.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+adb install -r app\build\outputs\apk\androidTest\debug\app-debug-androidTest.apk
+adb shell am instrument -w -e recordGoldens true com.floatingisland.app.test/androidx.test.runner.AndroidJUnitRunner
+adb pull /sdcard/Android/data/com.floatingisland.app/files/goldens/. app\src\androidTest\assets\goldens\
+
+# Baseline Profile de clases (regenerar si cambian las fuentes) y mediciones
+python tools\generate_baseline_profile.py
+python tools\perf_suite.py
+.\gradlew.bat :benchmark:connectedBenchmarkAndroidTest
+```
+
+---
+
+## 📊 Rendimiento, calidad y batería
+
+| Métrica | Resultado | Dónde |
+|---|---|---|
+| Tests unitarios | **153 en verde** (63 `island-core` + 90 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Golden screenshots | **55** capturas de referencia Compose | `app/src/androidTest/assets/goldens/` |
+| Arranque en frío · Nothing A065 (Android 16) | **273,7 ms** con Baseline Profile vs 311,2 ms sin perfil (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
+| Animación con toques reales · Nothing A065 | 1 153 frames, **0,35 % janky**, 0 vsync perdidos, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
+| Arranque y frames · emulador API 34 (sin GPU) | 1 354 ms de arranque; línea base comparable entre rondas | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
+| Consumo · Nothing A065 | **≈ 0,10 %/h** de media (≈ 2,4 %/día): 0,15 %/h con pantalla encendida, 0,04 %/h en reposo; solo CPU | `workflow_state.md` (R30) |
+| Tamaño APK | debug **21,3 MB** · release R8 **1,55 MB** · benchmark **1,63 MB** | `app/build/outputs/apk/` |
+
+El **Baseline Profile** (93 reglas de clase) va empaquetado en `assets/dexopt/baseline.prof` con
+`profileinstaller`. El módulo `:benchmark` usa Macrobenchmark oficial (`StartupTimingMetric` y
+`FrameTimingMetric`). Lectura honesta del rendimiento: con toques reales la app mantiene 90 Hz casi sin
+jank; el escenario con UiAutomator + Perfetto reporta overrun positivo y no sostiene 120 fps (el coste
+continuo lo concentran el wallpaper animado a pantalla completa y el waveform del Laboratorio, anotado
+como N18).
+
+---
+
+## 📁 Estructura del repositorio
+
+```text
+Luma/
+├── island-core/                  # Kotlin/JVM puro + tests
+│   └── src/main/kotlin/com/floatingisland/core/
+│       ├── model/                # IslandItem, IslandAlert, prioridades
+│       ├── machine/              # IslandState, IslandIntent, IslandReducer
+│       └── motion/               # IslandDimens, IslandMotionTokens
+├── app/                          # Android + Jetpack Compose + Material 3
+│   └── src/main/java/com/floatingisland/app/
+│       ├── data/                 # IslandSettings, SettingsRepository (DataStore)
+│       ├── events/               # notificaciones, media, llamadas, WhatsApp/Telegram, clima, Tailscale…
+│       ├── island/               # IslandCoordinator
+│       ├── overlay/              # IslandOverlaySession, AccessibilityService, SystemUiRules, OverlayState
+│       └── ui/
+│           ├── brand/            # LumaMark
+│           ├── home/             # HomeScreen
+│           ├── island/           # IslandStage, píldoras, tarjetas, pila, animaciones
+│           ├── demo/             # DemoDock, DemoScreen, GlassControls, AuroraWallpaper
+│           ├── settings/         # IslandSettingsSheet
+│           └── reply/            # ReplyActivity (RemoteInput)
+├── benchmark/                    # Macrobenchmark (Startup + FrameTiming)
+├── docs/
+│   ├── readme/                   # Assets curados de este README
+│   ├── MOTION_SPEC.md            # estados, transiciones, tokens, gestos y overlay
+│   ├── ITERATION_LOG.md          # bitácora de rondas del bucle de refinado
+│   ├── screenshots/              # 150+ capturas de emulador y teléfono
+│   └── measurements/             # perfiles, transiciones y resultados de rendimiento
+├── tools/                        # analizadores de rendimiento y baseline profile
+├── workflow_state.md             # estado vivo del proyecto y contrato de cada ronda
+└── README.md
+```
+
+---
+
+## 📚 Documentación
+
+- [`docs/MOTION_SPEC.md`](docs/MOTION_SPEC.md) — especificación de estados, curvas, geometría y gestos.
+- [`docs/ITERATION_LOG.md`](docs/ITERATION_LOG.md) — qué cambió en cada ronda y por qué.
+- [`workflow_state.md`](workflow_state.md) — estado detallado, decisiones, verificaciones y deuda técnica.
+- [`docs/measurements/`](docs/measurements) — arranque, frames, transiciones y consumo.
+- [`docs/screenshots/`](docs/screenshots) — evidencia visual de emulador y Nothing A065.
+
+### Hoja de ruta
+
+1. **N6 — Onboarding guiado de permisos:** checklist con estado real (accesibilidad, notificaciones,
+   permiso de notificaciones) y flujo de primera apertura.
+2. **N18 — Demo a 60/90/120 fps:** optimizar el coste continuo del wallpaper y el waveform.
+3. **N19 — Baseline Profile method-level:** ejecutar `BaselineProfileRule` en un entorno que lo permita.
+4. **Otros abiertos:** reglas DND/por app y limpieza de cola, resiliencia de proceso, i18n completo,
+   colores por tarjeta, tema claro, widgets Idle múltiples y región táctil real en API 34+.
+
+---
+
+## 🙌 Créditos
+
+- Código, diseño de marca e iconos originales de este repositorio; los iconos de interfaz son
+  **Material Symbols** vía `material-icons-extended`.
+- Inspiración de arquitectura y comportamiento: **SmartIsland** de Animesh Gupta (solo referencia de
+  ideas: prioridades, física de colapso y enfoque de overlay; no se copió código).
+- Inspiración del lenguaje visual y funciones: **Material Capsules: Island-Style** de Pryshedko Apps.
+- Tipografías: familia del sistema (Roboto / Material 3).
+
+<p align="center"><sub>Hecha con cariño, muchos springs y un Nothing Phone como conejillo de indias.</sub></p>

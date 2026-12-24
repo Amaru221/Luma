@@ -1,0 +1,106 @@
+package com.floatingisland.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class IslandSettingsTest {
+
+    @Test
+    fun `defaults keep the original look and behaviour`() {
+        val d = IslandSettings.DEFAULTS
+        assertTrue(d.dynamicColor)
+        assertEquals(AccentPalette.Default, d.accentPalette)
+        assertEquals(IdleWidgetStyle.Both, d.idleWidget)
+        assertEquals(12f, d.islandTopOffsetDp, 0f)
+        assertEquals(1f, d.animationSpeed, 0f)
+        assertFalse(d.autoCollapseEnabled)
+        assertEquals(7, d.autoCollapseSeconds)
+        assertTrue(d.hapticsEnabled)
+        assertTrue(d.systemPanelsEnabled)
+        assertEquals(OverlayEngine.Auto, d.overlayEngine)
+        // Home-page pill and alert switches default to enabled so existing behaviour is preserved.
+        assertTrue(d.pillChargingEnabled)
+        assertTrue(d.alertFullChargeEnabled)
+        assertTrue(d.alertLowBatteryEnabled)
+        assertTrue(d.pillMediaEnabled)
+        assertTrue(d.pillFlashlightEnabled)
+        assertTrue(d.pillNotificationsEnabled)
+        assertTrue(d.pillVolumeEnabled)
+        assertTrue(d.pillWeatherEnabled)
+        assertTrue(d.pillBrowserEnabled)
+        assertTrue(d.pillNavigationEnabled)
+        assertTrue(d.pillCallsEnabled)
+        assertTrue(d.whatsappMessagesEnabled)
+        assertTrue(d.whatsappCallsEnabled)
+        assertTrue(d.telegramMessagesEnabled)
+        assertTrue(d.telegramCallsEnabled)
+        // R27: status pulses on by default; the entrance animation defaults to "None" (current behaviour).
+        assertTrue(d.statusPulsesEnabled)
+        assertEquals(EntranceEffect.None, d.entranceEffect)
+        assertEquals(
+            listOf("Ninguna", "Chispas", "Radar", "Ondulado", "Halo", "Pixels", "Vice City", "Halftone"),
+            EntranceEffect.entries.map { it.label },
+        )
+    }
+
+    @Test
+    fun `auto collapse duration is clamped between 3 and 12 seconds`() {
+        assertEquals(3_000L, IslandSettings(autoCollapseSeconds = 1).autoCollapseMs)
+        assertEquals(7_000L, IslandSettings(autoCollapseSeconds = 7).autoCollapseMs)
+        assertEquals(12_000L, IslandSettings(autoCollapseSeconds = 99).autoCollapseMs)
+    }
+
+    @Test
+    fun `top offset and animation speed are normalized`() {
+        assertEquals(8f, IslandSettings(islandTopOffsetDp = 2f).normalizedTopOffsetDp, 0f)
+        assertEquals(20f, IslandSettings(islandTopOffsetDp = 20f).normalizedTopOffsetDp, 0f)
+        assertEquals(32f, IslandSettings(islandTopOffsetDp = 90f).normalizedTopOffsetDp, 0f)
+        assertEquals(0.2f, IslandSettings(animationSpeed = 0.01f).normalizedSpeed, 0f)
+        assertEquals(1.25f, IslandSettings(animationSpeed = 1.25f).normalizedSpeed, 0f)
+        assertEquals(2f, IslandSettings(animationSpeed = 9f).normalizedSpeed, 0f)
+    }
+
+    @Test
+    fun `camera hole defaults, calibration range and clamping`() {
+        val d = IslandSettings.DEFAULTS
+        assertTrue(d.cameraHoleEnabled)
+        assertEquals(22f, d.cameraHoleWidthDp, 0f)
+        assertEquals(22f, d.cameraHoleHeightDp, 0f)
+        assertEquals(10f, IslandSettings.CAMERA_HOLE_MIN_DP, 0f)
+        assertEquals(48f, IslandSettings.CAMERA_HOLE_MAX_WIDTH_DP, 0f)
+        assertEquals(30f, IslandSettings.CAMERA_HOLE_MAX_HEIGHT_DP, 0f)
+        assertEquals(10f, IslandSettings(cameraHoleWidthDp = 2f).normalizedCameraHoleWidthDp, 0f)
+        assertEquals(48f, IslandSettings(cameraHoleWidthDp = 90f).normalizedCameraHoleWidthDp, 0f)
+        assertEquals(33.5f, IslandSettings(cameraHoleWidthDp = 33.5f).normalizedCameraHoleWidthDp, 0f)
+        assertEquals(10f, IslandSettings(cameraHoleHeightDp = -4f).normalizedCameraHoleHeightDp, 0f)
+        assertEquals(30f, IslandSettings(cameraHoleHeightDp = 55f).normalizedCameraHoleHeightDp, 0f)
+        // A hole at max height still fits inside the 34 dp capsule with 2 dp of capsule on each side.
+        assertTrue(IslandSettings.CAMERA_HOLE_MAX_HEIGHT_DP + 4f <= 34f)
+    }
+
+    @Test
+    fun `palette and idle style enums cover the expected options`() {
+        assertEquals(
+            listOf("Predeterminado", "Menta", "Ámbar", "Cielo", "Violeta", "Coral"),
+            AccentPalette.entries.map { it.label },
+        )
+        assertEquals(
+            listOf("Reloj + tiempo", "Reloj", "Tiempo"),
+            IdleWidgetStyle.entries.map { it.label },
+        )
+        assertEquals(listOf(0.75f, 1f, 1.25f), IslandSettings.ANIMATION_SPEEDS)
+        assertEquals(
+            listOf("Auto", "Overlay del sistema", "Accesibilidad"),
+            OverlayEngine.entries.map { it.label },
+        )
+    }
+
+    @Test
+    fun `animation speed labels`() {
+        assertEquals("Lenta · 0.75×", animationSpeedLabel(0.75f))
+        assertEquals("Normal · 1×", animationSpeedLabel(1f))
+        assertEquals("Rápida · 1.25×", animationSpeedLabel(1.25f))
+    }
+}

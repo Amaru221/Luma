@@ -1,0 +1,1445 @@
+package com.floatingisland.app.overlay
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.app.KeyguardManager
+import android.content.IntentFilter
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.Region
+import android.os.BatteryManager
+import android.os.Build
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import androidx.core.content.ContextCompat
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.app.events.AppGraph
+import com.floatingisland.app.events.BatteryAlert
+import com.floatingisland.app.events.BatteryAlertTracker
+import com.floatingisland.app.events.IslandEvent
+import com.floatingisland.app.events.PillPolicy
+import com.floatingisland.app.events.PresencePolicy
+import com.floatingisland.app.events.SystemStatus
+import com.floatingisland.app.events.WhatsAppKit
+import com.floatingisland.core.model.CallItem
+import com.floatingisland.core.model.CallOrigin
+import com.floatingisland.core.model.CallState
+import com.floatingisland.app.events.QuickActions
+import com.floatingisland.app.events.WeatherKit
+import com.floatingisland.app.island.IslandCoordinator
+import com.floatingisland.app.ui.island.IslandCallbacks
+import com.floatingisland.app.ui.island.IslandStage
+import com.floatingisland.app.ui.island.IslandStageController
+import com.floatingisland.app.ui.reply.ReplySurface
+import com.floatingisland.app.ui.theme.LocalIslandSettings
+import com.floatingisland.core.machine.IslandIntent
+import com.floatingisland.core.machine.IslandState
+import com.floatingisland.core.machine.displayItem
+import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.ChargingItem
+import com.floatingisland.core.model.FlashlightItem
+import com.floatingisland.core.model.IdleItem
+import com.floatingisland.core.model.IslandAlert
+import com.floatingisland.core.model.IslandItem
+import com.floatingisland.core.model.MusicItem
+import com.floatingisland.core.model.NotesItem
+import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.TailscaleItem
+import com.floatingisland.core.model.TimerItem
+import com.floatingisland.core.model.TransferItem
+import com.floatingisland.core.model.VolumeItem
+import com.floatingisland.core.motion.IslandDimens
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.lang.reflect.Proxy
+import java.util.Calendar
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/**
+ * Shared runtime behind both overlay backends:
+ *  - [IslandOverlayService]: foreground service + TYPE_APPLICATION_OVERLAY (draw over other apps).
+ *  - [IslandAccessibilityService]: AccessibilityService + TYPE_ACCESSIBILITY_OVERLAY (can draw over the
+ *    status bar, lock screen and immersive apps).
+ *
+ * Window strategy:
+ *  - System overlay: tight window around the pill when Compact, fullscreen window otherwise (the scrim
+ *    inside the stage catches outside taps to collapse). Only resized at state boundaries.
+ *  - Accessibility overlay with touchable region: the window is always fullscreen and an
+ *    `OnComputeInternalInsetsListener` (hidden API, reflection) restricts the touchable area to the pill
+ *    when Compact/Alert, to the whole screen when Expanded/Dismissing, and to nothing when hidden.
+ *  - If the internal-insets reflection is unavailable the accessibility session falls back to the same
+ *    Tight/Fullscreen strategy as the system overlay.
+ */
+class IslandOverlaySession(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val graph: AppGraph,
+    private val windowType: Int,
+    private val extraWindowFlags: Int = 0,
+    private val allowTouchableRegion: Boolean = false,
+    private val isSuspended: () -> Boolean = { false },
+) {
+    private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+
+    val coordinator = IslandCoordinator(scope)
+    val controller = IslandStageController(
+        initialCompactWidthDp = IslandDimens.compactWidth(IdleItem()),
+        initialExpandedHeightDp = IslandDimens.expandedHeight(IdleItem()),
+        initialVisible = false,
+    )
+
+    /** Fullscreen/main view: everything except the steady compact pill (and also the pill while morphing). */
+    private var composeView: ComposeView? = null
+    private var viewOwner: OverlayViewOwner? = null
+    /** Fixed Tight window for the steady compact pill (fallback when the touchable-region API is blocked). */
+    private var compactView: ComposeView? = null
+    private var compactOwner: OverlayViewOwner? = null
+    private var compactParams: WindowManager.LayoutParams? = null
+    private var compactAttached = false
+
+    private var currentParams: WindowManager.LayoutParams? = null
+    private var currentMode: WindowMode? = null
+    private var touchRegionInstalled = false
+    private var windowAttached = false
+    /** Hidden (compact window on stage), Passthrough (visible but touch-through) or Touchable (expanded). */
+    private var mainMode: MainMode = MainMode.Hidden
+
+    private val overlayConfig = mutableStateOf(OverlayConfig(screenWidthDp = 360f, topOffsetDp = 8f))
+
+    private var charging = ChargingItem(percent = 50, isCharging = false)
+    private var idle = IdleItem()
+    private var firstBatteryEvent = true
+    private var receiverRegistered = false
+    private var started = false
+    private var appInForeground = false
+    private var volumeHudJob: Job? = null
+    private val batteryAlerts = BatteryAlertTracker()
+    private var lastAppliedSettings: IslandSettings? = null
+    private var lastVisualState: String? = null
+    /** Countdown jobs of transient notifications (they release the stage after PresencePolicy.NOTIFICATION_STAY_MS). */
+    private val notificationHideJobs = HashMap<String, Job>()
+
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_BATTERY_CHANGED) handleBattery(intent)
+        }
+    }
+
+    /** Lockscreen pulses: "Locked" when the phone is locked / woken still locked, "Unlocked" on user present. */
+    private var lockReceiverRegistered = false
+    private val lockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            if (!graph.settings.value.lockPillsEnabled) return
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> pulseLock(locked = true)
+                Intent.ACTION_USER_PRESENT -> pulseLock(locked = false)
+                Intent.ACTION_SCREEN_ON -> {
+                    val km = ctx?.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+                    if (km?.isKeyguardLocked == true) pulseLock(locked = true)
+                }
+            }
+        }
+    }
+
+    /**
+     * Lock/unlock pulses are status pulses: no text — the animated padlock on the left wing and the
+     * animated tick on the right wing (icon + tick, one on each side of the hole).
+     */
+    private fun pulseLock(locked: Boolean) {
+        Log.i(TAG, "pulseLock locked=$locked")
+        coordinator.send(
+            IslandIntent.Pulse(
+                IslandAlert(
+                    title = "",
+                    icon = if (locked) AlertIcon.Lock else AlertIcon.Unlock,
+                    accent = if (locked) 0xFF9AD7FF else 0xFFA9E8C6,
+                    holdMs = 1_600L,
+                    status = true,
+                    active = true,
+                )
+            )
+        )
+    }
+
+    /**
+     * System state change → compact status pulse (icon + animated tick, no text).
+     * On/connected states use their themed colour; off/disconnected states keep the same layout with a
+     * muted slate accent so the change is still obvious at a glance.
+     */
+    private var lastPulseStatus: SystemStatus? = null
+    private var lastPulseStatusAt = 0L
+
+    private fun pulseStatus(status: SystemStatus, on: Boolean) {
+        if (!graph.settings.value.statusPulsesEnabled) return
+        val now = android.os.SystemClock.uptimeMillis()
+        Log.i(TAG, "pulseStatus $status on=$on")
+        // Many phones switch the ringer to silent/vibrate as a side effect of DND: do not let that
+        // follow-up pulse overwrite (or flicker after) the DND pulse that explains what really happened.
+        val ringerChange = status == SystemStatus.Silent || status == SystemStatus.Vibrate
+        if (ringerChange && lastPulseStatus == SystemStatus.Dnd && now - lastPulseStatusAt < 900L) return
+        lastPulseStatus = status
+        lastPulseStatusAt = now
+        val (iconOn, iconOff, accentOn) = when (status) {
+            SystemStatus.Wifi -> Triple(AlertIcon.Wifi, AlertIcon.WifiOff, 0xFF7FE3F0)
+            SystemStatus.Headphones -> Triple(AlertIcon.Headphones, AlertIcon.HeadphonesOff, 0xFFC7B8FF)
+            SystemStatus.Bluetooth -> Triple(AlertIcon.Bluetooth, AlertIcon.BluetoothOff, 0xFF8FC7FF)
+            SystemStatus.Airplane -> Triple(AlertIcon.Airplane, AlertIcon.AirplaneOff, 0xFFFFC26B)
+            SystemStatus.Dnd -> Triple(AlertIcon.Dnd, AlertIcon.DndOff, 0xFFFFB3D1)
+            SystemStatus.Location -> Triple(AlertIcon.Location, AlertIcon.LocationOff, 0xFFA9E8C6)
+            SystemStatus.Usb -> Triple(AlertIcon.Usb, AlertIcon.UsbOff, 0xFF7FE3F0)
+            SystemStatus.Hotspot -> Triple(AlertIcon.Hotspot, AlertIcon.HotspotOff, 0xFFFFC26B)
+            SystemStatus.Nfc -> Triple(AlertIcon.Nfc, AlertIcon.NfcOff, 0xFFC7B8FF)
+            SystemStatus.PowerSave -> Triple(AlertIcon.PowerSave, AlertIcon.PowerSaveOff, 0xFFA9E8C6)
+            SystemStatus.Silent -> Triple(AlertIcon.Silent, AlertIcon.Silent, 0xFFC7B8FF)
+            SystemStatus.Vibrate -> Triple(AlertIcon.Vibrate, AlertIcon.Vibrate, 0xFF7FE3F0)
+            SystemStatus.MobileData -> Triple(AlertIcon.MobileData, AlertIcon.MobileDataOff, 0xFF8FC7FF)
+        }
+        coordinator.send(
+            IslandIntent.Pulse(
+                IslandAlert(
+                    title = "",
+                    icon = if (on) iconOn else iconOff,
+                    accent = if (on) accentOn else STATUS_OFF_ACCENT,
+                    holdMs = 1_500L,
+                    status = true,
+                    active = on,
+                )
+            )
+        )
+    }
+
+    private val callbacks = IslandCallbacks(
+        onTogglePlay = { graph.mediaTogglePlayPause() },
+        onSeek = { fraction ->
+            val duration = (coordinator.state.value.displayItem as? MusicItem)?.durationMs ?: 0L
+            if (duration > 0L) graph.mediaSeekTo((fraction.coerceIn(0f, 1f) * duration).toLong())
+        },
+        onSkipNext = { graph.mediaSkipNext() },
+        onSkipPrevious = { graph.mediaSkipPrevious() },
+        onShuffleToggle = { graph.mediaToggleShuffle() },
+        onRepeatToggle = { graph.mediaCycleRepeat() },
+        onBrightness = { fraction -> graph.setTorchBrightness(fraction) },
+        onPowerToggle = {
+            if (!graph.toggleTorch()) {
+                coordinator.send(
+                    IslandIntent.Pulse(IslandAlert("Linterna no disponible", AlertIcon.Info, 0xFF9AD7FF, 1_800L))
+                )
+            }
+        },
+        onQuickAction = { id -> QuickActions.handle(context, graph, id) },
+        onAppLaunch = { id ->
+            if (!QuickActions.launchShortcut(context, id)) {
+                coordinator.send(IslandIntent.Pulse(IslandAlert("App no encontrada", AlertIcon.Info, 0xFF9AD7FF, 1_500L)))
+            }
+        },
+        onToggleRecording = { updateActive<RecordingItem> { it.copy(isPaused = !it.isPaused) } },
+        onToggleTimer = { updateActive<TimerItem> { it.copy(isRunning = !it.isRunning) } },
+        onResetTimer = { updateActive<TimerItem> { it.copy(remainingMs = it.totalMs, isRunning = false) } },
+        onTransferTogglePause = { updateActive<TransferItem> { it.copy(paused = !it.paused) } },
+        onTransferCancel = {
+            val active = coordinator.state.value.displayItem
+            if (active is TransferItem) coordinator.send(IslandIntent.Remove(active.key))
+        },
+        onNoteToggle = { index ->
+            updateActive<NotesItem> { item ->
+                item.copy(entries = item.entries.mapIndexed { i, entry -> if (i == index) entry.copy(done = !entry.done) else entry })
+            }
+        },
+        onNotificationReply = { coordinator.send(IslandIntent.DismissActive) },
+        onNotificationReplyAction = { actionId ->
+            val active = coordinator.state.value.displayItem
+            if (active is NotificationItem) {
+                ReplySurface.open(
+                    context = context,
+                    packageName = active.key.removePrefix("notification:"),
+                    actionId = actionId,
+                    sender = active.sender,
+                    message = active.message,
+                    appLabel = active.appLabel,
+                )
+            }
+        },
+        onNotificationRead = { coordinator.send(IslandIntent.DismissActive) },
+        onNotificationAction = { actionId ->
+            val active = coordinator.state.value.displayItem
+            if (active is NotificationItem) {
+                graph.performNotificationAction(active.key.removePrefix("notification:"), actionId)
+            }
+        },
+        onStopRecording = { coordinator.send(IslandIntent.Remove("recording")) },
+        onVolumeChange = { fraction ->
+            coordinator.send(IslandIntent.Update(graph.setVolumeLevel(fraction)))
+        },
+        onVolumeMuteToggle = {
+            coordinator.send(IslandIntent.Update(graph.toggleVolumeMute()))
+        },
+        onOpenWeather = {
+            if (!graph.openWeatherApp()) {
+                coordinator.send(
+                    IslandIntent.Pulse(IslandAlert("No hay app del tiempo", AlertIcon.Info, 0xFF9AD7FF, 1_800L))
+                )
+            }
+        },
+        onCallAnswer = {
+            val active = coordinator.state.value.displayItem as? CallItem
+            if (!graph.answerCall(active?.key ?: "call")) {
+                coordinator.send(IslandIntent.Pulse(IslandAlert("No se pudo responder", AlertIcon.Info, 0xFFFF8E86, 1_800L)))
+            }
+        },
+        onCallHangUp = {
+            val active = coordinator.state.value.displayItem as? CallItem
+            if (!graph.endCall(active?.key ?: "call")) {
+                coordinator.send(IslandIntent.Pulse(IslandAlert("No se pudo colgar", AlertIcon.Info, 0xFFFF8E86, 1_800L)))
+            }
+        },
+        onCallMuteToggle = {
+            val active = coordinator.state.value.displayItem as? CallItem
+            graph.toggleCallMute(active?.key ?: "call")
+        },
+        onTailscaleToggle = {
+            val connected = graph.tailscale.value.connected
+            val ok = if (connected) graph.disconnectTailscale() else graph.connectTailscale()
+            if (!ok) {
+                coordinator.send(IslandIntent.Pulse(IslandAlert("Tailscale no disponible", AlertIcon.Info, 0xFF9AD7FF, 1_800L)))
+            }
+        },
+        onTailscaleOpen = {
+            if (!graph.openTailscale()) {
+                coordinator.send(IslandIntent.Pulse(IslandAlert("Tailscale no encontrada", AlertIcon.Info, 0xFF9AD7FF, 1_800L)))
+            }
+        },
+        onDismissCard = {
+            val active = coordinator.state.value.displayItem
+            if (active is IdleItem) coordinator.send(IslandIntent.Collapse)
+            else coordinator.send(IslandIntent.DismissActive)
+        },
+        onLongPress = {
+            val active = coordinator.state.value.displayItem
+            if (active is IdleItem) {
+                coordinator.send(
+                    IslandIntent.Pulse(IslandAlert("Luma · sobre apps", AlertIcon.Check, 0xFFA9E8C6, 2_000L))
+                )
+            }
+        },
+    )
+
+    fun start() {
+        if (started) return
+        started = true
+
+        applySettings(graph.settings.value)
+        scope.launch { graph.settings.collect { settings -> applySettings(settings) } }
+
+        refreshConfig()
+        createOverlayView()
+        appInForeground = OverlayState.appVisible.value
+
+        scope.launch {
+            coordinator.state.collect { state ->
+                // Light structural log (only when stage content/queue changes, not on payload ticks) so the
+                // real overlay behaviour can be verified from adb/logcat without guessing from pixels.
+                fun labelOf(item: IslandItem): String =
+                    if (item is TailscaleItem) "tailscale(${if (item.connected) "on" else "off"})" else item.key
+                val visual = when (state) {
+                    IslandState.Hidden -> "Hidden"
+                    is IslandState.Compact -> "Compact(active=${labelOf(state.active)}, queue=[${state.queue.joinToString(",") { labelOf(it) }}])"
+                    is IslandState.Expanded -> "Expanded(active=${labelOf(state.active)}, queue=[${state.queue.joinToString(",") { labelOf(it) }}])"
+                    is IslandState.Alert -> "Alert(${state.alert.title}, previous=${state.previous?.key})"
+                    is IslandState.Dismissing -> "Dismissing(target=${state.target}, active=${state.active?.key}, next=${state.nextActive?.key})"
+                }
+                if (visual != lastVisualState) {
+                    lastVisualState = visual
+                    Log.i(TAG, "state $visual")
+                }
+                if (state is IslandState.Compact && state.active is IdleItem) updateIdleClock()
+                // Idle fallback / "hidden when nothing happens" mode:
+                //  - charging pill persists while plugged in whenever no other live item is active/queued;
+                //  - otherwise the Idle pill stays if idlePillEnabled, or the island hides completely and only
+                //    appears again when a real event arrives (Show from the sources).
+                if (state is IslandState.Compact && state.active is IdleItem && state.queue.isEmpty()) {
+                    val s = graph.settings.value
+                    if (s.pillChargingEnabled && charging.isCharging) {
+                        coordinator.send(IslandIntent.Show(charging))
+                    } else if (!s.idlePillEnabled) {
+                        coordinator.send(IslandIntent.Hide)
+                    }
+                }
+                // N12 volume HUD: stays open while the card is expanded; when collapsed back to the pill it
+                // hides after the HUD hold (unless an interaction already scheduled that hide).
+                when {
+                    state is IslandState.Expanded && state.active is VolumeItem -> volumeHudJob?.cancel()
+                    state is IslandState.Compact && state.active is VolumeItem && volumeHudJob?.isActive != true ->
+                        scheduleVolumeHide(VOLUME_HUD_HOLD_MS)
+                }
+                if (touchRegionInstalled) {
+                    // Ask ViewRootImpl to recompute internal insets with the new touchable region.
+                    composeView?.requestLayout()
+                    composeView?.invalidate()
+                } else if (!isEffectivelyHidden()) {
+                    applyOverlayWindows()
+                }
+            }
+        }
+        scope.launch {
+            OverlayState.appVisible.collect { visible ->
+                appInForeground = visible
+                refreshVisibility()
+            }
+        }
+        scope.launch {
+            // The inline reply activity asks the overlay to step aside while it is on screen.
+            OverlayState.replySurface.collect { refreshVisibility() }
+        }
+        scope.launch {
+            // Notification shade open or status bar hidden (immersive / fullscreen games): hide the island
+            // until the shade closes / the status bar is back.
+            OverlayState.systemUi.collect { refreshVisibility() }
+        }
+        scope.launch {
+            while (true) {
+                delay(15_000L)
+                updateIdleClock()
+            }
+        }
+        scope.launch { graph.events.collect { event -> handleRealEvent(event) } }
+        graph.resync()
+        registerBatteryReceiverIfNeeded()
+        registerLockReceiverIfNeeded()
+        refreshVisibility()
+    }
+
+    fun stop() {
+        if (!started) return
+        started = false
+        notificationHideJobs.values.forEach { it.cancel() }
+        notificationHideJobs.clear()
+        if (receiverRegistered) {
+            runCatching { context.unregisterReceiver(batteryReceiver) }
+            receiverRegistered = false
+        }
+        if (lockReceiverRegistered) {
+            runCatching { context.unregisterReceiver(lockReceiver) }
+            lockReceiverRegistered = false
+        }
+        removeWindowPermanently()
+        composeView = null
+        viewOwner?.destroy()
+        viewOwner = null
+        compactView = null
+        compactOwner?.destroy()
+        compactOwner = null
+        compactParams = null
+        compactAttached = false
+        touchRegionInstalled = false
+    }
+
+    /** Called when the accessibility overlay toggle or [OverlayState.appVisible] changes. */
+    fun refreshVisibility() {
+        if (!started) return
+        if (touchRegionInstalled) {
+            if (isEffectivelyHidden()) hideOverlayWindow() else showOverlayWindow()
+        } else {
+            applyOverlayWindows()
+        }
+    }
+
+    /** Called by services on configuration changes (rotation, folding, display size). */
+    fun onConfigurationChanged() {
+        if (!started) return
+        refreshConfig()
+        if (touchRegionInstalled) {
+            composeView?.requestLayout()
+            composeView?.invalidate()
+        } else {
+            detachCompactWindow()
+            detachMainWindow()
+            compactParams = null
+            if (!isEffectivelyHidden()) applyOverlayWindows()
+        }
+    }
+
+    // --------------------------------------------------------------------------------------------- settings / events
+
+    private fun applySettings(settings: IslandSettings) {
+        val previous = lastAppliedSettings
+        lastAppliedSettings = settings
+        controller.motionSpeed = settings.normalizedSpeed
+        coordinator.autoCollapseEnabled = settings.autoCollapseEnabled
+        coordinator.autoCollapseMsOverride = if (settings.autoCollapseEnabled) settings.autoCollapseMs else 0L
+        pruneDisabled(settings)
+        if (previous != null && featureFlagsChanged(previous, settings)) {
+            if (settings.pillChargingEnabled && charging.isCharging) {
+                val state = coordinator.state.value
+                val chargingPresent = when (state) {
+                    is IslandState.Compact -> state.active is ChargingItem || state.queue.any { it.key == charging.key }
+                    is IslandState.Expanded -> state.active is ChargingItem || state.queue.any { it.key == charging.key }
+                    is IslandState.Alert -> state.previous?.key == charging.key || state.queue.any { it.key == charging.key }
+                    is IslandState.Dismissing ->
+                        state.active?.key == charging.key || state.nextActive?.key == charging.key || state.queue.any { it.key == charging.key }
+                    IslandState.Hidden -> false
+                }
+                // Toggling the charging pill back on while plugged brings it back right away (respecting
+                // priority: charging is queued behind an active call/notification-like item).
+                if (!chargingPresent) coordinator.send(IslandIntent.Show(charging))
+            }
+            // Re-emit active real sources so toggling a pill back on brings its card back immediately.
+            graph.resync()
+        }
+        // "Hidden when idle" preference: hides the idle pill immediately, or restores it when re-enabled.
+        if (previous != null && previous.idlePillEnabled != settings.idlePillEnabled) {
+            val st = coordinator.state.value
+            if (!settings.idlePillEnabled) {
+                if (st is IslandState.Compact && st.active is IdleItem && st.queue.isEmpty()) {
+                    coordinator.send(IslandIntent.Hide)
+                }
+            } else if (st is IslandState.Hidden && !isEffectivelyHidden()) {
+                coordinator.send(IslandIntent.Focus(idle))
+            }
+        }
+        if (touchRegionInstalled) {
+            composeView?.requestLayout()
+        } else if (!isEffectivelyHidden() && coordinator.state.value is IslandState.Compact) {
+            // Compact window width depends on the calibrated camera hole: rebuild its params (same window,
+            // rare settings change, never per frame).
+            val params = buildLayoutParams(WindowMode.Tight)
+            compactParams = params
+            if (compactAttached) {
+                compactView?.let { view -> runCatching { windowManager.updateViewLayout(view, params) } }
+            }
+        }
+    }
+
+    /** Removes active/queued items whose pill type was disabled on the home page. */
+    private fun pruneDisabled(settings: IslandSettings) {
+        val state = coordinator.state.value
+        val items = when (state) {
+            IslandState.Hidden -> emptyList()
+            is IslandState.Compact -> listOf(state.active) + state.queue
+            is IslandState.Expanded -> listOf(state.active) + state.queue
+            is IslandState.Alert -> listOfNotNull(state.previous) + state.queue
+            is IslandState.Dismissing -> listOfNotNull(state.active, state.nextActive) + state.queue
+        }
+        items.forEach { item ->
+            if (!PillPolicy.isItemEnabled(item, settings)) {
+                if (item.key.startsWith("notification:")) cancelNotificationHide(item.key)
+                coordinator.send(IslandIntent.Remove(item.key))
+            }
+        }
+        if (!settings.pillNotificationsEnabled) {
+            notificationHideJobs.values.forEach { it.cancel() }
+            notificationHideJobs.clear()
+        }
+        if (!settings.pillVolumeEnabled) {
+            volumeHudJob?.cancel()
+            volumeHudJob = null
+        }
+    }
+
+    private fun featureFlagsChanged(a: IslandSettings, b: IslandSettings): Boolean =
+        a.pillChargingEnabled != b.pillChargingEnabled ||
+            a.alertFullChargeEnabled != b.alertFullChargeEnabled ||
+            a.alertLowBatteryEnabled != b.alertLowBatteryEnabled ||
+            a.pillMediaEnabled != b.pillMediaEnabled ||
+            a.pillFlashlightEnabled != b.pillFlashlightEnabled ||
+            a.pillNotificationsEnabled != b.pillNotificationsEnabled ||
+            a.pillVolumeEnabled != b.pillVolumeEnabled ||
+            a.pillWeatherEnabled != b.pillWeatherEnabled ||
+            a.pillBrowserEnabled != b.pillBrowserEnabled ||
+            a.pillNavigationEnabled != b.pillNavigationEnabled ||
+            a.pillCallsEnabled != b.pillCallsEnabled ||
+            a.whatsappMessagesEnabled != b.whatsappMessagesEnabled ||
+            a.whatsappCallsEnabled != b.whatsappCallsEnabled ||
+            a.telegramMessagesEnabled != b.telegramMessagesEnabled ||
+            a.telegramCallsEnabled != b.telegramCallsEnabled ||
+            a.idlePillEnabled != b.idlePillEnabled ||
+            a.lockPillsEnabled != b.lockPillsEnabled ||
+            a.tailscalePillEnabled != b.tailscalePillEnabled
+
+    private inline fun <reified T : IslandItem> updateActive(crossinline transform: (T) -> T) {
+        val active = coordinator.state.value.displayItem
+        if (active is T) coordinator.send(IslandIntent.Update(transform(active)))
+    }
+
+    private fun handleRealEvent(event: IslandEvent) {
+        val settings = graph.settings.value
+        when (event) {
+            is IslandEvent.MediaChanged -> {
+                if (!settings.pillMediaEnabled) return
+                val snapshot = event.snapshot
+                showLive(
+                    MusicItem(
+                        key = "music",
+                        title = snapshot.title,
+                        artist = snapshot.artist,
+                        album = snapshot.album,
+                        positionMs = snapshot.positionMs,
+                        durationMs = snapshot.durationMs,
+                        isPlaying = snapshot.isPlaying,
+                        accent = snapshot.accent,
+                        accentSecondary = snapshot.accentSecondary,
+                        artworkId = snapshot.artworkId,
+                        isShuffled = snapshot.isShuffled,
+                        repeatMode = snapshot.repeatMode,
+                    )
+                )
+            }
+
+            IslandEvent.MediaGone -> coordinator.send(IslandIntent.Remove("music"))
+
+            is IslandEvent.NotificationGroupChanged -> {
+                val group = event.group
+                if (!settings.pillNotificationsEnabled ||
+                    !PillPolicy.notificationAllowed(group.packageName, settings)
+                ) {
+                    cancelNotificationHide("notification:${group.packageName}")
+                    coordinator.send(IslandIntent.Remove("notification:${group.packageName}"))
+                    return
+                }
+                val latest = group.latest
+                val item = NotificationItem(
+                    key = "notification:${group.packageName}",
+                    appLabel = if (group.count > 1) "${group.appLabel} · ${group.count}" else group.appLabel,
+                    sender = latest.title,
+                    message = latest.text,
+                    timeLabel = "ahora",
+                    accent = latest.accent,
+                    avatarText = latest.title.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString()
+                        ?: group.appLabel.take(1).uppercase(),
+                    unreadCount = group.count,
+                    actions = latest.actions,
+                )
+                showLive(item)
+                // Transient: announced now, then it gives way to the principals after a short stay.
+                scheduleNotificationHide(item.key)
+                if (event.isNewPost) {
+                    scope.launch {
+                        delay(110L)
+                        // Compact notification pulse: just the sender (or the app when the sender is generic),
+                        // capped to 12 chars. No "· App" suffix: the brand colour/bubble already identify it.
+                        val base = item.sender.trim().ifBlank { group.appLabel }
+                        val title = if (base.length > 12) base.take(11).trimEnd() + "\u2026" else base
+                        coordinator.send(
+                            IslandIntent.Pulse(
+                                IslandAlert(
+                                    title = title,
+                                    icon = AlertIcon.Message,
+                                    accent = item.accent,
+                                    holdMs = 1_900L,
+                                )
+                            )
+                        )
+                    }
+                }
+            }
+
+            is IslandEvent.NotificationGroupRemoved -> {
+                cancelNotificationHide("notification:${event.packageName}")
+                coordinator.send(IslandIntent.Remove("notification:${event.packageName}"))
+            }
+
+            is IslandEvent.TailscaleChanged -> {
+                if (!settings.tailscalePillEnabled || !event.installed) {
+                    coordinator.send(IslandIntent.Remove("tailscale"))
+                    return
+                }
+                // Pinned principal control: stays on stage (On/Off) while the Home switch is enabled; the
+                // connected flag is a payload refresh (Update) so the pill never jumps or re-animates.
+                showLive(TailscaleItem(key = "tailscale", connected = event.connected))
+            }
+
+            is IslandEvent.CallChanged -> {
+                val snap = event.snapshot
+                val key = snap?.key ?: event.key
+                val origin = snap?.origin ?: CallOrigin.Phone
+                val voip = origin != CallOrigin.Phone
+                val voipAllowed = when (origin) {
+                    CallOrigin.WhatsApp -> settings.whatsappCallsEnabled
+                    CallOrigin.Telegram -> settings.telegramCallsEnabled
+                    CallOrigin.Phone -> true
+                }
+                if (!settings.pillCallsEnabled || !voipAllowed) {
+                    coordinator.send(IslandIntent.Remove(key))
+                    return
+                }
+                if (snap == null) {
+                    coordinator.send(IslandIntent.Remove(key))
+                    return
+                }
+                val activeCall = coordinator.state.value.displayItem as? CallItem
+                val wasRinging = activeCall?.key == key && activeCall.state == CallState.Ringing
+                val item = CallItem(
+                    key = key,
+                    callerName = snap.callerName,
+                    phoneNumber = snap.phoneNumber,
+                    state = if (snap.ringing) CallState.Ringing else CallState.Active,
+                    durationMs = snap.durationMs,
+                    muted = snap.muted,
+                    origin = origin,
+                    isVideo = snap.isVideo,
+                    canMute = snap.canMute,
+                )
+                showLive(item)
+                if (snap.ringing && !wasRinging) {
+                    val label = item.displayName
+                    coordinator.send(
+                        IslandIntent.Pulse(
+                            IslandAlert(
+                                title = when {
+                                    label.isBlank() -> if (voip) "Llamada entrante de ${origin.label}" else "Llamada entrante"
+                                    voip -> "Llamada de ${origin.label} \u00b7 $label".take(30)
+                                    else -> "Llamada \u00b7 $label".take(28)
+                                },
+                                icon = AlertIcon.Phone,
+                                accent = origin.accent,
+                                holdMs = PresencePolicy.INCOMING_CALL_ALERT_MS,
+                            )
+                        )
+                    )
+                }
+            }
+
+            is IslandEvent.TorchChanged -> {
+                if (!settings.pillFlashlightEnabled) {
+                    coordinator.send(IslandIntent.Remove("flashlight"))
+                    return
+                }
+                if (event.on) {
+                    showLive(
+                        FlashlightItem(
+                            key = "flashlight",
+                            brightness = event.brightness.coerceIn(0.05f, 1f),
+                            isOn = true,
+                            brightnessAdjustable = event.brightnessSupported,
+                        )
+                    )
+                } else {
+                    coordinator.send(IslandIntent.Remove("flashlight"))
+                }
+            }
+
+            // N12: external media volume change (hardware keys / system panel) shows a HUD pill that
+            // auto-hides after a short hold; interactions in the card reschedule the hide.
+            is IslandEvent.VolumeChanged -> {
+                if (!settings.pillVolumeEnabled) return
+                showLive(event.item)
+                scheduleVolumeHide(VOLUME_HUD_HOLD_MS)
+            }
+
+            is IslandEvent.ReplyFinished -> {
+                coordinator.send(
+                    IslandIntent.Pulse(
+                        IslandAlert(
+                            title = if (event.success) "Respuesta enviada" else "Error al responder",
+                            icon = if (event.success) AlertIcon.Check else AlertIcon.Info,
+                            accent = if (event.success) 0xFFA9E8C6 else 0xFFFF8E86,
+                            holdMs = 1_800L,
+                        )
+                    )
+                )
+            }
+
+            is IslandEvent.SystemStatusChanged -> pulseStatus(event.status, event.on)
+
+            // Real weather reading from the phone's weather app: refresh the Idle card data in place.
+            is IslandEvent.WeatherChanged -> {
+                if (!settings.pillWeatherEnabled) return
+                idle = WeatherKit.applyToIdle(idle, event.reading)
+                coordinator.send(IslandIntent.Update(idle))
+            }
+        }
+    }
+
+    /**
+     * Shows a live item while the persistent charging pill is active. Charging (rank 20) would otherwise
+     * keep every other live item queued behind it, so when the compact/expanded stage shows the charging
+     * pill the new item takes the front through [IslandIntent.FocusKeeping]: the charging pill moves to the
+     * queue instead of being discarded, so the user can swipe/stack back to it.
+     *
+     * While an Alert pulse is on stage (e.g. "Charging · 58%") or the island is hidden, items simply follow
+     * the priority queue. The previous implementation removed the charging item during the pulse; a playing
+     * song emits a MediaChanged every second, so that pulse wiped the persistent charging pill and it never
+     * came back (it only returns automatically from Idle). Now the charging item is never dropped.
+     */
+    private fun showLive(item: IslandItem) {
+        val state = coordinator.state.value
+        // A live item that is already on stage (active, previous of an alert, queued or mid-transition)
+        // just gets its payload refreshed. Media emits a snapshot every second while playing: if that
+        // went through the "take the front" path it would yank the pill back to music right after the
+        // user swiped to charging / notifications (or while an alert was on).
+        val present = when (state) {
+            IslandState.Hidden -> false
+            is IslandState.Compact -> state.active.key == item.key || state.queue.any { it.key == item.key }
+            is IslandState.Expanded -> state.active.key == item.key || state.queue.any { it.key == item.key }
+            is IslandState.Alert -> state.previous?.key == item.key || state.queue.any { it.key == item.key }
+            is IslandState.Dismissing ->
+                state.active?.key == item.key || state.nextActive?.key == item.key || state.queue.any { it.key == item.key }
+        }
+        if (present) {
+            coordinator.send(IslandIntent.Update(item))
+            return
+        }
+        // Appearance policy (see PresencePolicy): charging, music, flashlight and calls are principals;
+        // notifications are transient and never displace a principal — they are announced by their alert
+        // pulse and queued behind the principals, then auto-removed after NOTIFICATION_STAY_MS. Volume and
+        // flashlight hand the front to themselves even while charging (FocusKeeping keeps charging in the
+        // queue) so the HUD / torch control is immediately visible; volume returns to the principal after
+        // its hold, flashlight stays until it is turned off.
+        val chargingActive = when (state) {
+            is IslandState.Compact -> state.active is ChargingItem
+            is IslandState.Expanded -> state.active is ChargingItem
+            else -> false
+        }
+        val takesFrontOverCharging = item is VolumeItem || item is FlashlightItem
+        if (chargingActive && item !is ChargingItem && takesFrontOverCharging) {
+            coordinator.send(IslandIntent.FocusKeeping(item))
+        } else {
+            coordinator.send(IslandIntent.Show(item))
+        }
+    }
+
+    // ------------------------------------------------------------------------------- transient notifications
+
+    private fun cancelNotificationHide(key: String) {
+        notificationHideJobs.remove(key)?.cancel()
+    }
+
+    private fun stateHasKey(state: IslandState, key: String): Boolean = when (state) {
+        IslandState.Hidden -> false
+        is IslandState.Compact -> state.active.key == key || state.queue.any { it.key == key }
+        is IslandState.Expanded -> state.active.key == key || state.queue.any { it.key == key }
+        is IslandState.Alert -> state.previous?.key == key || state.queue.any { it.key == key }
+        is IslandState.Dismissing ->
+            state.active?.key == key || state.nextActive?.key == key || state.queue.any { it.key == key }
+    }
+
+    /**
+     * A notification pill appears (alert pulse + pill), but it does not stay forever: after
+     * [PresencePolicy.NOTIFICATION_STAY_MS] it is removed from the stage and the principals (call, charging,
+     * flashlight, music) or the next queued pill take over again. While the user has it expanded as the
+     * active card the countdown pauses so it can be read / dismissed / replied calmly.
+     */
+    private fun scheduleNotificationHide(key: String) {
+        cancelNotificationHide(key)
+        notificationHideJobs[key] = scope.launch {
+            var remaining = PresencePolicy.NOTIFICATION_STAY_MS
+            val step = PresencePolicy.countdownStepMs()
+            while (remaining > 0L) {
+                delay(step)
+                val s = coordinator.state.value
+                if (!stateHasKey(s, key)) break
+                val expandedActive = (s as? IslandState.Expanded)?.active?.key
+                if (!PresencePolicy.isBeingRead(expandedActive, key)) remaining -= step
+            }
+            notificationHideJobs.remove(key)
+            coordinator.send(IslandIntent.Remove(key))
+        }
+    }
+
+    // --------------------------------------------------------------------------------------------- window
+
+    private fun isEffectivelyHidden(): Boolean =
+        appInForeground || OverlayState.replySurface.value || isSuspended() ||
+            OverlayState.systemUi.value.hideIsland
+
+    /**
+     * Top margin of the island inside the overlay. With the camera-hole fit enabled the capsule stays
+     * centred on the physical cutout (user vertical offset is ignored so the hole is never under content).
+     */
+    private fun topMarginFor(settings: IslandSettings, config: OverlayConfig): Float =
+        if (settings.cameraHoleEnabled) config.topOffsetDp
+        else config.topOffsetDp + (settings.normalizedTopOffsetDp - 12f).coerceAtLeast(0f)
+
+    private fun topOffsetDp(): Float = topMarginFor(graph.settings.value, overlayConfig.value)
+
+    private fun refreshConfig() {
+        val dm = context.resources.displayMetrics
+        overlayConfig.value = OverlayConfig(
+            screenWidthDp = dm.widthPixels / dm.density,
+            topOffsetDp = computeTopOffsetDp(),
+        )
+    }
+
+    /** Suspends the capsule on the camera cutout centre when the device has a top cutout; else 8 dp. */
+    private fun computeTopOffsetDp(): Float {
+        val dm = context.resources.displayMetrics
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val cutout = try {
+                windowManager.currentWindowMetrics.windowInsets.displayCutout
+            } catch (_: Throwable) {
+                null
+            }
+            val rect = cutout?.boundingRects?.firstOrNull { it.top <= 2 && it.height() > 0 }
+            if (rect != null) {
+                val centerY = rect.exactCenterY()
+                return (centerY / dm.density - IslandDimens.COMPACT_HEIGHT / 2f).coerceAtLeast(2f)
+            }
+        }
+        return IslandDimens.TOP_MARGIN
+    }
+
+    private fun buildStageView(compactStage: Boolean): ComposeView {
+        val appGraph = graph
+        return ComposeView(context).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+            setContent {
+                val state by coordinator.state.collectAsState()
+                val settings by appGraph.settings.collectAsState()
+                val config = overlayConfig.value
+                val palette = com.floatingisland.app.ui.theme.islandPaletteFor(settings)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalIslandSettings provides settings,
+                    com.floatingisland.app.ui.theme.LocalIslandPalette provides palette,
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        IslandStage(
+                            state = state,
+                            controller = controller,
+                            screenWidthDp = config.screenWidthDp,
+                            onIntent = { coordinator.send(it) },
+                            modifier = Modifier.fillMaxSize(),
+                            topMarginDp = topMarginFor(settings, config),
+                            interactive = true,
+                            callbacks = callbacks,
+                            hapticsEnabled = settings.hapticsEnabled,
+                            // Single motion driver: fullscreen stage for card/alert/morph, compact stage only
+                            // for the steady compact pill (no duplicated animations on the shared controller).
+                            drivesMotion = if (compactStage) state is IslandState.Compact else state !is IslandState.Compact,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun createOverlayView() {
+        val owner = OverlayViewOwner()
+        val view = buildStageView(compactStage = false)
+        owner.attach(view)
+        owner.resume()
+        viewOwner = owner
+        composeView = view
+
+        val cOwner = OverlayViewOwner()
+        val cView = buildStageView(compactStage = true)
+        cOwner.attach(cView)
+        cOwner.resume()
+        compactOwner = cOwner
+        compactView = cView
+
+        if (allowTouchableRegion) {
+            touchRegionInstalled = installTouchableRegion(view)
+            Log.i(TAG, "touchable region installed=$touchRegionInstalled (windowType=$windowType)")
+        }
+    }
+
+    /**
+     * Registers a hidden-API `ViewTreeObserver.OnComputeInternalInsetsListener` so a fullscreen
+     * accessibility overlay only receives touches inside [computeTouchableRect]. If the hidden API is
+     * blocked the session falls back to Tight/Fullscreen windows.
+     */
+    private fun installTouchableRegion(view: View): Boolean = runCatching {
+        val listenerClass = Class.forName("android.view.ViewTreeObserver\$OnComputeInternalInsetsListener")
+        val insetsClass = Class.forName("android.view.ViewTreeObserver\$InternalInsetsInfo")
+        val setTouchableInsets = insetsClass.getMethod("setTouchableInsets", Int::class.javaPrimitiveType)
+        val regionField = insetsClass.getDeclaredField("touchableRegion").apply { isAccessible = true }
+        val listener = Proxy.newProxyInstance(listenerClass.classLoader, arrayOf(listenerClass)) { proxy, method, args ->
+            when (method.name) {
+                "onComputeInternalInsets" -> {
+                    val info = args?.getOrNull(0)
+                    if (info != null) {
+                        val region = regionField.get(info) as? Region
+                        region?.set(computeTouchableRect())
+                        setTouchableInsets.invoke(info, TOUCHABLE_INSETS_REGION)
+                    }
+                    null
+                }
+                "equals" -> proxy === args?.getOrNull(0)
+                "hashCode" -> System.identityHashCode(proxy)
+                "toString" -> "IslandTouchableRegion"
+                else -> null
+            }
+        }
+        val observer = view.viewTreeObserver
+        val addMethod = observer.javaClass.getMethod("addOnComputeInternalInsetsListener", listenerClass)
+        addMethod.invoke(observer, listener)
+        true
+    }.onFailure { Log.w(TAG, "internal insets reflection unavailable, using window resize fallback", it) }
+        .getOrDefault(false)
+
+    private fun computeTouchableRect(): Rect {
+        val state = coordinator.state.value
+        val dm = context.resources.displayMetrics
+        val density = dm.density
+        val screenW = dm.widthPixels
+        val screenH = dm.heightPixels
+        if (isEffectivelyHidden() || state is IslandState.Hidden) return Rect()
+        if (state is IslandState.Expanded || state is IslandState.Dismissing) return Rect(0, 0, screenW, screenH)
+
+        val settings = graph.settings.value
+        val holeEnabled = settings.cameraHoleEnabled
+        val holeWidthDp = settings.normalizedCameraHoleWidthDp
+        val widthDp = when (state) {
+            is IslandState.Compact -> if (holeEnabled) {
+                IslandDimens.compactWidthWithHole(state.active, holeWidthDp)
+            } else {
+                IslandDimens.compactWidth(state.active)
+            }
+            is IslandState.Alert -> if (holeEnabled) {
+                IslandDimens.alertWidthWithHole(state.alert.title, holeWidthDp, (screenW / density - 16f).coerceAtLeast(90f))
+            } else {
+                minOf(IslandDimens.alertWidth(state.alert.title), (screenW / density - 16f).coerceAtLeast(90f))
+            }
+            else -> 100f
+        }
+        val topDp = topOffsetDp()
+        val pad = TOUCH_PADDING_DP * density
+        val half = widthDp / 2f * density + pad
+        val cx = screenW / 2f
+        val top = (topDp * density - pad).toInt().coerceAtLeast(0)
+        val bottom = ((topDp + IslandDimens.COMPACT_HEIGHT) * density + pad).toInt().coerceAtMost(screenH)
+        return Rect(
+            (cx - half).toInt().coerceAtLeast(0),
+            top,
+            (cx + half).toInt().coerceAtMost(screenW),
+            bottom,
+        )
+    }
+
+    // ------------------------------------------------------------------------- dual-window overlay (no shake)
+    //
+    // The hidden touchable-region API is blocked on current Android builds, so the island is drawn with
+    // real windows. Resizing/repositioning ONE window between the tight capsule and the fullscreen card
+    // made Android 16 animate the window bounds (a visible slide/shake from left/right on every open and
+    // close). To avoid that, each window keeps FIXED bounds for its whole life:
+    //   - main window    : always fullscreen (fixed). Visible & touchable while Expanded / Alert /
+    //                      Dismissing (it also draws the pill while morphing); while the steady compact
+    //                      pill is shown it stays attached but INVISIBLE + FLAG_NOT_TOUCHABLE.
+    //   - compact window : always the small Tight capsule window, centred over the camera (fixed).
+    // Switching between them only toggles visibility / flags or attaches-detaches at identical bounds,
+    // so nothing ever slides. Both views share the same coordinator/controller: the expand/collapse morph
+    // is still rendered by the main window while it is on stage.
+
+    private var compactRevealListener: android.view.ViewTreeObserver.OnDrawListener? = null
+
+    private fun applyOverlayWindows() {
+        if (touchRegionInstalled) return
+        val state = coordinator.state.value
+        if (isEffectivelyHidden() || state is IslandState.Hidden) {
+            cancelCompactReveal()
+            detachCompactWindow()
+            detachMainWindow()
+            return
+        }
+        // z-order: the compact window is attached first (below) and the main fullscreen window after (above).
+        ensureCompactAttached()
+        if (state is IslandState.Compact) {
+            // Seamless hand-off: the main window (above) still draws the collapsed pill. The compact window
+            // below is revealed with the same pill and the main window is only hidden once the compact view
+            // has actually drawn its frame -> no gap, no blink, no flicker.
+            revealCompactThenHideMain()
+        } else {
+            cancelCompactReveal()
+            // Expanded card: fullscreen touchable (outside taps collapse the card). Alert pulses and exit
+            // morphs: visible but touch-through, so the app below keeps receiving every touch (typing in a
+            // chat is never interrupted when a notification popup / alert pulse shows up).
+            val mode = if (state is IslandState.Expanded) MainMode.Touchable else MainMode.Passthrough
+            showMainWindow(mode)
+            // Keep the compact window attached (its composition stays alive) but invisible: the main window
+            // above covers the whole screen while expanded / alert / morphing.
+            compactView?.let { if (it.visibility != View.INVISIBLE) it.visibility = View.INVISIBLE }
+        }
+    }
+
+    private fun ensureCompactAttached() {
+        if (compactAttached) return
+        val view = compactView ?: return
+        val params = compactParams ?: buildLayoutParams(WindowMode.Tight).also { compactParams = it }
+        view.visibility = View.INVISIBLE
+        runCatching { windowManager.addView(view, params) }
+            .onSuccess { compactAttached = true }
+            .onFailure { Log.w(TAG, "addView compact failed", it) }
+    }
+
+    private fun cancelCompactReveal() {
+        val listener = compactRevealListener ?: return
+        compactRevealListener = null
+        runCatching {
+            val vto = compactView?.viewTreeObserver
+            if (vto != null && vto.isAlive) vto.removeOnDrawListener(listener)
+        }
+    }
+
+    /**
+     * Shows the compact window (below the main one) and hides the main window only after the compact view
+     * has drawn its pill frame. While waiting, the main window above already shows the identical compact
+     * pill, so the hand-off is pixel-continuous (this replaces the old attach-detach sequence that left a
+     * one-frame gap / blink when collapsing).
+     */
+    private fun revealCompactThenHideMain() {
+        val cv = compactView ?: return
+        if (!compactAttached) return
+        if (compactRevealListener == null && cv.visibility == View.VISIBLE && windowAttached && mainMode == MainMode.Hidden) return
+        cancelCompactReveal()
+        val listener = object : android.view.ViewTreeObserver.OnDrawListener {
+            override fun onDraw() {
+                cv.post {
+                    if (compactRevealListener === this) {
+                        compactRevealListener = null
+                        runCatching {
+                            val vto = cv.viewTreeObserver
+                            if (vto.isAlive) vto.removeOnDrawListener(this)
+                        }
+                        if (!isEffectivelyHidden() && coordinator.state.value is IslandState.Compact) {
+                            showMainWindow(MainMode.Hidden)
+                        }
+                    }
+                }
+            }
+        }
+        compactRevealListener = listener
+        cv.viewTreeObserver.addOnDrawListener(listener)
+        if (cv.visibility != View.VISIBLE) cv.visibility = View.VISIBLE
+        cv.requestLayout()
+        cv.invalidate()
+    }
+
+    private fun detachCompactWindow() {
+        cancelCompactReveal()
+        if (compactAttached) {
+            compactView?.let { view -> runCatching { windowManager.removeViewImmediate(view) } }
+            compactAttached = false
+        }
+    }
+
+    private fun showMainWindow(mode: MainMode) {
+        val view = composeView ?: return
+        val visible = mode != MainMode.Hidden
+        val params = buildLayoutParams(WindowMode.Fullscreen).apply {
+            if (mode != MainMode.Touchable) {
+                // Hidden: invisible + not touchable. Passthrough: fully visible, every touch goes through.
+                flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                alpha = if (visible) 1f else 0f
+            } else {
+                alpha = 1f
+            }
+        }
+        if (!windowAttached) {
+            view.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+            runCatching { windowManager.addView(view, params) }
+                .onSuccess {
+                    windowAttached = true
+                    currentParams = params
+                    currentMode = WindowMode.Fullscreen
+                    mainMode = mode
+                }
+                .onFailure { Log.w(TAG, "addView failed", it) }
+        } else {
+            if (mainMode != mode) {
+                view.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+                runCatching { windowManager.updateViewLayout(view, params) }
+                    .onFailure { Log.w(TAG, "updateViewLayout (main mode) failed", it) }
+                currentParams = params
+                currentMode = WindowMode.Fullscreen
+                mainMode = mode
+            }
+            if (visible) {
+                view.requestLayout()
+                view.invalidate()
+            }
+        }
+    }
+
+    private fun detachMainWindow() {
+        if (windowAttached) {
+            composeView?.let { view -> runCatching { windowManager.removeViewImmediate(view) } }
+            windowAttached = false
+        }
+        currentParams = null
+        currentMode = null
+        mainMode = MainMode.Hidden
+    }
+
+    // ------------------------------------------------------------------------- legacy single-window / touch region
+
+    private fun applyWindowMode(mode: WindowMode, force: Boolean = false) {
+        if (isEffectivelyHidden()) return
+        val view = composeView ?: return
+        val params = buildLayoutParams(mode)
+        val existing = currentParams
+        if (!windowAttached || existing == null) {
+            runCatching { windowManager.addView(view, params) }
+                .onSuccess { windowAttached = true }
+                .onFailure { Log.w(TAG, "addView failed", it) }
+            currentParams = params
+            currentMode = mode
+        } else if (currentMode != mode || force) {
+            runCatching { windowManager.updateViewLayout(view, params) }
+                .onFailure { Log.w(TAG, "updateViewLayout failed", it) }
+            currentParams = params
+            currentMode = mode
+        }
+        if (touchRegionInstalled) view.requestLayout()
+    }
+
+    private fun hideOverlayWindow() {
+        // Keep the window attached so the ViewTreeObserver listener survives; hide visually and publish
+        // an empty touchable region.
+        composeView?.visibility = View.GONE
+        composeView?.requestLayout()
+    }
+
+    private fun showOverlayWindow() {
+        if (isEffectivelyHidden()) return
+        val view = composeView ?: return
+        applyWindowMode(WindowMode.AlwaysFullscreen)
+        view.visibility = View.VISIBLE
+        view.requestLayout()
+        view.invalidate()
+    }
+
+    private fun detachWindow() {
+        if (windowAttached) {
+            composeView?.let { view -> runCatching { windowManager.removeViewImmediate(view) } }
+            windowAttached = false
+        }
+        currentParams = null
+        currentMode = null
+    }
+
+    private fun removeWindowPermanently() {
+        detachCompactWindow()
+        composeView?.let { view -> runCatching { windowManager.removeViewImmediate(view) } }
+        windowAttached = false
+        currentParams = null
+        currentMode = null
+        mainMode = MainMode.Hidden
+    }
+
+    private fun buildLayoutParams(mode: WindowMode): WindowManager.LayoutParams {
+        val density = context.resources.displayMetrics.density
+        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
+            extraWindowFlags
+        val fullscreen = mode == WindowMode.Fullscreen || mode == WindowMode.AlwaysFullscreen
+        val settings = graph.settings.value
+        // Tight window is sized to the hole-aware capsule (plus a small touch margin); the fit only
+        // changes when the user calibrates the hole, never per frame.
+        val tightWidthDp = if (settings.cameraHoleEnabled) {
+            maxOf(124f, settings.normalizedCameraHoleWidthDp + IslandDimens.CAMERA_HOLE_EXTRA_WIDTH + 20f)
+        } else {
+            124f
+        }
+        val params = WindowManager.LayoutParams(
+            if (fullscreen) WindowManager.LayoutParams.MATCH_PARENT else dp(tightWidthDp, density),
+            if (fullscreen) WindowManager.LayoutParams.MATCH_PARENT else dp(topOffsetDp() + IslandDimens.COMPACT_HEIGHT + 22f, density),
+            windowType,
+            flags,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            x = 0
+            y = 0
+            title = "Luma"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        return params
+    }
+
+    private fun dp(value: Float, density: Float): Int = (value * density).roundToInt().coerceAtLeast(1)
+
+    // --------------------------------------------------------------------------------------------- live data
+
+    private fun registerLockReceiverIfNeeded() {
+        if (lockReceiverRegistered) return
+        lockReceiverRegistered = true
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        runCatching {
+            ContextCompat.registerReceiver(context, lockReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }.onFailure {
+            lockReceiverRegistered = false
+            Log.w(TAG, "lock receiver registration failed", it)
+        }
+    }
+
+    private fun registerBatteryReceiverIfNeeded() {
+        if (receiverRegistered) return
+        receiverRegistered = true
+        val sticky = context.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        if (sticky == null) {
+            updateIdleClock()
+            coordinator.send(IslandIntent.Focus(idle))
+        }
+    }
+
+    private fun handleBattery(intent: Intent) {
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        if (level < 0) return
+        val percent = (level * 100f / scale).roundToInt().coerceIn(0, 100)
+        val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        val tempTenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+        val temp = if (tempTenths != Int.MIN_VALUE && tempTenths > 0) tempTenths / 10f else 31.5f
+
+        val settings = graph.settings.value
+        val wasCharging = charging.isCharging
+        val first = firstBatteryEvent
+        firstBatteryEvent = false
+        charging = charging.copy(
+            percent = percent,
+            isCharging = plugged,
+            tempC = temp,
+            minutesToFull = ((100 - percent) * 1.9f).roundToInt().coerceAtLeast(1),
+        )
+        // Keep the ambient battery level of the Idle capsule wings in sync with the real battery.
+        idle = idle.copy(batteryPercent = percent)
+        val batteryAlert = batteryAlerts.onBattery(
+            percent = percent,
+            plugged = plugged,
+            fullEnabled = settings.alertFullChargeEnabled,
+            lowEnabled = settings.alertLowBatteryEnabled,
+        )
+
+        when {
+            plugged && (!wasCharging || first) -> {
+                val alertHold = 2_300L
+                val pulseDelay = if (first) 550L else 160L
+                if (settings.pillChargingEnabled) {
+                    coordinator.send(IslandIntent.Show(charging))
+                    // A full battery on connect shows the "Fully charged" alert instead of "Charging".
+                    if (batteryAlert != BatteryAlert.Full) {
+                        scope.launch {
+                            delay(pulseDelay)
+                            coordinator.send(
+                                IslandIntent.Pulse(
+                                    IslandAlert(
+                                        title = "Charging · ${charging.percent}%",
+                                        icon = AlertIcon.Bolt,
+                                        accent = 0xFFFFC26B,
+                                        holdMs = alertHold,
+                                    )
+                                )
+                            )
+                            // After the alert the reducer returns to `previous` = the charging item, which
+                            // stays as the persistent charging pill (ring grows with the battery %).
+                        }
+                    }
+                }
+                emitBatteryAlert(batteryAlert, percent)
+            }
+            plugged -> {
+                coordinator.send(IslandIntent.Update(charging))
+                emitBatteryAlert(batteryAlert, percent)
+            }
+
+            wasCharging -> {
+                coordinator.send(IslandIntent.Remove(charging.key))
+                if (settings.pillChargingEnabled) {
+                    coordinator.send(
+                        IslandIntent.Pulse(IslandAlert("Desenchufado", AlertIcon.Info, 0xFF9AD7FF, 1_900L))
+                    )
+                }
+                updateIdleClock()
+                if (batteryAlert != null) {
+                    scope.launch {
+                        if (settings.pillChargingEnabled) delay(2_000L)
+                        emitBatteryAlert(batteryAlert, percent)
+                    }
+                }
+            }
+
+            first -> {
+                updateIdleClock()
+                // Session start: the first sticky battery reading only seeds the idle pill. If a real event
+                // (resynced notification, media, call…) is already on stage, never overwrite it with idle.
+                val st = coordinator.state.value
+                val idleOrEmpty = st is IslandState.Hidden || (st is IslandState.Compact && st.active is IdleItem)
+                if (idleOrEmpty) coordinator.send(IslandIntent.Focus(idle))
+                emitBatteryAlert(batteryAlert, percent)
+            }
+
+            else -> emitBatteryAlert(batteryAlert, percent)
+        }
+    }
+
+    private fun emitBatteryAlert(alert: BatteryAlert?, percent: Int) {
+        when (alert) {
+            BatteryAlert.Full -> coordinator.send(
+                IslandIntent.Pulse(IslandAlert("Carga completa", AlertIcon.Check, 0xFFA9E8C6, 2_800L))
+            )
+            BatteryAlert.Low -> coordinator.send(
+                IslandIntent.Pulse(IslandAlert("Batería baja · $percent%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L))
+            )
+            null -> Unit
+        }
+    }
+
+    /**
+     * Removes the transient volume HUD after [delayMs] whether it is the active pill or waiting in the queue
+     * behind a higher-priority pill (e.g. call / charging); an expanded volume card stays open while read.
+     */
+    private fun scheduleVolumeHide(delayMs: Long = VOLUME_HUD_HOLD_MS) {
+        volumeHudJob?.cancel()
+        volumeHudJob = scope.launch {
+            delay(delayMs)
+            val s = coordinator.state.value
+            if (s is IslandState.Expanded && s.active is VolumeItem) return@launch
+            if (stateHasKey(s, "volume")) coordinator.send(IslandIntent.Remove("volume"))
+        }
+    }
+
+    private fun updateIdleClock() {
+        val cal = Calendar.getInstance()
+        val hour = cal.get(Calendar.HOUR_OF_DAY)
+        val minute = cal.get(Calendar.MINUTE)
+        val time = String.format(Locale.US, "%d:%02d", if (hour == 0) 12 else if (hour > 12) hour - 12 else hour, minute)
+        val date = String.format(Locale.US, "%ta, %<te %<tb", cal)
+        idle = idle.copy(time = time, date = date, greeting = WeatherKit.greetingForHour(hour))
+        coordinator.send(IslandIntent.Update(idle))
+    }
+
+    private data class OverlayConfig(val screenWidthDp: Float, val topOffsetDp: Float)
+
+    private enum class WindowMode { Tight, Fullscreen, AlwaysFullscreen }
+
+    /** State of the fullscreen main overlay window. */
+    private enum class MainMode { Hidden, Passthrough, Touchable }
+
+    companion object {
+        private const val TAG = "IslandOverlay"
+        private const val TOUCHABLE_INSETS_REGION = 3
+
+        /** Muted slate accent for "off / disconnected" status pulses. */
+        private const val STATUS_OFF_ACCENT = 0xFF8E97A8L
+        private const val TOUCH_PADDING_DP = 14f
+        // Android's own volume panel sits above accessibility overlays for ~3 s after a key press, so the
+        // HUD hold intentionally outlasts it: the island's volume pill becomes visible once the system
+        // panel fades and stays long enough to read/tap.
+        private const val VOLUME_HUD_HOLD_MS = 4_200L
+    }
+}

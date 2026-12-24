@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="window_bg">#0A0912</color>
+    <!-- Luma brand palette: midnight aurora + mint/sky/violet accents. -->
+    <color name="ic_launcher_bg">#0E1230</color>
+    <color name="brand_midnight">#0C0F26</color>
+    <color name="brand_indigo">#171E46</color>
+    <color name="brand_plum">#1C0F36</color>
+    <color name="brand_mint">#A9E8C6</color>
+    <color name="brand_mint_bright">#CBF8E0</color>
+    <color name="brand_sky">#7FE3F0</color>
+    <color name="brand_violet">#C7B8FF</color>
+</resources>

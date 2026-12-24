@@ -1,0 +1,516 @@
+package com.floatingisland.app.ui.island
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.TurnRight
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.floatingisland.app.ui.theme.IslandColors
+import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.AppSearchItem
+import com.floatingisland.core.model.BarcodeItem
+import com.floatingisland.core.model.CallItem
+import com.floatingisland.core.model.CallOrigin
+import com.floatingisland.core.model.CallState
+import com.floatingisland.core.model.ChargingItem
+import com.floatingisland.core.model.FlashlightItem
+import com.floatingisland.core.model.IdleItem
+import com.floatingisland.core.model.IslandAlert
+import com.floatingisland.core.model.IslandItem
+import com.floatingisland.core.model.MusicItem
+import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NotesItem
+import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.QuickControlsItem
+import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.TailscaleItem
+import com.floatingisland.core.model.TimerItem
+import com.floatingisland.core.model.TransferItem
+import com.floatingisland.core.model.VolumeItem
+import com.floatingisland.core.motion.IslandDimens
+import kotlin.math.roundToInt
+
+/**
+ * Compact capsule designed around the calibrated front-camera hole ("bolita"): the hole stays clear in
+ * the middle and every item is split into a left wing (glyph) and a right wing (value), so nothing is
+ * ever drawn behind the camera. The wings are exactly [IslandDimens.CAMERA_HOLE_WING_WIDTH] dp wide and
+ * the capsule width comes from [IslandDimens.compactWidthWithHole].
+ */
+@Composable
+fun IslandHolePillContent(item: IslandItem, holeWidthDp: Float, modifier: Modifier = Modifier) {
+    val hole = IslandDimens.clampHoleWidth(holeWidthDp)
+    Row(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = IslandDimens.CAMERA_HOLE_EDGE_PAD.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            HoleLeftWing(item)
+        }
+        // Reserved centre gap: the physical camera hole sits here (hole width + clearance on both sides).
+        Spacer(Modifier.width((hole + 2f * IslandDimens.CAMERA_HOLE_CLEARANCE).dp))
+        Box(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            HoleRightWing(item)
+        }
+    }
+}
+
+/**
+ * Alert pulse around the hole: the capsule is symmetric about the hole (both wings have the same width)
+ * so the hole stays centred under the camera.
+ *  - Status pulses (no text): animated icon glyph on the left wing, animated tick on the right wing — one
+ *    on each side of the hole.
+ *  - Text pulses: icon on the left wing; title + animated tick on the right wing.
+ */
+@Composable
+fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier: Modifier = Modifier) {
+    val hole = IslandDimens.clampHoleWidth(holeWidthDp)
+    val hasText = !alert.status && alert.title.isNotEmpty()
+    Row(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = IslandDimens.CAMERA_HOLE_EDGE_PAD.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+            AlertGlyph(alert = alert, size = if (alert.status) 24.dp else 22.dp)
+        }
+        // Reserved centre gap: the physical camera hole sits here (hole width + clearance on both sides).
+        Spacer(Modifier.width((hole + 2f * IslandDimens.CAMERA_HOLE_CLEARANCE).dp))
+        Box(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            contentAlignment = if (hasText) Alignment.CenterStart else Alignment.CenterEnd,
+        ) {
+            if (hasText) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    Text(
+                        text = alert.title,
+                        style = TextStyle(
+                            color = IslandColors.TextPrimary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    key(alert.contentKey) {
+                        AnimatedTick(
+                            tint = alertTickTint(alert),
+                            modifier = Modifier.size((IslandDimens.ALERT_TICK_SIZE - 1f).dp),
+                        )
+                    }
+                }
+            } else {
+                key(alert.contentKey) {
+                    AnimatedTick(
+                        tint = alertTickTint(alert),
+                        modifier = Modifier.size(IslandDimens.ALERT_TICK_SIZE.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ wings
+
+@Composable
+private fun HoleLeftWing(item: IslandItem) {
+    when (item) {
+        is CallItem -> IconBubble(
+            icon = if (item.isVideo) Icons.Rounded.Videocam else Icons.Rounded.Call,
+            tint = if (item.origin == CallOrigin.Telegram) Color(0xFF06131F) else Color(0xFF06170D),
+            container = Color(0xFF66E09A),
+            size = 22.dp,
+            iconSize = 13.dp,
+            gradient = when (item.origin) {
+                CallOrigin.WhatsApp -> Brush.linearGradient(listOf(Color(0xFF8CF0B0), Color(0xFF25D366)))
+                CallOrigin.Telegram -> Brush.linearGradient(listOf(Color(0xFF7FD4FF), Color(0xFF2AABEE)))
+                CallOrigin.Phone -> Brush.linearGradient(listOf(Color(0xFFA9F5C0), Color(0xFF3BB273)))
+            },
+        )
+
+        // Tailscale control: animated padlock (closes on connect, opens on disconnect), green when on.
+        is TailscaleItem -> AnimatedPadlock(
+            locked = item.connected,
+            modifier = Modifier.size(17.dp),
+            lockedTint = Color(0xFF5BE38F),
+            unlockedTint = Color.White.copy(alpha = 0.60f),
+        )
+
+        is MusicItem -> ArtworkThumb(
+            accent = item.accent,
+            accentSecondary = item.accentSecondary,
+            size = 24.dp,
+            radius = 8.dp,
+            artworkId = item.artworkId,
+        )
+
+        // Clean green bolt: no circular bubble, no amber button — just an elegant green glyph.
+        is ChargingItem -> Icon(
+            imageVector = Icons.Rounded.Bolt,
+            contentDescription = "Charging",
+            tint = Color(0xFF5BE38F),
+            modifier = Modifier.size(18.dp),
+        )
+
+        is FlashlightItem -> {
+            val on = item.isOn
+            IconBubble(
+                icon = Icons.Rounded.FlashlightOn,
+                tint = if (on) IslandColors.AmberInk else Color.White.copy(alpha = 0.72f),
+                container = if (on) IslandColors.Amber else Color.White.copy(alpha = 0.14f),
+                size = 22.dp,
+                iconSize = 13.dp,
+                gradient = if (on) Brush.linearGradient(listOf(Color(0xFFFFD98A), IslandColors.AmberDeep)) else null,
+            )
+        }
+
+        is NotificationItem -> AvatarBubble(
+            text = item.avatarText,
+            accent = Color(item.accent),
+            size = 24.dp,
+            fontSize = 11.sp,
+        )
+
+        is RecordingItem -> {
+            val transition = rememberInfiniteTransition(label = "holeRecDot")
+            val pulse by transition.animateFloat(
+                initialValue = 0.62f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(620), RepeatMode.Reverse),
+                label = "pulse",
+            )
+            Box(
+                modifier = Modifier.size(22.dp).clip(CircleShape).background(IslandColors.Red.copy(alpha = 0.20f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(IslandColors.Red.copy(alpha = if (item.isPaused) 0.35f else pulse)),
+                )
+            }
+        }
+
+        is TimerItem -> IconBubble(
+            icon = Icons.Rounded.Timer,
+            tint = IslandColors.Blue,
+            container = IslandColors.Blue.copy(alpha = 0.18f),
+            size = 22.dp,
+            iconSize = 13.dp,
+        )
+
+        is VolumeItem -> {
+            val muted = item.muted || item.level <= 0.001f
+            IconBubble(
+                icon = if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                tint = if (muted) Color.White.copy(alpha = 0.72f) else Color(0xFF0B0D12),
+                container = Color.White.copy(alpha = 0.13f),
+                size = 22.dp,
+                iconSize = 13.dp,
+                gradient = if (muted) null else Brush.linearGradient(listOf(IslandColors.Sky, IslandColors.Violet)),
+            )
+        }
+
+        is QuickControlsItem -> Row(verticalAlignment = Alignment.CenterVertically) {
+            HoleMiniToggle(icon = Icons.Rounded.Wifi, active = "wifi" in item.activeToggles, accent = IslandColors.Mint)
+            Spacer(Modifier.width(3.dp))
+            HoleMiniToggle(icon = Icons.Rounded.Bluetooth, active = "bluetooth" in item.activeToggles, accent = IslandColors.Blue)
+        }
+
+        is TransferItem -> IconBubble(
+            icon = if (item.isComplete) Icons.Rounded.Check else Icons.Rounded.Download,
+            tint = IslandColors.MintInk,
+            container = IslandColors.Mint,
+            size = 22.dp,
+            iconSize = 13.dp,
+            gradient = Brush.linearGradient(listOf(IslandColors.MintBright, IslandColors.MintDeep)),
+        )
+
+        is BarcodeItem -> IconBubble(
+            icon = Icons.Rounded.QrCode2,
+            tint = Color(0xFF0B0D12),
+            container = IslandColors.MintBright,
+            size = 22.dp,
+            iconSize = 13.dp,
+            gradient = Brush.linearGradient(listOf(Color.White, IslandColors.MintBright)),
+        )
+
+        is NotesItem -> IconBubble(
+            icon = Icons.Rounded.Checklist,
+            tint = IslandColors.MintInk,
+            container = IslandColors.Mint,
+            size = 22.dp,
+            iconSize = 13.dp,
+            gradient = Brush.linearGradient(listOf(IslandColors.MintBright, IslandColors.MintDeep)),
+        )
+
+        is NavigationItem -> IconBubble(
+            icon = Icons.Rounded.TurnRight,
+            tint = Color(0xFF06131F),
+            container = IslandColors.Sky,
+            size = 22.dp,
+            iconSize = 14.dp,
+            gradient = Brush.linearGradient(listOf(IslandColors.Sky, Color(0xFF5FA8FF))),
+        )
+
+        is AppSearchItem -> IconBubble(
+            icon = Icons.Rounded.Search,
+            tint = Color(0xFF0B0D12),
+            container = IslandColors.Violet,
+            size = 22.dp,
+            iconSize = 13.dp,
+            gradient = Brush.linearGradient(listOf(IslandColors.Sky, IslandColors.Violet)),
+        )
+
+        is IdleItem -> WingValue(
+            text = item.time,
+            color = IslandColors.TextPrimary,
+            fontSize = 12.5f,
+        )
+    }
+}
+
+@Composable
+private fun HoleRightWing(item: IslandItem) {
+    when (item) {
+        is CallItem -> WingValue(
+            text = if (item.state == CallState.Ringing) item.origin.shortLabel else formatTimer(item.durationMs),
+            color = when (item.origin) {
+                CallOrigin.WhatsApp -> Color(0xFF5BE38F)
+                CallOrigin.Telegram -> Color(0xFF62C8FF)
+                CallOrigin.Phone -> Color(0xFF8BE9A8)
+            },
+            fontSize = 11.5f,
+            weight = FontWeight.Bold,
+        )
+
+        is TailscaleItem -> WingValue(
+            text = if (item.connected) "On" else "Off",
+            color = if (item.connected) Color(0xFF5BE38F) else Color.White.copy(alpha = 0.58f),
+            fontSize = 11.5f,
+            weight = FontWeight.SemiBold,
+        )
+
+        is MusicItem -> EqualizerBars(
+            active = item.isPlaying,
+            colors = listOf(Color.White, IslandColors.MintBright, Color.White),
+            barWidth = 2.2.dp,
+            gap = 2.dp,
+            maxHeight = 12.dp,
+            barCount = 3,
+        )
+
+        is ChargingItem -> WingValue(
+            text = "${item.percent}%",
+            color = IslandColors.TextPrimary,
+            fontSize = 11.5f,
+            weight = FontWeight.Bold,
+        )
+
+        is FlashlightItem -> WingValue(
+            text = if (item.isOn) "${(item.brightness * 100).roundToInt()}%" else "Off",
+            color = if (item.isOn) IslandColors.Amber else Color.White.copy(alpha = 0.55f),
+            fontSize = 11.5f,
+        )
+
+        is NotificationItem -> WingValue(
+            text = if (item.unreadCount > 1) "${item.unreadCount} msgs" else "1 msg",
+            color = Color.White.copy(alpha = 0.72f),
+            fontSize = 10.5f,
+        )
+
+        is RecordingItem -> WingValue(
+            text = formatTimer(item.elapsedMs),
+            color = if (item.isPaused) Color.White.copy(alpha = 0.5f) else IslandColors.TextPrimary,
+            fontSize = 11.5f,
+        )
+
+        is TimerItem -> WingValue(
+            text = formatTimer(item.remainingMs),
+            color = if (item.isRunning) IslandColors.TextPrimary else Color.White.copy(alpha = 0.52f),
+            fontSize = 11.5f,
+        )
+
+        is VolumeItem -> {
+            val muted = item.muted || item.level <= 0.001f
+            WingValue(
+                text = if (muted) "Muted" else "${(item.level.coerceIn(0f, 1f) * 100).roundToInt()}%",
+                color = if (muted) IslandColors.Amber else IslandColors.TextPrimary,
+                fontSize = 11.5f,
+            )
+        }
+
+        is QuickControlsItem -> WingValue(
+            text = if (item.activeToggles.isEmpty()) "Off" else "${item.activeToggles.size} on",
+            color = if (item.activeToggles.isEmpty()) Color.White.copy(alpha = 0.5f) else IslandColors.TextPrimary,
+            fontSize = 11.5f,
+        )
+
+        is TransferItem -> WingValue(
+            text = when {
+                item.isComplete -> "Done"
+                item.paused -> "Paused"
+                else -> "${(item.safeProgress * 100).roundToInt()}%"
+            },
+            color = if (item.paused && !item.isComplete) IslandColors.Amber else IslandColors.TextPrimary,
+            fontSize = 11.5f,
+        )
+
+        is BarcodeItem -> WingValue(
+            text = item.shortCode,
+            color = IslandColors.TextPrimary,
+            fontSize = 11.5f,
+            weight = FontWeight.SemiBold,
+        )
+
+        is NotesItem -> WingValue(
+            text = "${item.doneCount}/${item.entries.size}",
+            color = IslandColors.TextPrimary,
+            fontSize = 12f,
+        )
+
+        is NavigationItem -> WingValue(
+            text = item.distance,
+            color = IslandColors.TextPrimary,
+            fontSize = 11.0f,
+        )
+
+        is AppSearchItem -> WingValue(
+            text = "Search",
+            color = IslandColors.TextPrimary,
+            fontSize = 11f,
+        )
+
+        is IdleItem -> {
+            val battery = item.batteryPercent
+            if (battery != null) {
+                val low = battery <= 20
+                WingValue(
+                    text = "$battery%",
+                    color = if (low) IslandColors.Amber else Color.White.copy(alpha = 0.82f),
+                    fontSize = 11.5f,
+                    weight = FontWeight.SemiBold,
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.WbSunny,
+                        contentDescription = null,
+                        tint = IslandColors.Amber,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(2.dp))
+                    WingValue(
+                        text = "${item.temperatureC}°",
+                        color = Color.White.copy(alpha = 0.66f),
+                        fontSize = 11f,
+                        weight = FontWeight.Medium,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WingValue(
+    text: String,
+    color: Color,
+    fontSize: Float,
+    weight: FontWeight = FontWeight.SemiBold,
+) {
+    Text(
+        text = text,
+        style = TextStyle(
+            color = color,
+            fontSize = fontSize.sp,
+            fontWeight = weight,
+            fontFeatureSettings = "tnum",
+        ),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.End,
+    )
+}
+
+@Composable
+private fun HoleMiniToggle(icon: ImageVector, active: Boolean, accent: Color) {
+    Box(
+        modifier = Modifier
+            .size(19.dp)
+            .clip(CircleShape)
+            .background(if (active) accent else Color.White.copy(alpha = 0.13f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (active) Color(0xFF0B0D12) else Color.White.copy(alpha = 0.72f),
+            modifier = Modifier.size(11.dp),
+        )
+    }
+}

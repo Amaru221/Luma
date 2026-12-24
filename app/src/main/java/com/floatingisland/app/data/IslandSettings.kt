@@ -1,0 +1,128 @@
+package com.floatingisland.app.data
+
+/** Accent palette used when Material You dynamic color is unavailable or disabled. */
+enum class AccentPalette(val label: String) {
+    Default("Predeterminado"),
+    Mint("Menta"),
+    Amber("Ámbar"),
+    Sky("Cielo"),
+    Violet("Violeta"),
+    Coral("Coral"),
+}
+
+/** Which parts of the Idle card are shown. */
+enum class IdleWidgetStyle(val label: String) {
+    Both("Reloj + tiempo"),
+    Clock("Reloj"),
+    Weather("Tiempo"),
+}
+
+/** Which overlay backend the floating island uses. */
+enum class OverlayEngine(val label: String) {
+    /** Prefer the Accessibility overlay when the service is enabled; otherwise the foreground service. */
+    Auto("Auto"),
+
+    /** TYPE_APPLICATION_OVERLAY foreground service (Android "Draw over other apps"). */
+    System("Overlay del sistema"),
+
+    /** TYPE_ACCESSIBILITY_OVERLAY: can draw over the status bar, lock screen and immersive apps. */
+    Accessibility("Accesibilidad"),
+}
+
+/**
+ * Entrance flourish played around the capsule when an alert pulse or a card comes on stage.
+ * [None] keeps the current behaviour (only the spring morph). Purely draw-phase (Canvas) effects.
+ */
+enum class EntranceEffect(val label: String) {
+    None("Ninguna"),
+    Sparks("Chispas"),
+    Radar("Radar"),
+    Wave("Ondulado"),
+    Halo("Halo"),
+    Pixels("Pixels"),
+    Vice("Vice City"),
+    Halftone("Halftone"),
+}
+
+/**
+ * Persistent user preferences (DataStore). Defaults reproduce the original look & behaviour exactly:
+ * dynamic Material You on Android 12+, top offset 12 dp, normal speed, auto-collapse off, haptics on,
+ * system panels enabled.
+ */
+data class IslandSettings(
+    val dynamicColor: Boolean = true,
+    val accentPalette: AccentPalette = AccentPalette.Default,
+    val idleWidget: IdleWidgetStyle = IdleWidgetStyle.Both,
+    val islandTopOffsetDp: Float = 12f,
+    val animationSpeed: Float = 1f,
+    val autoCollapseEnabled: Boolean = false,
+    val autoCollapseSeconds: Int = 7,
+    val hapticsEnabled: Boolean = true,
+    val systemPanelsEnabled: Boolean = true,
+    val overlayEngine: OverlayEngine = OverlayEngine.Auto,
+    /** Wrap compact capsules and cards around the front camera hole with content on both wings. */
+    val cameraHoleEnabled: Boolean = true,
+    /** Width (dp) of the user-calibrated camera hole; adjustable to fit the physical cutout frame. */
+    val cameraHoleWidthDp: Float = CAMERA_HOLE_DEFAULT_DP,
+    /** Height (dp) of the user-calibrated camera hole. */
+    val cameraHoleHeightDp: Float = CAMERA_HOLE_DEFAULT_DP,
+    // Behaviour toggles (home page).
+    /** When false the island hides completely while nothing is active and only appears on real events. */
+    val idlePillEnabled: Boolean = true,
+    /** Lock / unlock pulses (with the sweep effect) when the phone locks and unlocks. */
+    val lockPillsEnabled: Boolean = true,
+    // Feature toggles (home page): which real pills/alerts the overlay may show.
+    val pillChargingEnabled: Boolean = true,
+    val alertFullChargeEnabled: Boolean = true,
+    val alertLowBatteryEnabled: Boolean = true,
+    val pillMediaEnabled: Boolean = true,
+    val pillFlashlightEnabled: Boolean = true,
+    val pillNotificationsEnabled: Boolean = true,
+    val pillVolumeEnabled: Boolean = true,
+    val pillWeatherEnabled: Boolean = true,
+    val pillBrowserEnabled: Boolean = true,
+    val pillNavigationEnabled: Boolean = true,
+    /** Real phone calls: handset glyph + elapsed time; expands into answer / hang up / mute controls. */
+    val pillCallsEnabled: Boolean = true,
+    /** WhatsApp / WhatsApp Business message notifications (chat pill + inline reply). */
+    val whatsappMessagesEnabled: Boolean = true,
+    /** WhatsApp voice/video call pill (resolve from the WhatsApp call notification actions). */
+    val whatsappCallsEnabled: Boolean = true,
+    /** Telegram message notifications (Telegram, Telegram X, Plus Messenger: chat pill + inline reply). */
+    val telegramMessagesEnabled: Boolean = true,
+    /** Telegram voice/video call pill (resolve from the Telegram call notification actions). */
+    val telegramCallsEnabled: Boolean = true,
+    /** Pinned Tailscale control pill (On/Off): stays available to connect / disconnect Tailscale. */
+    val tailscalePillEnabled: Boolean = true,
+    /** Status pulses (icon + tick, no text) when system states change: Wi-Fi, headphones, BT, airplane… */
+    val statusPulsesEnabled: Boolean = true,
+    /** Entrance flourish around the capsule when an alert pulse or a card enters the stage. */
+    val entranceEffect: EntranceEffect = EntranceEffect.None,
+) {
+    val autoCollapseMs: Long get() = autoCollapseSeconds.coerceIn(AUTO_COLLAPSE_MIN_SECONDS, AUTO_COLLAPSE_MAX_SECONDS) * 1_000L
+    val normalizedTopOffsetDp: Float get() = islandTopOffsetDp.coerceIn(TOP_OFFSET_MIN_DP, TOP_OFFSET_MAX_DP)
+    val normalizedSpeed: Float get() = animationSpeed.coerceIn(0.2f, 2f)
+    val normalizedCameraHoleWidthDp: Float
+        get() = cameraHoleWidthDp.coerceIn(CAMERA_HOLE_MIN_DP, CAMERA_HOLE_MAX_WIDTH_DP)
+    val normalizedCameraHoleHeightDp: Float
+        get() = cameraHoleHeightDp.coerceIn(CAMERA_HOLE_MIN_DP, CAMERA_HOLE_MAX_HEIGHT_DP)
+
+    companion object {
+        const val TOP_OFFSET_MIN_DP = 8f
+        const val TOP_OFFSET_MAX_DP = 32f
+        const val AUTO_COLLAPSE_MIN_SECONDS = 3
+        const val AUTO_COLLAPSE_MAX_SECONDS = 12
+        const val CAMERA_HOLE_MIN_DP = 10f
+        const val CAMERA_HOLE_MAX_WIDTH_DP = 48f
+        const val CAMERA_HOLE_MAX_HEIGHT_DP = 30f
+        const val CAMERA_HOLE_DEFAULT_DP = 22f
+        val ANIMATION_SPEEDS = listOf(0.75f, 1f, 1.25f)
+        val DEFAULTS = IslandSettings()
+    }
+}
+
+fun animationSpeedLabel(speed: Float): String = when {
+    speed < 0.9f -> "Lenta · ${speed}×"
+    speed > 1.1f -> "Rápida · ${speed}×"
+    else -> "Normal · 1×"
+}

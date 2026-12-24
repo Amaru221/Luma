@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Luma status-bar notification icon (24 dp, single white alpha silhouette): capsule outline + spark + dot.
+  Only the alpha channel matters for status-bar icons, so every shape is white/transparent (no dark
+  fills that would turn into a solid blob when tinted).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- capsule outline -->
+    <path
+        android:pathData="M6.2,8.3 L17.8,8.3 A3.7,3.7 0 0 1 21.5,12 A3.7,3.7 0 0 1 17.8,15.7 L6.2,15.7 A3.7,3.7 0 0 1 2.5,12 A3.7,3.7 0 0 1 6.2,8.3 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.7"
+        android:fillColor="#00000000" />
+    <!-- spark -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.2,8.1 Q10.2,11.1 13.2,12 Q10.2,12.9 9.2,15.9 Q8.2,12.9 5.2,12 Q8.2,11.1 9.2,8.1 Z" />
+    <!-- beacon dot -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M15.3,12 a1.35,1.35 0 1 0 2.7,0 a1.35,1.35 0 1 0 -2.7,0 Z" />
+</vector>

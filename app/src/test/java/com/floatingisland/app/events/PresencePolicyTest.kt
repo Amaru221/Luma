@@ -1,0 +1,102 @@
+package com.floatingisland.app.events
+
+import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.core.model.CallItem
+import com.floatingisland.core.model.CallState
+import com.floatingisland.core.model.ChargingItem
+import com.floatingisland.core.model.FlashlightItem
+import com.floatingisland.core.model.IdleItem
+import com.floatingisland.core.model.MusicItem
+import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.TailscaleItem
+import com.floatingisland.core.model.VolumeItem
+import com.floatingisland.core.model.priority
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PresencePolicyTest {
+
+    private val call = CallItem(callerName = "Ana", state = CallState.Active, durationMs = 12_000L)
+    private val ringing = CallItem(callerName = "Ana", state = CallState.Ringing)
+    private val charging = ChargingItem(percent = 60)
+    private val torch = FlashlightItem(brightness = 0.8f, isOn = true)
+    private val music = MusicItem(title = "Song", artist = "Artist", positionMs = 0, durationMs = 180_000, isPlaying = true, accent = 0, accentSecondary = 0)
+    private val notification = NotificationItem(sender = "Cat", message = "Hi")
+    private val volume = VolumeItem(level = 0.5f)
+    private val idle = IdleItem()
+    private val tailscaleOn = TailscaleItem(connected = true)
+    private val tailscaleOff = TailscaleItem(connected = false)
+
+    @Test
+    fun `call music charging and flashlight are principals and never auto release`() {
+        listOf(call, ringing, music, charging, torch, tailscaleOn, tailscaleOff).forEach {
+            assertTrue("${it.key} must be principal", PresencePolicy.isPrincipal(it))
+            assertNull("${it.key} must not auto release", PresencePolicy.autoReleaseMs(it))
+            assertFalse(PresencePolicy.isTransient(it))
+        }
+    }
+
+    @Test
+    fun `notifications and volume are transient with a bounded stay`() {
+        assertTrue(PresencePolicy.isTransient(notification))
+        assertEquals(PresencePolicy.NOTIFICATION_STAY_MS, PresencePolicy.autoReleaseMs(notification))
+        assertTrue(PresencePolicy.isTransient(volume))
+        assertEquals(PresencePolicy.VOLUME_HUD_MS, PresencePolicy.autoReleaseMs(volume))
+        // other cards (demo widgets, navigation, notes…) keep their previous behaviour
+        listOf(idle).forEach {
+            assertFalse(PresencePolicy.isPrincipal(it))
+            assertFalse(PresencePolicy.isTransient(it))
+            assertNull(PresencePolicy.autoReleaseMs(it))
+        }
+        assertNotNull(PresencePolicy.autoReleaseMs(notification))
+    }
+
+    @Test
+    fun `priority order keeps calls above every other pill and principals above notifications`() {
+        // The Tailscale control is a pinned principal right above charging (always reachable with a swipe).
+        val ordered = listOf(ringing, call, tailscaleOn, charging, torch, music, notification, idle)
+        ordered.forEachIndexed { i, a ->
+            ordered.drop(i + 1).forEach { b ->
+                assertTrue("${a.key} (${a.priority()}) should win over ${b.key} (${b.priority()})", a.priority() <= b.priority())
+            }
+        }
+        assertEquals(0, call.priority())
+        assertEquals(0, ringing.priority())
+        assertTrue(charging.priority() < music.priority())
+        assertTrue(torch.priority() < music.priority())
+        assertTrue(music.priority() < notification.priority())
+        assertTrue(notification.priority() < idle.priority())
+    }
+
+    @Test
+    fun `expanded notification pauses its countdown only while it is the active card being read`() {
+        assertTrue(PresencePolicy.isBeingRead("notification:cat", "notification:cat"))
+        assertFalse(PresencePolicy.isBeingRead("notification:dog", "notification:cat"))
+        assertFalse(PresencePolicy.isBeingRead(null, "notification:cat"))
+        assertTrue(PresencePolicy.countdownStepMs() in 100L..1_000L)
+    }
+
+    @Test
+    fun `calls pill switch gates only the call item`() {
+        val on = IslandSettings.DEFAULTS
+        assertTrue(PillPolicy.isItemEnabled(call, on))
+        assertFalse(PillPolicy.isItemEnabled(call, on.copy(pillCallsEnabled = false)))
+        assertTrue(PillPolicy.isItemEnabled(music, on.copy(pillCallsEnabled = false)))
+    }
+
+    @Test
+    fun `tailscale control is a principal gated only by its own switch`() {
+        assertTrue(PresencePolicy.isPrincipal(tailscaleOn))
+        assertTrue(PresencePolicy.isPrincipal(tailscaleOff))
+        assertNull(PresencePolicy.autoReleaseMs(tailscaleOn))
+        assertTrue(PillPolicy.isItemEnabled(tailscaleOn, IslandSettings.DEFAULTS))
+        assertFalse(PillPolicy.isItemEnabled(tailscaleOn, IslandSettings.DEFAULTS.copy(tailscalePillEnabled = false)))
+        assertTrue(PillPolicy.isItemEnabled(charging, IslandSettings.DEFAULTS.copy(tailscalePillEnabled = false)))
+        assertTrue(call.priority() < tailscaleOn.priority())
+        assertTrue(tailscaleOn.priority() < charging.priority())
+    }
+}

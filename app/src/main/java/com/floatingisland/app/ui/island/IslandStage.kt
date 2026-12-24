@@ -1,0 +1,689 @@
+package com.floatingisland.app.ui.island
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import com.floatingisland.app.ui.theme.LocalIslandSettings
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp as lerpColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.withTimeoutOrNull
+import com.floatingisland.app.ui.theme.IslandColors
+import com.floatingisland.app.ui.theme.LocalIslandPalette
+import com.floatingisland.core.machine.DismissTarget
+import com.floatingisland.core.machine.IslandIntent
+import com.floatingisland.core.machine.IslandState
+import com.floatingisland.core.machine.SwipeDirection
+import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.ChargingItem
+import com.floatingisland.core.model.IdleItem
+import com.floatingisland.core.model.IslandAlert
+import com.floatingisland.core.model.IslandItem
+import com.floatingisland.core.motion.IslandDimens
+import com.floatingisland.core.motion.IslandMotionTokens
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Stateless renderer of the island. It knows nothing about services or data sources: it receives an
+ * [IslandState], animates through [IslandStageController] and reports user intent back through [onIntent].
+ *
+ * Layout contract:
+ *  - the shell is a single clipped rounded box whose width/height/radius are read inside layout/draw lambdas
+ *    (zero recomposition per frame);
+ *  - the compact pill and the expanded card are laid out once at their final size and clipped by the shell,
+ *    so text never reflows while morphing;
+ *  - the Lab can override the travel (0 = compact, 1 = expanded) for frame-by-frame inspection.
+ */
+@Composable
+fun IslandStage(
+    state: IslandState,
+    controller: IslandStageController,
+    screenWidthDp: Float,
+    onIntent: (IslandIntent) -> Unit,
+    modifier: Modifier = Modifier,
+    topMarginDp: Float = IslandDimens.TOP_MARGIN,
+    interactive: Boolean = true,
+    callbacks: IslandCallbacks = IslandCallbacks(),
+    hapticsEnabled: Boolean = true,
+    /**
+     * Only one stage may drive the shared motion controller at a time. In the dual-window overlay the
+     * fullscreen window animates while the card/alert/morph is on stage and the compact window animates
+     * only for the steady compact pill; otherwise two LaunchedEffects fight over the same Animatable
+     * channels (width/height out of sync -> a tall dark square during the collapse).
+     */
+    drivesMotion: Boolean = true,
+) {
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val expandedWidthDp = IslandDimens.expandedWidth(screenWidthDp)
+    val fallback = remember { IdleItem() }
+    val scrubbing = controller.scrubbing
+
+    // Camera hole fit: when enabled the capsule wraps the calibrated front-camera hole, compact content
+    // is laid out on the two wings and expanded cards stay full-bleed from the top while only their
+    // content is inset below the hole (no black strip).
+    val settings = LocalIslandSettings.current
+    val holeEnabled = settings.cameraHoleEnabled
+    val holeWidthDp = settings.normalizedCameraHoleWidthDp
+    val holeHeightDp = settings.normalizedCameraHoleHeightDp
+    // Cards now start at the very top of the shell (no pill/hole-height inset): the content uses the
+    // full card from the top edge (each card keeps only its own small top padding) and every expanded
+    // card is 21 dp shorter than before (the old hole inset added 21 dp on top of the card height).
+    val cardTopInsetDp = 0f
+    val compactWidthFor: (IslandItem) -> Float = { item ->
+        if (holeEnabled) IslandDimens.compactWidthWithHole(item, holeWidthDp) else IslandDimens.compactWidth(item)
+    }
+    val alertWidthFor: (String) -> Float = { title ->
+        // Keep 8 dp of air on each side: long titles ellipsize inside the wings instead of overflowing.
+        val maxAlertWidthDp = (screenWidthDp - 16f).coerceAtLeast(90f)
+        if (holeEnabled) {
+            IslandDimens.alertWidthWithHole(title, holeWidthDp, maxAlertWidthDp)
+        } else {
+            minOf(IslandDimens.alertWidth(title), maxAlertWidthDp)
+        }
+    }
+    val expandedHeightFor: (IslandItem) -> Float = { item ->
+        IslandDimens.expandedHeight(item) + cardTopInsetDp
+    }
+
+    // Horizontal swipe feedback on the compact pill: the capsule follows the finger a little while
+    // dragging (state read only inside graphicsLayer, so dragging never recomposes) and springs back.
+    val density = LocalDensity.current
+    val pillDragLimitPx = with(density) { 18.dp.toPx() }
+    var pillDragTarget by remember { mutableFloatStateOf(0f) }
+    val pillShift: State<Float> = animateFloatAsState(
+        targetValue = pillDragTarget,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 1200f),
+        label = "pillShift",
+    )
+
+    val pillItem: IslandItem? = when (state) {
+        IslandState.Hidden -> null
+        is IslandState.Compact -> state.active
+        is IslandState.Expanded -> state.active
+        is IslandState.Alert -> state.previous ?: fallback
+        is IslandState.Dismissing -> state.nextActive ?: state.active
+    }?.let { if (state is IslandState.Hidden) null else it } ?: if (scrubbing) fallback else null
+
+    val cardItem: IslandItem? = when (state) {
+        IslandState.Hidden -> null
+        is IslandState.Compact -> if (scrubbing) state.active else null
+        is IslandState.Expanded -> state.active
+        is IslandState.Alert -> state.previous
+        is IslandState.Dismissing -> state.active
+    } ?: if (scrubbing) fallback else null
+
+    val alert: IslandAlert? = (state as? IslandState.Alert)?.alert
+
+    // Green charging contour (0..1 = battery %): only while the shell shows charging content, i.e. the
+    // charging pill/card exists (or its alert pulse is on top of it). Null otherwise -> nothing animates.
+    val chargingRingProgress: Float? = when (val s = state) {
+        IslandState.Hidden -> null
+        is IslandState.Compact -> (s.active as? ChargingItem)?.takeIf { it.isCharging }?.percent?.let { it / 100f }
+        is IslandState.Expanded -> (s.active as? ChargingItem)?.takeIf { it.isCharging }?.percent?.let { it / 100f }
+        is IslandState.Alert -> (s.previous as? ChargingItem)?.takeIf { it.isCharging }?.percent?.let { it / 100f }
+        is IslandState.Dismissing -> if (s.target == DismissTarget.Hidden) {
+            null
+        } else {
+            ((s.nextActive ?: s.active) as? ChargingItem)?.takeIf { it.isCharging }?.percent?.let { it / 100f }
+        }
+    }
+
+    val visualKey = when (state) {
+        IslandState.Hidden -> "hidden"
+        is IslandState.Compact -> "compact:${state.active.key}"
+        is IslandState.Expanded -> "expanded:${state.active.key}:${state.queue.joinToString(",") { it.key }}"
+        is IslandState.Alert -> "alert:${state.alert.contentKey}"
+        is IslandState.Dismissing -> "dismissing:${state.target}:${state.active?.key}:${state.nextActive?.key}"
+    }
+
+    // Entrance flourish (settings → Animación de entrada): replays when an alert pulse or a card comes
+    // on stage. Payload refreshes keep the same key, so timers/seek never restart the effect. The accent
+    // follows the alert's own colour (or the theme primary for cards).
+    val palette = LocalIslandPalette.current
+    val effectTrigger: String? = when (val s = state) {
+        is IslandState.Alert -> "alert:${s.alert.contentKey}"
+        is IslandState.Expanded -> "expanded:${s.active.key}"
+        else -> null
+    }
+    val effectAccent: Color = when (val s = state) {
+        is IslandState.Alert -> Color(s.alert.accent)
+        else -> palette.primary
+    }
+
+    // Orchestrates the motion channels for every state change. Content payload updates (same visualKey) do not
+    // restart it, so ticking timers or seek updates never interrupt an animation.
+    LaunchedEffect(visualKey, scrubbing, holeEnabled, holeWidthDp, holeHeightDp, drivesMotion) {
+        if (scrubbing || !drivesMotion) return@LaunchedEffect
+        when (val s = state) {
+            IslandState.Hidden -> controller.animateAppear(0f, IslandMotionTokens.Disappear)
+
+            is IslandState.Compact -> {
+                launch { controller.animateCompactWidth(compactWidthFor(s.active)) }
+                launch { controller.animateAppear(1f) }
+                launch { controller.resetAlertScale() }
+                launch { controller.animateStackExtra(0f) }
+                controller.animateCollapse()
+            }
+
+            is IslandState.Expanded -> {
+                val height = expandedHeightFor(s.active)
+                val extras = IslandDimens.stackExtraHeight(s.queue.size)
+                // Coming from compact: snap to the card height before expanding. Swapping cards inside an
+                // already expanded island (stack promotion / focus): animate height and stack smoothly.
+                if (controller.heightTravel.value < 0.5f) controller.snapExpandedHeight(height)
+                else launch { controller.animateExpandedHeight(height) }
+                launch { controller.animateStackExtra(extras) }
+                launch { controller.animateCompactWidth(compactWidthFor(s.active)) }
+                launch { controller.animateAppear(1f) }
+                launch { controller.resetAlertScale() }
+                controller.animateExpand()
+            }
+
+            is IslandState.Alert -> {
+                launch { controller.animateCompactWidth(alertWidthFor(s.alert.title)) }
+                launch { controller.animateAppear(1f) }
+                launch { controller.animateStackExtra(0f) }
+                launch {
+                    controller.animateCollapse(
+                        widthTokens = IslandMotionTokens.DragDismiss,
+                        heightTokens = IslandMotionTokens.DragDismiss,
+                    )
+                    controller.bounceAlert()
+                }
+            }
+
+            is IslandState.Dismissing -> when (s.target) {
+                DismissTarget.Compact -> {
+                    val next = s.nextActive ?: s.active ?: fallback
+                    launch { controller.animateCompactWidth(compactWidthFor(next)) }
+                    launch { controller.animateAppear(1f) }
+                    launch { controller.resetAlertScale() }
+                    launch { controller.animateStackExtra(0f) }
+                    controller.animateCollapse()
+                    onIntent(IslandIntent.TransitionFinished)
+                }
+
+                DismissTarget.Hidden -> {
+                    coroutineScope {
+                        launch { controller.animateStackExtra(0f) }
+                        launch {
+                            controller.animateCollapse(
+                                widthTokens = IslandMotionTokens.DragDismiss,
+                                heightTokens = IslandMotionTokens.DragDismiss,
+                            )
+                        }
+                        launch { controller.animateAppear(0f, IslandMotionTokens.Disappear) }
+                    }
+                    onIntent(IslandIntent.TransitionFinished)
+                }
+            }
+        }
+    }
+
+    Box(modifier.fillMaxSize()) {
+        // Entrance flourish drawn behind the shell (fullscreen stage): glows/rings/sparks expand around the
+        // capsule while the shell keeps its crisp silhouette. Zero cost once the animation is over.
+        if (!scrubbing) {
+            IslandEntranceEffect(
+                effect = settings.entranceEffect,
+                trigger = effectTrigger,
+                controller = controller,
+                topMarginDp = topMarginDp,
+                expandedWidthDp = expandedWidthDp,
+                accent = effectAccent,
+                primary = palette.primary,
+                secondary = palette.secondary,
+                tertiary = palette.tertiary,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val a = controller.appear.value.coerceIn(0f, 1.001f)
+                    alpha = a.coerceIn(0f, 1f)
+                    val s = lerp(0.86f, 1f, a.coerceIn(0f, 1f))
+                    scaleX = s
+                    scaleY = s
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                }
+        ) {
+            // Transparent scrim while expanded: a tap outside the card collapses the island and is consumed.
+            val scrimVisible = interactive && !scrubbing &&
+                (state is IslandState.Expanded || (state is IslandState.Dismissing && state.target == DismissTarget.Compact))
+            if (scrimVisible) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .pointerInput(Unit) {
+                            detectTapGestures(onTap = { onIntent(IslandIntent.Collapse) })
+                        }
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = topMarginDp.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                val mode = when (state) {
+                    is IslandState.Compact, is IslandState.Alert -> "pill"
+                    is IslandState.Expanded -> "card"
+                    else -> "none"
+                }
+                val gesturesEnabled = interactive && !scrubbing && mode != "none"
+
+                Box(
+                    modifier = Modifier
+                        .shellSize(controller, expandedWidthDp)
+                        .then(
+                            if (!gesturesEnabled) Modifier else when (mode) {
+                                "pill" -> Modifier
+                                    .pointerInput("pillGesture", pillItem?.key, alert) {
+                                        awaitEachGesture {
+                                            awaitPillGesture(
+                                                viewConfiguration = viewConfiguration,
+                                                onTap = { onIntent(IslandIntent.Tap) },
+                                                onLongPress = {
+                                                    if (hapticsEnabled) {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    }
+                                                    callbacks.onLongPress()
+                                                },
+                                                onDrag = { total ->
+                                                    pillDragTarget = (total.x * 0.55f)
+                                                        .coerceIn(-pillDragLimitPx, pillDragLimitPx)
+                                                },
+                                                onDragEnd = { total ->
+                                                    pillDragTarget = 0f
+                                                    val threshold = IslandMotionTokens.COMPACT_SWIPE_DP.dp.toPx()
+                                                    when {
+                                                        abs(total.x) > threshold -> onIntent(
+                                                            IslandIntent.Cycle(
+                                                                if (total.x < 0f) SwipeDirection.Next else SwipeDirection.Previous
+                                                            )
+                                                        )
+                                                        total.y < -28.dp.toPx() -> onIntent(IslandIntent.Tap)
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+
+                                "card" -> Modifier.pointerInput("cardDrag", cardItem?.key) {
+                                    var total = 0f
+                                    var heightPx = 1f
+                                    detectVerticalDragGestures(
+                                        onDragStart = {
+                                            total = 0f
+                                            heightPx = (controller.expandedHeight.value + controller.effectiveStackExtra())
+                                                .dp.toPx().coerceAtLeast(1f)
+                                        },
+                                        onVerticalDrag = { change, amount ->
+                                            change.consume()
+                                            total += amount
+                                            if (total < 0f) {
+                                                val fraction = (-total / (heightPx * 0.9f)).coerceIn(0f, 0.86f)
+                                                controller.dragTravel = 1f - fraction
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            val drag = controller.dragTravel
+                                            if (drag != null) {
+                                                val fraction = 1f - drag
+                                                if (fraction >= IslandMotionTokens.SWIPE_DISMISS_FRACTION) {
+                                                    scope.launch {
+                                                        controller.absorbDrag()
+                                                        onIntent(IslandIntent.SwipeUpDismiss)
+                                                    }
+                                                } else {
+                                                    scope.launch { controller.releaseDragBackToExpanded() }
+                                                }
+                                            }
+                                            total = 0f
+                                        },
+                                        onDragCancel = {
+                                            if (controller.dragTravel != null) {
+                                                scope.launch { controller.releaseDragBackToExpanded() }
+                                            }
+                                            total = 0f
+                                        },
+                                    )
+                                }
+
+                                else -> Modifier
+                            }
+                        )
+                        .graphicsLayer {
+                            val travel = controller.effectiveRadiusTravel().coerceIn(0f, 1.02f)
+                            val radiusDp = lerp(IslandDimens.COMPACT_RADIUS, IslandDimens.EXPANDED_RADIUS, travel)
+                            shape = RoundedCornerShape(radiusDp.dp)
+                            clip = true
+                            val a = controller.appear.value.coerceIn(0f, 1f)
+                            shadowElevation = (if (travel > 0.05f) 24.dp.toPx() else 14.dp.toPx()) * a
+                        }
+                        .drawBehind {
+                            // Compact pill: flat dark-black background. Expanded card: the original capsule tone.
+                            val t = controller.effectiveTravel().coerceIn(0f, 1f)
+                            drawRoundRect(color = lerpColor(IslandColors.CapsulePill, IslandColors.Capsule, t))
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            val travel = controller.effectiveRadiusTravel().coerceIn(0f, 1f)
+                            // Small pills are mirror-black: no inner sheen, no reflective hairline.
+                            if (travel <= 0.001f) return@drawWithContent
+                            val radiusPx = lerp(IslandDimens.COMPACT_RADIUS, IslandDimens.EXPANDED_RADIUS, travel).dp.toPx()
+                            val stroke = 1.dp.toPx()
+                            // inner top sheen: gives the expanded card a glass-like edge
+                            drawRoundRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(Color.White.copy(alpha = 0.085f * travel), Color.Transparent),
+                                    startY = 0f,
+                                    endY = minOf(size.height * 0.5f, 96.dp.toPx()),
+                                ),
+                                cornerRadius = CornerRadius(radiusPx, radiusPx),
+                            )
+                            // hairline border
+                            drawRoundRect(
+                                color = Color.White.copy(alpha = 0.11f * travel),
+                                topLeft = Offset(stroke / 2f, stroke / 2f),
+                                size = Size(size.width - stroke, size.height - stroke),
+                                cornerRadius = CornerRadius((radiusPx - stroke / 2f).coerceAtLeast(0f), (radiusPx - stroke / 2f).coerceAtLeast(0f)),
+                                style = Stroke(stroke),
+                            )
+                        }
+                ) {
+                    // ---------------------------------------------------------------- pill content
+                    if (pillItem != null) {
+                        val pillWidthDp = if (alert != null) alertWidthFor(alert.title) else compactWidthFor(pillItem)
+                        Box(
+                            modifier = Modifier
+                                .requiredSize(pillWidthDp.dp, IslandDimens.COMPACT_HEIGHT.dp)
+                                .graphicsLayer {
+                                    val p = controller.effectiveTravel()
+                                    val fade = 1f - ramp(p, IslandMotionTokens.PILL_FADE_START, IslandMotionTokens.PILL_FADE_END)
+                                    val bounce = if (alert != null) controller.alertScale.value else 1f
+                                    val s = (1f - (1f - IslandMotionTokens.PILL_SCALE_TO) * ramp(p, 0f, IslandMotionTokens.PILL_FADE_END)) * bounce
+                                    alpha = fade.coerceIn(0f, 1f)
+                                    scaleX = s
+                                    scaleY = s
+                                    translationX = pillShift.value
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (alert != null) {
+                                if (holeEnabled) {
+                                    IslandHoleAlertPillContent(alert = alert, holeWidthDp = holeWidthDp)
+                                } else {
+                                    IslandAlertPillContent(alert = alert)
+                                }
+                            } else if (holeEnabled) {
+                                IslandHolePillContent(item = pillItem, holeWidthDp = holeWidthDp)
+                            } else {
+                                IslandPillContent(item = pillItem)
+                            }
+                        }
+                    }
+
+                    // ---------------------------------------------------------------- card content
+                    if (cardItem != null) {
+                        // Full-bleed card: its background starts at the very top of the shell (same rounded
+                        // shell as the pill, no black strip); only the content is inset below the hole.
+                        val cardHeightDp = IslandDimens.expandedHeight(cardItem) + cardTopInsetDp
+                        Box(
+                            modifier = Modifier
+                                .requiredSize(expandedWidthDp.dp, cardHeightDp.dp)
+                                .graphicsLayer {
+                                    val p = controller.effectiveTravel()
+                                    val fade = ramp(p, IslandMotionTokens.CARD_FADE_START, IslandMotionTokens.CARD_FADE_END)
+                                    val s = lerp(IslandMotionTokens.CARD_SCALE_FROM, 1f, ramp(p, IslandMotionTokens.CARD_FADE_START, 1f))
+                                    alpha = fade.coerceIn(0f, 1f)
+                                    scaleX = s
+                                    scaleY = s
+                                    transformOrigin = TransformOrigin(0.5f, 0f)
+                                },
+                        ) {
+                            IslandCardContent(item = cardItem, callbacks = callbacks, topInsetDp = cardTopInsetDp)
+                        }
+                    }
+
+                    // ---------------------------------------------------------------- charging contour
+                    // Drawn above content, inside the shell: a green line that wraps the capsule as the
+                    // battery fills (full ring at 100 %) and only exists while charging content is shown.
+                    val ringProgress = chargingRingProgress
+                    if (ringProgress != null) {
+                        ChargingRing(
+                            progress = ringProgress,
+                            radiusTravel = { controller.effectiveRadiusTravel() },
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
+
+                    // Lock / unlock pulse: a light sweep runs across the pill while the alert is on stage.
+                    if (alert?.icon == AlertIcon.Lock || alert?.icon == AlertIcon.Unlock) {
+                        LockAlertShimmer(Modifier.matchParentSize())
+                    }
+                }
+
+                // ------------------------------------------------------------ stacked pills (separate widgets)
+                // Every queued pill is its own floating widget below the active card, with air between
+                // them (not merged into the card shell). Tapping promotes it; its X removes it.
+                val stackQueue = when (state) {
+                    is IslandState.Expanded -> state.queue
+                    is IslandState.Dismissing -> if (state.target == DismissTarget.Compact) state.queue else emptyList()
+                    else -> emptyList()
+                }
+                if (stackQueue.isNotEmpty() && cardItem != null && !scrubbing) {
+                    val stackWidthDp = expandedWidthDp - IslandDimens.STACK_INSET_H * 2f
+                    Column(
+                        modifier = Modifier
+                            .stackBelowCard(controller, stackWidthDp)
+                            .width(stackWidthDp.dp),
+                        verticalArrangement = Arrangement.spacedBy(IslandDimens.STACK_GAP.dp),
+                    ) {
+                        stackQueue.forEachIndexed { index, queued ->
+                            key(queued.key, index) {
+                                // Principals (call, charging, flashlight, music) stay while their source is active;
+                                // transient pills (notifications, volume…) can also be dismissed right from the widget.
+                                IslandStackCard(
+                                    item = queued,
+                                    onClick = { onIntent(IslandIntent.PromoteQueued(index)) },
+                                    onDismiss = if (com.floatingisland.app.events.PresencePolicy.isPrincipal(queued)) {
+                                        null
+                                    } else {
+                                        { onIntent(IslandIntent.Remove(queued.key)) }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One-finger gesture recogniser for the compact pill, written as a single loop so tap, long press and
+ * horizontal/vertical swipe never fight over pointer consumption:
+ *  - tap (lift before slop and before long-press timeout) -> [onTap]
+ *  - hold still beyond the long-press timeout -> [onLongPress]
+ *  - drag past touch slop -> tracked until lift, then [onDragEnd] with the total delta
+ */
+private suspend fun AwaitPointerEventScope.awaitPillGesture(
+    viewConfiguration: ViewConfiguration,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit,
+    onDrag: (Offset) -> Unit,
+    onDragEnd: (Offset) -> Unit,
+) {
+    val down = awaitFirstDown(requireUnconsumed = false)
+    val pointerId = down.id
+    val slop = viewConfiguration.touchSlop
+    val deadline = down.uptimeMillis + viewConfiguration.longPressTimeoutMillis
+    var lastTime = down.uptimeMillis
+    var total = Offset.Zero
+    var dragging = false
+    var lifted = false
+
+    while (true) {
+        val remaining = (deadline - lastTime).coerceAtLeast(0L)
+        val event = if (!dragging) withTimeoutOrNull(remaining) { awaitPointerEvent() } else awaitPointerEvent()
+        if (event == null) {
+            // Held still past the long-press timeout.
+            onLongPress()
+            while (true) {
+                val e = awaitPointerEvent()
+                val c = e.changes.firstOrNull { it.id == pointerId } ?: break
+                c.consume()
+                if (!c.pressed) break
+            }
+            return
+        }
+        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+        lastTime = change.uptimeMillis
+        total += change.positionChange()
+        if (!dragging && total.getDistance() > slop) dragging = true
+        if (dragging) onDrag(total)
+        if (!change.pressed) {
+            lifted = true
+            if (dragging) change.consume()
+            break
+        }
+        if (dragging) change.consume()
+    }
+
+    when {
+        dragging -> onDragEnd(total)
+        lifted -> onTap()
+    }
+}
+
+/** Diagonal light sweep shown across the pill for the lock / unlock alert (draw-phase animation only). */
+@Composable
+private fun LockAlertShimmer(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "lockShimmer")
+    val sweep = transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(850, easing = LinearEasing), RepeatMode.Restart),
+        label = "lockSweep",
+    )
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        val band = w * 0.24f
+        val cx = -band + sweep.value * (w + band * 2f)
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.22f), Color.Transparent),
+                startX = cx - band,
+                endX = cx + band,
+            ),
+            topLeft = Offset(cx - band, 0f),
+            size = Size(band * 2f, h),
+        )
+    }
+}
+
+/**
+ * Sizes the black shell from the animated channels. Reads snapshot state inside the layout phase, so the
+ * morph only triggers relayout + draw of the shell (never recomposition of the cards).
+ */
+private fun Modifier.shellSize(controller: IslandStageController, expandedWidthDp: Float): Modifier =
+    this.layout { measurable, _ ->
+        val travel = controller.effectiveTravel()
+        // Safety clamp: the width may collapse slightly ahead of the height (lighter spring), never behind,
+        // so the morphing shell can never turn into a tall/square dark block while shrinking.
+        val travelW = minOf(controller.effectiveWidthTravel(), travel)
+        val compactW = controller.compactWidth.value
+        // The shell only wraps the active card; the stacked pills are separate widgets below it.
+        val expandedH = controller.expandedHeight.value
+        val width = lerp(compactW, expandedWidthDp, travelW).dp.roundToPx().coerceAtLeast(1)
+        val height = lerp(IslandDimens.COMPACT_HEIGHT, expandedH, travel).dp.roundToPx().coerceAtLeast(1)
+        val placeable = measurable.measure(Constraints.fixed(width, height))
+        layout(width, height) {
+            placeable.place(0, 0)
+        }
+    }
+
+/**
+ * Places the stacked-pill column below the live bottom of the active card. The column is a sibling of the
+ * card shell (not inside it), so each queued pill keeps its own rounded background with real gaps between
+ * widgets. It fades/slides in with the expand travel and reports zero height so it never shifts layout.
+ */
+private fun Modifier.stackBelowCard(controller: IslandStageController, stackWidthDp: Float): Modifier =
+    this.layout { measurable, _ ->
+        val travel = controller.effectiveTravel()
+        val alpha = ramp(travel, 0.60f, 0.95f).coerceIn(0f, 1f)
+        val widthPx = stackWidthDp.dp.roundToPx().coerceAtLeast(1)
+        if (alpha <= 0.001f) {
+            return@layout layout(widthPx, 0) { }
+        }
+        val placeable = measurable.measure(Constraints.fixedWidth(widthPx))
+        val cardBottomPx = lerp(IslandDimens.COMPACT_HEIGHT, controller.expandedHeight.value, travel).dp.toPx()
+        val gapPx = IslandDimens.STACK_TOP_GAP.dp.toPx()
+        val slidePx = (1f - alpha) * 16.dp.toPx()
+        val y = (cardBottomPx + gapPx + slidePx).roundToInt()
+        layout(widthPx, 0) {
+            placeable.placeWithLayer(0, y) {
+                this.alpha = alpha
+            }
+        }
+    }

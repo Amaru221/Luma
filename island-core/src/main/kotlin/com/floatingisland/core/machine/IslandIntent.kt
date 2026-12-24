@@ -1,0 +1,46 @@
+package com.floatingisland.core.machine
+
+import com.floatingisland.core.model.IslandAlert
+import com.floatingisland.core.model.IslandItem
+
+enum class SwipeDirection { Next, Previous }
+
+enum class TimeoutKind { AlertHold, AutoCollapse }
+
+/** Everything that can happen to the island. The reducer is a pure function of (state, intent). */
+sealed interface IslandIntent {
+    /** A new event from the system (notification, music, charging…). Respects priority and queue. */
+    data class Show(val item: IslandItem) : IslandIntent
+
+    /** Payload refresh for an item already on stage or queued (same key). Never restarts geometry. */
+    data class Update(val item: IslandItem) : IslandIntent
+
+    /** Explicit content selection from the playground / lab: replaces the active item without priority rules. */
+    data class Focus(val item: IslandItem) : IslandIntent
+
+    /**
+     * Real-overlay hand-over: [item] becomes the active content without priority rules, but the item that
+     * was active is NOT discarded — it moves to the queue so the user can still swipe/stack back to it
+     * (e.g. the persistent charging pill while music or a notification takes the front).
+     */
+    data class FocusKeeping(val item: IslandItem) : IslandIntent
+
+    /** Short transient pulse at compact size; returns to the previous content afterwards. */
+    data class Pulse(val alert: IslandAlert) : IslandIntent
+
+    /** Removes an event that ended (unplugged, playback stopped, recording stopped…). */
+    data class Remove(val key: String) : IslandIntent
+
+    /** Brings the queued item at [index] (0 = first mini-card in the stack) to the front, keeping the old active behind it. */
+    data class PromoteQueued(val index: Int) : IslandIntent
+
+    data object Tap : IslandIntent
+    data object Collapse : IslandIntent
+    data object SwipeUpDismiss : IslandIntent
+    data object DismissActive : IslandIntent
+    data class Cycle(val direction: SwipeDirection) : IslandIntent
+    data object LongPress : IslandIntent
+    data object Hide : IslandIntent
+    data class Timeout(val kind: TimeoutKind) : IslandIntent
+    data object TransitionFinished : IslandIntent
+}

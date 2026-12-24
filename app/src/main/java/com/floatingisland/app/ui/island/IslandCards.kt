@@ -1,0 +1,2245 @@
+package com.floatingisland.app.ui.island
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.AirplanemodeActive
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Dehaze
+import androidx.compose.material.icons.rounded.DeviceThermostat
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.Grain
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Thunderstorm
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.floatingisland.app.events.WeatherKit
+import com.floatingisland.app.events.WeatherTone
+import com.floatingisland.app.ui.theme.IslandColors
+import com.floatingisland.core.model.AppSearchItem
+import com.floatingisland.core.model.BarcodeItem
+import com.floatingisland.core.model.CallItem
+import com.floatingisland.core.model.CallOrigin
+import com.floatingisland.core.model.CallState
+import com.floatingisland.core.model.ChargingItem
+import com.floatingisland.core.model.FlashlightItem
+import com.floatingisland.core.model.IdleItem
+import com.floatingisland.core.model.IslandItem
+import com.floatingisland.core.model.MusicItem
+import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NotesItem
+import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.QuickControlsItem
+import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.TailscaleItem
+import com.floatingisland.core.model.TimerItem
+import com.floatingisland.core.model.TransferItem
+import com.floatingisland.core.model.VolumeItem
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Extra top padding injected into the content of every expanded card so its text/icons clear the
+ * front-camera hole while the card background stays full-bleed from the top of the shell (no black strip).
+ * 0 dp in the base layouts (goldens) and in non-hole rendering.
+ */
+internal val LocalCardTopInset = compositionLocalOf { 0.dp }
+
+/** Expanded card dispatcher. Cards are laid out at the final expanded size; the stage clips them while morphing. */
+@Composable
+fun IslandCardContent(
+    item: IslandItem,
+    callbacks: IslandCallbacks,
+    modifier: Modifier = Modifier,
+    topInsetDp: Float = 0f,
+) {
+    CompositionLocalProvider(LocalCardTopInset provides topInsetDp.dp) {
+        when (item) {
+            is CallItem -> CallCard(item, callbacks, modifier)
+            is TailscaleItem -> TailscaleCard(item, callbacks, modifier)
+            is MusicItem -> MusicCard(item, callbacks, modifier)
+            is ChargingItem -> ChargingCard(item, modifier)
+            is FlashlightItem -> FlashlightCard(item, callbacks, modifier)
+            is NotificationItem -> NotificationCard(item, callbacks, modifier)
+            is RecordingItem -> RecordingCard(item, callbacks, modifier)
+            is TimerItem -> TimerCard(item, callbacks, modifier)
+            is QuickControlsItem -> QuickControlsCard(item, callbacks, modifier)
+            is VolumeItem -> VolumeCard(item, callbacks, modifier)
+            is TransferItem -> TransferCard(item, callbacks, modifier)
+            is BarcodeItem -> BarcodeCard(item, modifier)
+            is NotesItem -> NotesCard(item, callbacks, modifier)
+            is NavigationItem -> NavigationCard(item, callbacks, modifier)
+            is AppSearchItem -> AppSearchCard(item, callbacks, modifier)
+            is IdleItem -> IdleCard(item, callbacks, modifier)
+        }
+    }
+}
+
+private val TimeText = TextStyle(
+    color = Color.White.copy(alpha = 0.62f),
+    fontSize = 11.5.sp,
+    fontWeight = FontWeight.Medium,
+    fontFeatureSettings = "tnum",
+)
+
+private val Tabular = TextStyle(fontFeatureSettings = "tnum")
+
+// ------------------------------------------------------------------------------------------------ Call
+
+/** Expanded phone / WhatsApp call card: caller, live timer and answer / hang up / mute controls. */
+@Composable
+private fun CallCard(item: CallItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val ringing = item.state == CallState.Ringing
+    val voip = item.origin != CallOrigin.Phone
+    val accent = when (item.origin) {
+        CallOrigin.WhatsApp -> Color(0xFF5BE38F)
+        CallOrigin.Telegram -> Color(0xFF62C8FF)
+        CallOrigin.Phone -> if (ringing) Color(0xFF8BE9A8) else Color(0xFF7CD6FF)
+    }
+    val bubbleGradient = when (item.origin) {
+        CallOrigin.WhatsApp -> listOf(Color(0xFFA9F5C0), Color(0xFF25D366))
+        CallOrigin.Telegram -> listOf(Color(0xFF8FD9FF), Color(0xFF2AABEE))
+        CallOrigin.Phone -> listOf(Color(0xFF9FF0B8), Color(0xFF3BB273))
+    }
+    val bubbleInk = if (item.origin == CallOrigin.Telegram) Color(0xFF06131F) else Color(0xFF07130C)
+    val backdrop = if (item.origin == CallOrigin.Telegram) {
+        listOf(Color(0xFF0B1726), Color(0xFF06090F))
+    } else {
+        listOf(Color(0xFF0D1A14), Color(0xFF070A09))
+    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Brush.verticalGradient(backdrop))
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.22f), Color.Transparent),
+                        center = Offset(size.width * 0.10f, size.height * 0.02f),
+                        radius = size.width * 0.80f,
+                    )
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(Color(item.origin.accent).copy(alpha = 0.14f), Color.Transparent),
+                        center = Offset(size.width * 0.94f, size.height * 0.96f),
+                        radius = size.width * 0.55f,
+                    )
+                )
+            }
+            .padding(start = 18.dp, end = 18.dp, top = 15.dp + LocalCardTopInset.current, bottom = 15.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(bubbleGradient)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = when {
+                            item.isVideo -> Icons.Rounded.Videocam
+                            ringing -> Icons.Rounded.Call
+                            else -> Icons.Rounded.CallEnd
+                        },
+                        contentDescription = null,
+                        tint = bubbleInk,
+                        modifier = Modifier.size(23.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = item.displayName,
+                        style = TextStyle(
+                            color = IslandColors.TextPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.2).sp,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = buildString {
+                            when {
+                                voip -> {
+                                    val brand = item.origin.label
+                                    append(
+                                        when {
+                                            item.isVideo && ringing -> "Videollamada entrante de $brand"
+                                            item.isVideo -> "Videollamada en curso de $brand"
+                                            ringing -> "Llamada entrante de $brand"
+                                            else -> "Llamada en curso de $brand"
+                                        }
+                                    )
+                                }
+                                else -> {
+                                    append(if (ringing) "Llamada entrante" else "Llamada en curso")
+                                    if (item.isVideo) append(" (vídeo)")
+                                }
+                            }
+                            if (item.callerName.isNotBlank() && item.phoneNumber.isNotBlank()) append(" \u00b7 ${item.phoneNumber}")
+                        },
+                        style = TextStyle(color = Color.White.copy(alpha = 0.62f), fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (ringing) "Sonando" else formatTimer(item.durationMs),
+                    style = TextStyle(
+                        color = accent,
+                        fontSize = if (ringing) 13.sp else 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (ringing) {
+                    CallActionButton(
+                        label = "Rechazar",
+                        icon = Icons.Rounded.CallEnd,
+                        container = Color(0xFFC7443E),
+                        tint = Color.White,
+                        onClick = callbacks.onCallHangUp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CallActionButton(
+                        label = "Responder",
+                        icon = Icons.Rounded.Call,
+                        container = Color(0xFF66E09A),
+                        tint = Color(0xFF07130C),
+                        onClick = callbacks.onCallAnswer,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    if (item.canMute) {
+                        CallActionButton(
+                            label = if (item.muted) "Quitar silencio" else "Silenciar",
+                            icon = if (item.muted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                            container = if (item.muted) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.09f),
+                            tint = Color.White,
+                            onClick = callbacks.onCallMuteToggle,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    CallActionButton(
+                        label = "Colgar",
+                        icon = Icons.Rounded.CallEnd,
+                        container = Color(0xFFD54B44),
+                        tint = Color.White,
+                        onClick = callbacks.onCallHangUp,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CallActionButton(
+    label: String,
+    icon: ImageVector,
+    container: Color,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = modifier
+            .height(42.dp)
+            .pressScale(interaction, pressedScale = 0.95f)
+            .clip(shape)
+            .background(container)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = TextStyle(color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Tailscale
+
+/** Tailscale control card: live VPN state + Connect / Disconnect (Tailscale automation broadcast) + Open app. */
+@Composable
+private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val on = item.connected
+    val accent = if (on) Color(0xFF5BE38F) else Color(0xFF9AD7FF)
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0D1A14), Color(0xFF070A09))))
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.20f), Color.Transparent),
+                        center = Offset(size.width * 0.10f, size.height * 0.02f),
+                        radius = size.width * 0.80f,
+                    )
+                )
+            }
+            .padding(start = 18.dp, end = 18.dp, top = 15.dp + LocalCardTopInset.current, bottom = 15.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (on) Brush.linearGradient(listOf(Color(0xFF9FF0B8), Color(0xFF3BB273)))
+                            else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.06f)))
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // Padlock animates shut on connect and springs open on disconnect.
+                    AnimatedPadlock(
+                        locked = on,
+                        modifier = Modifier.size(27.dp),
+                        lockedTint = Color(0xFF07130C),
+                        unlockedTint = Color.White.copy(alpha = 0.85f),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Tailscale",
+                        style = TextStyle(
+                            color = IslandColors.TextPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.2).sp,
+                        ),
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (on) "Connected · VPN active" else "Disconnected · tap Connect",
+                        style = TextStyle(color = Color.White.copy(alpha = 0.62f), fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(accent.copy(alpha = 0.18f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = if (on) "On" else "Off",
+                        style = TextStyle(color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CallActionButton(
+                    label = if (on) "Disconnect" else "Connect",
+                    icon = if (on) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                    container = if (on) Color(0xFFD54B44) else Color(0xFF66E09A),
+                    tint = if (on) Color.White else Color(0xFF07130C),
+                    onClick = callbacks.onTailscaleToggle,
+                    modifier = Modifier.weight(1f),
+                )
+                val openInteraction = remember { MutableInteractionSource() }
+                val openShape = RoundedCornerShape(50)
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(42.dp)
+                        .pressScale(openInteraction, pressedScale = 0.95f)
+                        .clip(openShape)
+                        .background(Color.White.copy(alpha = 0.09f))
+                        .clickable(
+                            interactionSource = openInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = callbacks.onTailscaleOpen,
+                        ),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Open app", style = TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Music
+
+@Composable
+private fun MusicCard(item: MusicItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val accent = Color(item.accent)
+    val accentSecondary = Color(item.accentSecondary)
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF21141A), Color(0xFF0A090C))))
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(accentSecondary.copy(alpha = 0.58f), Color.Transparent),
+                        center = Offset(size.width * 0.10f, size.height * 0.02f),
+                        radius = size.width * 0.85f,
+                    )
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.24f), Color.Transparent),
+                        center = Offset(size.width * 0.96f, size.height * 0.98f),
+                        radius = size.width * 0.62f,
+                    )
+                )
+            }
+            .padding(start = 18.dp, end = 18.dp, top = 15.dp + LocalCardTopInset.current, bottom = 15.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ArtworkThumb(
+                    accent = item.accent,
+                    accentSecondary = item.accentSecondary,
+                    size = 54.dp,
+                    radius = 16.dp,
+                    artworkId = item.artworkId,
+                )
+                Spacer(Modifier.width(13.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = item.title,
+                        style = TextStyle(
+                            color = IslandColors.TextPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.2).sp,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = listOf(item.artist, item.album).filter { it.isNotBlank() }.joinToString(" · "),
+                        style = TextStyle(color = Color.White.copy(alpha = 0.62f), fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.09f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.GraphicEq,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.86f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            WaveSlider(
+                progress = item.progress,
+                onProgressChange = callbacks.onSeek,
+                activeBrush = Brush.horizontalGradient(
+                    listOf(accentSecondary.lighten(0.22f), accent.lighten(0.12f), Color.White)
+                ),
+                active = item.isPlaying,
+                interactionEnabled = true,
+                amplitudeDp = 3.6f,
+                wavelengthDp = 32f,
+                height = 32.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatMinSec(item.positionMs), style = TimeText)
+                Text("-${formatMinSec((item.durationMs - item.positionMs).coerceAtLeast(0L))}", style = TimeText)
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                CardIconButton(
+                    icon = Icons.Rounded.Shuffle,
+                    contentDescription = if (item.isShuffled) "Shuffle on" else "Shuffle off",
+                    onClick = callbacks.onShuffleToggle,
+                    size = 38.dp,
+                    container = if (item.isShuffled) accent.copy(alpha = 0.18f) else Color.Transparent,
+                    tint = if (item.isShuffled) accent.lighten(0.25f) else Color.White.copy(alpha = 0.62f),
+                    iconSize = 20.dp,
+                )
+                CardIconButton(
+                    icon = Icons.Rounded.SkipPrevious,
+                    contentDescription = "Previous",
+                    onClick = callbacks.onSkipPrevious,
+                    size = 42.dp,
+                    container = Color.Transparent,
+                    iconSize = 26.dp,
+                )
+                CardIconButton(
+                    icon = if (item.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (item.isPlaying) "Pause" else "Play",
+                    onClick = callbacks.onTogglePlay,
+                    size = 46.dp,
+                    container = Color.White,
+                    tint = Color(0xFF0A0A0D),
+                    iconSize = 26.dp,
+                )
+                CardIconButton(
+                    icon = Icons.Rounded.SkipNext,
+                    contentDescription = "Next",
+                    onClick = callbacks.onSkipNext,
+                    size = 42.dp,
+                    container = Color.Transparent,
+                    iconSize = 26.dp,
+                )
+                CardIconButton(
+                    icon = if (item.repeatMode == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                    contentDescription = when (item.repeatMode) {
+                        1 -> "Repeat all"
+                        2 -> "Repeat one"
+                        else -> "Repeat off"
+                    },
+                    onClick = callbacks.onRepeatToggle,
+                    size = 38.dp,
+                    container = if (item.repeatMode != 0) accent.copy(alpha = 0.18f) else Color.Transparent,
+                    tint = if (item.repeatMode != 0) accent.lighten(0.25f) else Color.White.copy(alpha = 0.62f),
+                    iconSize = 20.dp,
+                )
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Charging
+
+@Composable
+private fun ChargingCard(item: ChargingItem, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "chargingHills")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart),
+        label = "phase",
+    )
+    val animatedPercent by animateFloatAsState(
+        targetValue = item.percent / 100f,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 180f),
+        label = "percent",
+    )
+    val wattsText = String.format(Locale.US, "%.1f W", item.watts)
+    val voltsText = String.format(Locale.US, "%.2f V", item.volts)
+    val tempText = String.format(Locale.US, "%.1f °C", item.tempC)
+    val minutesText = "${item.minutesToFull} min"
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1B13), Color(0xFF07120C))))
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(Color(0xFF8CE07F).copy(alpha = 0.30f), Color.Transparent),
+                        center = Offset(w * 0.82f, h * 0.05f),
+                        radius = w * 0.62f,
+                    )
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(IslandColors.Amber.copy(alpha = 0.12f), Color.Transparent),
+                        center = Offset(w * 0.05f, h * 0.95f),
+                        radius = w * 0.5f,
+                    )
+                )
+
+                val step = 2.dp.toPx()
+                fun hills(baseY: Float, amp: Float, wavelength: Float, shift: Float, second: Float): Path {
+                    val path = Path()
+                    var x = -step
+                    path.moveTo(x, baseY + sin(shift) * amp)
+                    while (x <= w + step) {
+                        x += step
+                        val y = baseY +
+                            sin(x / wavelength + shift) * amp +
+                            sin(x / (wavelength * 0.55f) + shift * 1.6f + 1.3f) * amp * second
+                        path.lineTo(x, y)
+                    }
+                    path.lineTo(w + step, h)
+                    path.lineTo(-step, h)
+                    path.close()
+                    return path
+                }
+
+                val shift = (phase * 2f * PI.toFloat())
+                // Back ridge
+                drawPath(
+                    path = hills(h * 0.60f, 13.dp.toPx(), w * 0.42f, shift, 0.32f),
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFF2B6A44), Color(0xFF123522)),
+                        startY = h * 0.45f,
+                        endY = h,
+                    ),
+                )
+                // Mid ridge
+                drawPath(
+                    path = hills(h * 0.72f, 11.dp.toPx(), w * 0.34f, shift * 1.25f + 1.1f, 0.28f),
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFF3F8F57), Color(0xFF153A25)),
+                        startY = h * 0.58f,
+                        endY = h,
+                    ),
+                )
+                // Front ridge
+                drawPath(
+                    path = hills(h * 0.86f, 8.dp.toPx(), w * 0.28f, shift * 1.6f + 2.4f, 0.22f),
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFF56B36A), Color(0xFF1C4A2E)),
+                        startY = h * 0.74f,
+                        endY = h,
+                    ),
+                )
+                // tiny floating light specks
+                repeat(5) { i ->
+                    val t = (phase + i * 0.23f) % 1f
+                    val cx = w * (0.12f + i * 0.19f)
+                    val cy = h * (0.55f - t * 0.35f)
+                    drawCircle(
+                        color = Color(0xFFD9FFC4).copy(alpha = (1f - t) * 0.35f),
+                        radius = (1.5f + (i % 2) * 0.8f).dp.toPx(),
+                        center = Offset(cx, cy),
+                    )
+                }
+            }
+            .padding(start = 18.dp, end = 18.dp, top = 15.dp + LocalCardTopInset.current, bottom = 15.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBubble(
+                    icon = Icons.Rounded.Bolt,
+                    tint = IslandColors.AmberInk,
+                    container = IslandColors.Amber,
+                    size = 34.dp,
+                    iconSize = 19.dp,
+                    gradient = Brush.linearGradient(listOf(Color(0xFFFFE09A), IslandColors.AmberDeep)),
+                )
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = if (item.isCharging) "Charging" else "Not charging",
+                        style = TextStyle(color = IslandColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                    )
+                    Text(
+                        text = if (item.isCharging) "Fast charging · ${wattsText}" else "Plug in to charge",
+                        style = TextStyle(color = Color.White.copy(alpha = 0.62f), fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(IslandColors.MintBright),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "Live",
+                        style = TextStyle(color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = "${item.percent}",
+                            style = TextStyle(
+                                color = Color.White,
+                                fontSize = 38.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-1.6).sp,
+                                fontFeatureSettings = "tnum",
+                                lineHeight = 40.sp,
+                            ),
+                        )
+                        Text(
+                            text = "%",
+                            modifier = Modifier.padding(bottom = 5.dp, start = 1.dp),
+                            style = TextStyle(
+                                color = Color.White.copy(alpha = 0.66f),
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    }
+                    Spacer(Modifier.height(7.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(154.dp)
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.14f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(animatedPercent.coerceIn(0.02f, 1f))
+                                .clip(RoundedCornerShape(50))
+                                .background(Brush.horizontalGradient(listOf(IslandColors.Amber, IslandColors.MintBright))),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.width(14.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ChargingStat(Icons.Rounded.Bolt, wattsText, Modifier.width(86.dp))
+                        ChargingStat(
+                            icon = null,
+                            text = voltsText,
+                            modifier = Modifier.width(78.dp),
+                            dotColor = IslandColors.Amber,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ChargingStat(Icons.Rounded.DeviceThermostat, tempText, Modifier.width(86.dp))
+                        ChargingStat(
+                            icon = Icons.Rounded.Timer,
+                            text = minutesText,
+                            modifier = Modifier.width(78.dp),
+                            tint = IslandColors.MintBright,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChargingStat(
+    icon: androidx.compose.ui.graphics.vector.ImageVector?,
+    text: String,
+    modifier: Modifier = Modifier,
+    tint: Color = IslandColors.Amber,
+    dotColor: Color? = null,
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+        } else if (dotColor != null) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor.copy(alpha = 0.85f)))
+        }
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = text,
+            style = TextStyle(
+                color = Color.White.copy(alpha = 0.90f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+            maxLines = 1,
+        )
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Flashlight
+
+@Composable
+private fun FlashlightCard(item: FlashlightItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val on = item.isOn
+    val brightness = item.brightness.coerceIn(0f, 1f)
+    val glow by animateFloatAsState(if (on) 1f else 0f, tween(320), label = "torchGlow")
+    val sliderAlpha by animateFloatAsState(if (on) 1f else 0.62f, tween(260), label = "torchSliderAlpha")
+    val amplitude by animateFloatAsState(3.0f + brightness * 3.4f, spring(dampingRatio = 0.8f, stiffness = 300f), label = "torchAmplitude")
+    val interaction = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF16120C), Color(0xFF070605))))
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(Color(0xFFFFB74D).copy(alpha = 0.20f * glow), Color.Transparent),
+                        center = Offset(size.width * 0.16f, size.height * 0.98f),
+                        radius = size.width * 0.82f,
+                    )
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(IslandColors.Amber.copy(alpha = 0.10f * glow), Color.Transparent),
+                        center = Offset(size.width * 0.92f, size.height * 0.08f),
+                        radius = size.width * 0.45f,
+                    )
+                )
+            }
+            .padding(start = 18.dp, end = 18.dp, top = 15.dp + LocalCardTopInset.current, bottom = 15.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Flashlight",
+                        style = TextStyle(color = IslandColors.TextPrimary, fontSize = 16.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (on) "${(brightness * 100).roundToInt()}% brightness" else "Off",
+                        style = TextStyle(
+                            color = Color.White.copy(alpha = 0.62f),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFeatureSettings = "tnum",
+                        ),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .pressScale(interaction, pressedScale = 0.88f)
+                        .clip(CircleShape)
+                        .then(
+                            if (on) Modifier.background(Brush.linearGradient(listOf(Color(0xFFFF8376), Color(0xFFE4473F))))
+                            else Modifier.background(Color.White.copy(alpha = 0.10f))
+                        )
+                        .then(if (on) Modifier.border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape) else Modifier)
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = callbacks.onPowerToggle,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PowerSettingsNew,
+                        contentDescription = if (on) "Turn off flashlight" else "Turn on flashlight",
+                        tint = if (on) Color.White else Color.White.copy(alpha = 0.68f),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            if (item.brightnessAdjustable) {
+                WaveSlider(
+                    progress = brightness,
+                    onProgressChange = callbacks.onBrightness,
+                    activeBrush = Brush.horizontalGradient(listOf(Color(0xFFFFE0A6), Color(0xFFFFB25C), Color(0xFFFF8A4C))),
+                    active = on,
+                    interactionEnabled = on,
+                    amplitudeDp = amplitude,
+                    wavelengthDp = 34f,
+                    height = 34.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { alpha = 0.62f + 0.38f * sliderAlpha },
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Dim", style = TextStyle(color = Color.White.copy(alpha = 0.36f), fontSize = 10.5.sp, fontWeight = FontWeight.Medium))
+                    Text("Max", style = TextStyle(color = Color.White.copy(alpha = 0.36f), fontSize = 10.5.sp, fontWeight = FontWeight.Medium))
+                }
+            } else {
+                // Flash HAL reports a single strength level (maxStrength = 1): the public API cannot dim the
+                // torch, so show an honest note instead of a slider that would do nothing.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Brightness fixed on this phone",
+                        style = TextStyle(color = Color.White.copy(alpha = 0.68f), fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Notification
+
+@Composable
+private fun NotificationCard(item: NotificationItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    var replied by remember(item.key) { mutableStateOf(false) }
+    val accent = Color(item.accent)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF101512), Color(0xFF070908))))
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.18f), Color.Transparent),
+                        center = Offset(size.width * 0.06f, 0f),
+                        radius = size.width * 0.62f,
+                    )
+                )
+            }
+            .padding(start = 16.dp, end = 16.dp, top = 13.dp + LocalCardTopInset.current, bottom = 13.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AvatarBubble(text = item.avatarText, accent = accent, size = 40.dp, fontSize = 16.sp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = item.sender,
+                            style = TextStyle(color = IslandColors.TextPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = item.appLabel,
+                            style = TextStyle(color = Color.White.copy(alpha = 0.45f), fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = item.timeLabel,
+                            style = TextStyle(color = Color.White.copy(alpha = 0.45f), fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                            maxLines = 1,
+                        )
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = item.message,
+                        style = TextStyle(color = Color.White.copy(alpha = 0.86f), fontSize = 14.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (item.actions.isNotEmpty()) {
+                    // Real notification: up to two actions. A RemoteInput reply action comes first (primary
+                    // mint button) and opens the inline reply surface; the rest are direct intents / Dismiss.
+                    item.actions.take(2).forEachIndexed { index, action ->
+                        if (index > 0) Spacer(Modifier.width(8.dp))
+                        val primary = index == 0
+                        NotificationPillButton(
+                            label = action.label,
+                            container = if (primary) IslandColors.MintBright else Color.White.copy(alpha = 0.09f),
+                            content = if (primary) IslandColors.MintInk else Color.White.copy(alpha = 0.90f),
+                            onClick = {
+                                if (action.isReply) callbacks.onNotificationReplyAction(action.id)
+                                else callbacks.onNotificationAction(action.id)
+                            },
+                        )
+                    }
+                } else AnimatedContent(
+                    targetState = replied,
+                    transitionSpec = {
+                        (fadeIn(tween(190)) + scaleIn(initialScale = 0.92f, animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f))) togetherWith
+                            (fadeOut(tween(120)) + scaleOut(targetScale = 0.96f))
+                    },
+                    label = "replyState",
+                ) { sent ->
+                    if (!sent) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            NotificationPillButton(
+                                label = "Responder",
+                                container = IslandColors.MintBright,
+                                content = IslandColors.MintInk,
+                                onClick = {
+                                    replied = true
+                                    callbacks.onNotificationReply()
+                                },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            NotificationPillButton(
+                                label = "Marcar como leída",
+                                container = Color.White.copy(alpha = 0.09f),
+                                content = Color.White.copy(alpha = 0.90f),
+                                onClick = callbacks.onNotificationRead,
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(IslandColors.Mint.copy(alpha = 0.18f))
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, tint = IslandColors.MintBright, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Respuesta enviada",
+                                style = TextStyle(color = IslandColors.MintBright, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationPillButton(
+    label: String,
+    container: Color,
+    content: Color,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .pressScale(interaction, pressedScale = 0.94f)
+            .clip(RoundedCornerShape(50))
+            .background(container)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = label, style = TextStyle(color = content, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold))
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Recording
+
+@Composable
+private fun RecordingCard(item: RecordingItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val paused = item.isPaused
+    val transition = rememberInfiniteTransition(label = "recPulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(680), RepeatMode.Reverse),
+        label = "pulse",
+    )
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF1B0E11), Color(0xFF090607))))
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(IslandColors.Red.copy(alpha = 0.22f), Color.Transparent),
+                        center = Offset(size.width * 0.92f, 0f),
+                        radius = size.width * 0.55f,
+                    )
+                )
+            }
+            .padding(start = 16.dp, end = 16.dp, top = 13.dp + LocalCardTopInset.current, bottom = 13.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.size(28.dp).clip(CircleShape).background(IslandColors.Red.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .graphicsLayer {
+                                alpha = if (paused) 0.35f else pulse
+                                val s = if (paused) 0.82f else 0.86f + pulse * 0.14f
+                                scaleX = s
+                                scaleY = s
+                            }
+                            .clip(CircleShape)
+                            .background(IslandColors.Red),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = if (paused) "Recording paused" else "Recording",
+                        style = TextStyle(color = Color.White.copy(alpha = 0.62f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                    )
+                    Text(
+                        text = formatTimer(item.elapsedMs),
+                        style = TextStyle(
+                            color = IslandColors.TextPrimary,
+                            fontSize = 29.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                            letterSpacing = (-0.6).sp,
+                            lineHeight = 32.sp,
+                        ),
+                    )
+                }
+                CardIconButton(
+                    icon = if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                    contentDescription = if (paused) "Resume recording" else "Pause recording",
+                    onClick = callbacks.onToggleRecording,
+                    size = 38.dp,
+                    container = Color.White.copy(alpha = 0.10f),
+                    iconSize = 20.dp,
+                )
+                Spacer(Modifier.width(8.dp))
+                CardIconButton(
+                    icon = Icons.Rounded.Stop,
+                    contentDescription = "Stop recording",
+                    onClick = callbacks.onStopRecording,
+                    size = 42.dp,
+                    container = Color.White,
+                    tint = Color(0xFF0A0A0D),
+                    iconSize = 20.dp,
+                )
+                Spacer(Modifier.width(8.dp))
+                CardIconButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = "Close card",
+                    onClick = callbacks.onDismissCard,
+                    size = 34.dp,
+                    container = Color.White.copy(alpha = 0.08f),
+                    iconSize = 16.dp,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            LiveWaveform(
+                active = !paused,
+                modifier = Modifier.fillMaxWidth().height(28.dp),
+                colors = listOf(Color(0xFFFF4D5E), Color(0xFFFF7A6A), Color(0xFFFFB16B)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiveWaveform(
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    colors: List<Color> = listOf(Color(0xFFFF4D5E), Color(0xFFFFB16B)),
+) {
+    val phaseState = if (active) {
+        val transition = rememberInfiniteTransition(label = "liveWave")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart),
+            label = "phase",
+        )
+    } else {
+        remember { androidx.compose.runtime.mutableFloatStateOf(0.42f) }
+    }
+
+    Canvas(modifier) {
+        val phase = phaseState.value
+        val barWidth = 2.6.dp.toPx()
+        val gap = 2.6.dp.toPx()
+        val unit = barWidth + gap
+        val count = (size.width / unit).toInt().coerceAtLeast(1)
+        val centerY = size.height / 2f
+        val maxHalf = size.height * 0.46f
+        for (i in 0 until count) {
+            val x = i * unit + barWidth / 2f
+            val t = i * 0.67f
+            val envelope = sin((i.toFloat() / (count - 1).coerceAtLeast(1)) * PI.toFloat()).coerceAtLeast(0.12f)
+            val base = if (active) {
+                val a = sin(t + phase * 2f * PI.toFloat() * 2f)
+                val b = sin(t * 0.43f - phase * 2f * PI.toFloat() * 3f + 1.4f)
+                val c = sin(t * 1.9f + 0.8f)
+                (0.42f + 0.34f * a + 0.2f * b + 0.12f * c).coerceIn(0.10f, 1f)
+            } else {
+                (0.5f + 0.35f * sin(t * 1.3f + 0.6f) * abs(sin(t * 0.31f + 0.2f))).coerceIn(0.18f, 0.85f)
+            }
+            val half = (base * envelope).coerceAtLeast(0.08f) * maxHalf
+            val fraction = i.toFloat() / count
+            val color = if (fraction < 0.5f) {
+                lerpColor(colors.first(), colors.getOrElse(1) { colors.last() }, fraction * 2f)
+            } else {
+                lerpColor(colors.getOrElse(1) { colors.last() }, colors.last(), (fraction - 0.5f) * 2f)
+            }
+            drawRoundRect(
+                color = color.copy(alpha = if (active) 0.95f else 0.45f),
+                topLeft = Offset(x - barWidth / 2f, centerY - half),
+                size = Size(barWidth, half * 2f),
+                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+            )
+        }
+    }
+}
+
+private fun lerpColor(a: Color, b: Color, t: Float): Color = Color(
+    red = a.red + (b.red - a.red) * t,
+    green = a.green + (b.green - a.green) * t,
+    blue = a.blue + (b.blue - a.blue) * t,
+    alpha = a.alpha + (b.alpha - a.alpha) * t,
+)
+
+// ------------------------------------------------------------------------------------------------ Timer
+
+@Composable
+private fun TimerCard(item: TimerItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val progress = item.progress
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 160f),
+        label = "timerProgress",
+    )
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0E1426), Color(0xFF070A14))))
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(IslandColors.Blue.copy(alpha = 0.20f), Color.Transparent),
+                        center = Offset(size.width * 0.10f, 0f),
+                        radius = size.width * 0.62f,
+                    )
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(IslandColors.Mint.copy(alpha = 0.10f), Color.Transparent),
+                        center = Offset(size.width * 0.94f, size.height * 0.95f),
+                        radius = size.width * 0.5f,
+                    )
+                )
+            }
+            .padding(start = 16.dp, end = 16.dp, top = 13.dp + LocalCardTopInset.current, bottom = 13.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.size(58.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val stroke = 5.dp.toPx()
+                        val inset = stroke / 2f
+                        val arcSize = Size(size.width - stroke, size.height - stroke)
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.12f),
+                            startAngle = -90f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = Offset(inset, inset),
+                            size = arcSize,
+                            style = Stroke(stroke, cap = StrokeCap.Round),
+                        )
+                        drawArc(
+                            brush = Brush.sweepGradient(
+                                listOf(IslandColors.Blue, IslandColors.Sky, IslandColors.Mint, IslandColors.Blue),
+                                center = center,
+                            ),
+                            startAngle = -90f,
+                            sweepAngle = 360f * animatedProgress.coerceIn(0f, 1f),
+                            useCenter = false,
+                            topLeft = Offset(inset, inset),
+                            size = arcSize,
+                            style = Stroke(stroke, cap = StrokeCap.Round),
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Timer,
+                        contentDescription = null,
+                        tint = if (item.isRunning) Color.White.copy(alpha = 0.9f) else IslandColors.Amber,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = if (item.isRunning) "Focus session" else "Paused",
+                        style = TextStyle(color = Color.White.copy(alpha = 0.62f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = formatTimer(item.remainingMs),
+                        style = TextStyle(
+                            color = IslandColors.TextPrimary,
+                            fontSize = 29.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                            letterSpacing = (-0.6).sp,
+                            lineHeight = 32.sp,
+                        ),
+                    )
+                }
+                CardIconButton(
+                    icon = if (item.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (item.isRunning) "Pause timer" else "Resume timer",
+                    onClick = callbacks.onToggleTimer,
+                    size = 38.dp,
+                    container = Color.White.copy(alpha = 0.10f),
+                    iconSize = 20.dp,
+                )
+                Spacer(Modifier.width(8.dp))
+                CardIconButton(
+                    icon = Icons.Rounded.Refresh,
+                    contentDescription = "Reset timer",
+                    onClick = callbacks.onResetTimer,
+                    size = 36.dp,
+                    container = Color.White.copy(alpha = 0.08f),
+                    iconSize = 18.dp,
+                )
+                Spacer(Modifier.width(8.dp))
+                CardIconButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = "Close card",
+                    onClick = callbacks.onDismissCard,
+                    size = 34.dp,
+                    container = Color.White.copy(alpha = 0.08f),
+                    iconSize = 16.dp,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    text = "${formatTimer(item.totalMs)} total",
+                    style = TextStyle(color = Color.White.copy(alpha = 0.48f), fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+                )
+                Text(
+                    text = "${(progress * 100).roundToInt()}% elapsed",
+                    style = TextStyle(color = Color.White.copy(alpha = 0.48f), fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.10f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(animatedProgress.coerceIn(0.02f, 1f))
+                        .clip(RoundedCornerShape(50))
+                        .background(Brush.horizontalGradient(listOf(IslandColors.Blue, IslandColors.Sky, IslandColors.Mint))),
+                )
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Quick controls
+
+private data class QuickControl(
+    val id: String,
+    val label: String,
+    val icon: ImageVector,
+    val accent: Color,
+)
+
+private val QUICK_CONTROLS = listOf(
+    QuickControl("wifi", "Wi-Fi", Icons.Rounded.Wifi, IslandColors.Mint),
+    QuickControl("bluetooth", "Bluetooth", Icons.Rounded.Bluetooth, IslandColors.Blue),
+    QuickControl("flashlight", "Torch", Icons.Rounded.FlashlightOn, IslandColors.Amber),
+    QuickControl("dnd", "DND", Icons.Rounded.DoNotDisturbOn, IslandColors.Coral),
+    QuickControl("airplane", "Airplane", Icons.Rounded.AirplanemodeActive, IslandColors.Violet),
+    QuickControl("dark", "Dark", Icons.Rounded.DarkMode, IslandColors.Pink),
+)
+
+@Composable
+private fun QuickControlsCard(item: QuickControlsItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val activeCount = QUICK_CONTROLS.count { it.id in item.activeToggles }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF11131B), Color(0xFF06070B))))
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(IslandColors.Mint.copy(alpha = 0.14f), Color.Transparent),
+                        center = Offset(0f, 0f),
+                        radius = size.width * 0.58f,
+                    )
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(IslandColors.Violet.copy(alpha = 0.15f), Color.Transparent),
+                        center = Offset(size.width, size.height),
+                        radius = size.width * 0.62f,
+                    )
+                )
+            }
+            .padding(start = 16.dp, end = 16.dp, top = 13.dp + LocalCardTopInset.current, bottom = 13.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Quick controls",
+                        style = TextStyle(color = IslandColors.TextPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp),
+                    )
+                    Text(
+                        text = "Tap a tile to toggle",
+                        style = TextStyle(color = Color.White.copy(alpha = 0.56f), fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.09f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(IslandColors.MintBright))
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "$activeCount active",
+                        style = TextStyle(color = Color.White.copy(alpha = 0.86f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            for (row in 0..1) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (column in 0..2) {
+                        val control = QUICK_CONTROLS[row * 3 + column]
+                        QuickControlTile(
+                            control = control,
+                            active = control.id in item.activeToggles,
+                            onClick = { callbacks.onQuickAction(control.id) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
+                }
+                if (row == 0) Spacer(Modifier.height(6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickControlTile(
+    control: QuickControl,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        modifier = modifier
+            .pressScale(interaction, pressedScale = 0.93f)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(interactionSource = interaction, indication = null, role = Role.Checkbox, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .then(
+                    if (active) Modifier.background(Brush.linearGradient(listOf(control.accent.lighten(0.18f), control.accent)))
+                    else Modifier.background(Color.White.copy(alpha = 0.08f))
+                )
+                .then(if (active) Modifier.border(1.dp, Color.White.copy(alpha = 0.26f), CircleShape) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = control.icon,
+                contentDescription = null,
+                tint = if (active) Color(0xFF0F1015) else Color.White.copy(alpha = 0.78f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = control.label,
+            style = TextStyle(
+                color = if (active) Color.White else Color.White.copy(alpha = 0.62f),
+                fontSize = 10.5.sp,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            maxLines = 1,
+        )
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Volume
+
+@Composable
+private fun VolumeCard(item: VolumeItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val level = item.level.coerceIn(0f, 1f)
+    val muted = item.muted || level <= 0.001f
+    val amplitude by animateFloatAsState(
+        targetValue = if (muted) 2.0f else 2.2f + level * 3.0f,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 300f),
+        label = "volumeAmplitude",
+    )
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF111324), Color(0xFF07070F))))
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(IslandColors.Sky.copy(alpha = 0.18f), Color.Transparent),
+                        center = Offset(size.width * 0.08f, 0f),
+                        radius = size.width * 0.72f,
+                    )
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(IslandColors.Violet.copy(alpha = 0.16f), Color.Transparent),
+                        center = Offset(size.width * 0.96f, size.height),
+                        radius = size.width * 0.55f,
+                    )
+                )
+            }
+            .padding(start = 16.dp, end = 16.dp, top = 13.dp + LocalCardTopInset.current, bottom = 13.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBubble(
+                    icon = if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                    tint = if (muted) Color.White.copy(alpha = 0.75f) else Color(0xFF0B0D12),
+                    container = IslandColors.Sky,
+                    size = 34.dp,
+                    iconSize = 18.dp,
+                    gradient = if (muted) null else Brush.linearGradient(listOf(IslandColors.Sky, IslandColors.Violet)),
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Volume",
+                        style = TextStyle(color = IslandColors.TextPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold),
+                    )
+                    Text(
+                        text = "${item.outputLabel} · Media",
+                        style = TextStyle(color = Color.White.copy(alpha = 0.58f), fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = if (muted) "Muted" else "${(level * 100).roundToInt()}%",
+                    style = TextStyle(
+                        color = if (muted) IslandColors.Amber else Color.White,
+                        fontSize = if (muted) 18.sp else 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                        letterSpacing = (-0.4).sp,
+                    ),
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CardIconButton(
+                    icon = if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                    contentDescription = if (muted) "Unmute" else "Mute",
+                    onClick = callbacks.onVolumeMuteToggle,
+                    size = 38.dp,
+                    container = if (muted) IslandColors.Amber.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.10f),
+                    tint = if (muted) Color(0xFFFFD38C) else Color.White,
+                    iconSize = 19.dp,
+                )
+                Spacer(Modifier.width(10.dp))
+                WaveSlider(
+                    progress = if (muted) 0f else level,
+                    onProgressChange = callbacks.onVolumeChange,
+                    activeBrush = Brush.horizontalGradient(listOf(IslandColors.Sky, IslandColors.Violet.lighten(0.12f))),
+                    active = !muted,
+                    interactionEnabled = true,
+                    amplitudeDp = amplitude,
+                    wavelengthDp = 28f,
+                    height = 34.dp,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(1.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 48.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Silent", style = TextStyle(color = Color.White.copy(alpha = 0.36f), fontSize = 10.sp, fontWeight = FontWeight.Medium))
+                Text("Loud", style = TextStyle(color = Color.White.copy(alpha = 0.36f), fontSize = 10.sp, fontWeight = FontWeight.Medium))
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Transfer
+
+@Composable
+private fun TransferCard(item: TransferItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val progress = item.safeProgress
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 180f),
+        label = "transferProgress",
+    )
+    val complete = item.isComplete
+    val title = when {
+        complete -> "Download complete"
+        item.paused -> "Paused"
+        else -> "Downloading"
+    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1714), Color(0xFF060B09))))
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(IslandColors.Mint.copy(alpha = 0.16f), Color.Transparent),
+                        center = Offset(0f, 0f),
+                        radius = size.width * 0.62f,
+                    )
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(IslandColors.Sky.copy(alpha = 0.10f), Color.Transparent),
+                        center = Offset(size.width, size.height),
+                        radius = size.width * 0.55f,
+                    )
+                )
+            }
+            .padding(start = 16.dp, end = 16.dp, top = 13.dp + LocalCardTopInset.current, bottom = 13.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBubble(
+                    icon = if (complete) Icons.Rounded.Check else Icons.Rounded.Download,
+                    tint = IslandColors.MintInk,
+                    container = IslandColors.Mint,
+                    size = 38.dp,
+                    iconSize = 20.dp,
+                    gradient = Brush.linearGradient(listOf(IslandColors.MintBright, IslandColors.MintDeep)),
+                )
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = TextStyle(color = IslandColors.TextPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "${item.appLabel} · ${item.fileName}",
+                        style = TextStyle(color = Color.White.copy(alpha = 0.58f), fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (!complete) {
+                    CardIconButton(
+                        icon = if (item.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                        contentDescription = if (item.paused) "Resume download" else "Pause download",
+                        onClick = callbacks.onTransferTogglePause,
+                        size = 38.dp,
+                        container = Color.White.copy(alpha = 0.10f),
+                        iconSize = 20.dp,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                CardIconButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = "Cancel download",
+                    onClick = callbacks.onTransferCancel,
+                    size = 34.dp,
+                    container = Color.White.copy(alpha = 0.08f),
+                    iconSize = 16.dp,
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "${(progress * 100).roundToInt()}%",
+                    style = TextStyle(
+                        color = Color.White,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                        letterSpacing = (-0.6).sp,
+                        lineHeight = 28.sp,
+                    ),
+                )
+                Text(
+                    text = "${item.speedLabel} · ${item.etaLabel}",
+                    modifier = Modifier.padding(bottom = 3.dp),
+                    style = TextStyle(
+                        color = Color.White.copy(alpha = 0.62f),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
+                    ),
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.10f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(animatedProgress.coerceIn(0.02f, 1f))
+                        .graphicsLayer { alpha = if (item.paused && !complete) 0.55f else 1f }
+                        .clip(RoundedCornerShape(50))
+                        .background(Brush.horizontalGradient(listOf(IslandColors.Mint, IslandColors.Sky, IslandColors.Violet.lighten(0.12f)))),
+                )
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Idle
+
+@Composable
+private fun IdleCard(item: IdleItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val style = com.floatingisland.app.ui.theme.LocalIslandSettings.current.idleWidget
+    val showClock = style != com.floatingisland.app.data.IdleWidgetStyle.Weather
+    val showWeather = style != com.floatingisland.app.data.IdleWidgetStyle.Clock
+    val tone = WeatherKit.toneFor(item.condition)
+    val palette = idlePalette(tone)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                drawRect(
+                    Brush.linearGradient(
+                        colors = palette.gradient,
+                        start = Offset(0f, 0f),
+                        end = Offset(w, h),
+                    )
+                )
+                val haloCenter = Offset(w * 0.83f, h * 0.30f)
+                if (tone == WeatherTone.Sunny || tone == WeatherTone.PartlyCloudy) {
+                    // warm sun halo + disc placed below the top pills
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(palette.halo.copy(alpha = 0.85f), palette.halo.copy(alpha = 0f)),
+                            center = haloCenter,
+                            radius = w * 0.44f,
+                        ),
+                        radius = w * 0.44f,
+                        center = haloCenter,
+                    )
+                    drawCircle(
+                        color = palette.halo,
+                        radius = if (tone == WeatherTone.Sunny) 20.dp.toPx() else 17.dp.toPx(),
+                        center = haloCenter,
+                        alpha = 0.95f,
+                    )
+                } else {
+                    // soft atmospheric glow for overcast / rain / storm / snow / fog
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(palette.halo.copy(alpha = 0.30f), Color.Transparent),
+                            center = Offset(w * 0.85f, h * 0.06f),
+                            radius = w * 0.58f,
+                        ),
+                        radius = w * 0.58f,
+                        center = Offset(w * 0.85f, h * 0.06f),
+                    )
+                }
+                if (palette.cloudAlpha > 0f) {
+                    val cloud = Color.White.copy(alpha = palette.cloudAlpha)
+                    val cx = w * 0.84f
+                    val cy = h * 0.25f
+                    val r = w * 0.07f
+                    drawCircle(cloud, r * 1.15f, Offset(cx - r * 1.15f, cy + r * 0.25f))
+                    drawCircle(cloud, r * 1.50f, Offset(cx, cy))
+                    drawCircle(cloud, r * 1.05f, Offset(cx + r * 1.35f, cy + r * 0.30f))
+                    drawRoundRect(
+                        color = cloud,
+                        topLeft = Offset(cx - r * 2.10f, cy + r * 0.25f),
+                        size = Size(r * 4.55f, r * 1.05f),
+                        cornerRadius = CornerRadius(r * 0.52f, r * 0.52f),
+                    )
+                }
+                when (tone) {
+                    WeatherTone.Rain, WeatherTone.Storm -> {
+                        val rain = Color(0xFFBFE1FF).copy(alpha = 0.36f)
+                        val sw = 2.dp.toPx()
+                        val baseY = h * 0.37f
+                        for (i in 0 until 7) {
+                            val x = w * (0.58f + i * 0.058f)
+                            val y = baseY + (i % 3) * 6.dp.toPx()
+                            drawLine(rain, Offset(x, y), Offset(x - 4.dp.toPx(), y + 13.dp.toPx()), sw, StrokeCap.Round)
+                        }
+                    }
+                    WeatherTone.Snow -> {
+                        val flake = Color.White.copy(alpha = 0.62f)
+                        for (i in 0 until 9) {
+                            val x = w * (0.54f + ((i * 47) % 41) / 100f)
+                            val y = h * (0.30f + ((i * 37) % 23) / 100f)
+                            drawCircle(flake, radius = (1.4f + (i % 3) * 0.5f).dp.toPx(), center = Offset(x, y))
+                        }
+                    }
+                    WeatherTone.Fog -> {
+                        val band = Color.White.copy(alpha = 0.10f)
+                        for (i in 0 until 3) {
+                            drawRoundRect(
+                                color = band,
+                                topLeft = Offset(w * (0.52f + i * 0.03f), h * (0.26f + i * 0.055f)),
+                                size = Size(w * 0.42f, 5.dp.toPx()),
+                                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                            )
+                        }
+                    }
+                    else -> Unit
+                }
+                // distant ridge silhouettes
+                val step = 2.dp.toPx()
+                fun ridge(baseY: Float, amp: Float, wavelength: Float, shift: Float): Path {
+                    val path = Path()
+                    var x = -step
+                    path.moveTo(x, baseY + sin(shift) * amp)
+                    while (x <= w + step) {
+                        x += step
+                        val y = baseY + sin(x / wavelength + shift) * amp + sin(x / (wavelength * 0.5f) + shift * 1.4f) * amp * 0.3f
+                        path.lineTo(x, y)
+                    }
+                    path.lineTo(w + step, h)
+                    path.lineTo(-step, h)
+                    path.close()
+                    return path
+                }
+                drawPath(
+                    path = ridge(h * 0.80f, 14.dp.toPx(), w * 0.36f, 0.8f),
+                    color = Color(0xFF0D1233).copy(alpha = 0.50f),
+                )
+                drawPath(
+                    path = ridge(h * 0.91f, 10.dp.toPx(), w * 0.26f, 2.1f),
+                    color = Color(0xFF080B24).copy(alpha = 0.72f),
+                )
+            }
+            .padding(start = 20.dp, end = 20.dp, top = 18.dp + LocalCardTopInset.current, bottom = 18.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                if (showWeather) {
+                    WeatherChip(item = item, tone = tone, showOpenHint = showClock, onClick = callbacks.onOpenWeather)
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                IdlePill(text = item.date)
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            if (showClock) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = item.time,
+                        style = TextStyle(
+                            color = Color.White,
+                            fontSize = 60.sp,
+                            fontWeight = FontWeight.Light,
+                            letterSpacing = (-2.2).sp,
+                            lineHeight = 62.sp,
+                            fontFeatureSettings = "tnum",
+                        ),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (showWeather) {
+                        WeatherRange(highC = item.highC, lowC = item.lowC, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                }
+                Spacer(Modifier.height(1.dp))
+                val subtitle = buildString {
+                    append(item.greeting)
+                    if (showWeather && item.weatherLocation.isNotBlank()) append(" · ${item.weatherLocation}")
+                }
+                Text(
+                    text = subtitle,
+                    style = TextStyle(color = Color.White.copy(alpha = 0.74f), fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "${item.temperatureC}°",
+                        style = TextStyle(
+                            color = Color.White,
+                            fontSize = 64.sp,
+                            fontWeight = FontWeight.Light,
+                            letterSpacing = (-2.0).sp,
+                            lineHeight = 66.sp,
+                            fontFeatureSettings = "tnum",
+                        ),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f).padding(bottom = 8.dp)) {
+                        Text(
+                            text = item.condition,
+                            style = TextStyle(color = Color.White.copy(alpha = 0.92f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "Sensación ${item.feelsLikeC ?: item.temperatureC}°",
+                            style = TextStyle(color = Color.White.copy(alpha = 0.66f), fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                            maxLines = 1,
+                        )
+                    }
+                    WeatherRange(
+                        highC = item.highC,
+                        lowC = item.lowC,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                }
+                Spacer(Modifier.height(1.dp))
+                val subtitle = listOfNotNull(
+                    item.weatherLocation.takeIf { it.isNotBlank() },
+                    item.weatherSource?.takeIf { it.isNotBlank() }?.let { "vía $it" },
+                ).joinToString(" · ")
+                Text(
+                    text = subtitle.ifBlank { item.greeting },
+                    style = TextStyle(color = Color.White.copy(alpha = 0.74f), fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (showWeather) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IdleStat(
+                        label = "Índice UV",
+                        value = item.uvIndex?.let { idx -> "$idx · ${item.uvLabel ?: WeatherKit.uvLabel(idx)}" } ?: "—",
+                        modifier = Modifier.weight(1f),
+                    )
+                    IdleStat(
+                        label = "Viento",
+                        value = item.windKmh?.let { "$it km/h" } ?: "—",
+                        modifier = Modifier.weight(1f),
+                    )
+                    IdleStat(
+                        label = "Humedad",
+                        value = item.humidityPercent?.let { "$it%" } ?: "—",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeatherChip(item: IdleItem, tone: WeatherTone, showOpenHint: Boolean, onClick: () -> Unit) {
+    val palette = idlePalette(tone)
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xFF0B1020).copy(alpha = 0.28f))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(50))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 10.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = weatherIcon(tone),
+            contentDescription = null,
+            tint = palette.glyphTint,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = "${item.temperatureC}° ${item.condition}",
+            style = TextStyle(color = Color.White.copy(alpha = 0.94f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (showOpenHint) {
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                contentDescription = "Abrir app del tiempo",
+                tint = Color.White.copy(alpha = 0.55f),
+                modifier = Modifier.size(11.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun IdlePill(text: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xFF0B1020).copy(alpha = 0.28f))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(color = Color.White.copy(alpha = 0.90f), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun WeatherRange(highC: Int?, lowC: Int?, modifier: Modifier = Modifier) {
+    if (highC == null && lowC == null) return
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        highC?.let { WeatherRangeItem("H", it) }
+        lowC?.let { WeatherRangeItem("L", it) }
+    }
+}
+
+@Composable
+private fun WeatherRangeItem(label: String, value: Int) {
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(
+            text = label,
+            style = TextStyle(color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+        )
+        Spacer(Modifier.width(2.dp))
+        Text(
+            text = "$value°",
+            style = TextStyle(
+                color = Color.White.copy(alpha = 0.92f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+        )
+    }
+}
+
+private data class IdlePalette(
+    val gradient: List<Color>,
+    val halo: Color,
+    val glyphTint: Color,
+    val cloudAlpha: Float,
+)
+
+private fun idlePalette(tone: WeatherTone): IdlePalette = when (tone) {
+    WeatherTone.Sunny -> IdlePalette(
+        gradient = listOf(Color(0xFF1B2566), Color(0xFF3A3185), Color(0xFF7C4A80), Color(0xFFD27A6D)),
+        halo = Color(0xFFFFE7C2),
+        glyphTint = Color(0xFFFFD27D),
+        cloudAlpha = 0f,
+    )
+    WeatherTone.PartlyCloudy -> IdlePalette(
+        gradient = listOf(Color(0xFF1D2B5C), Color(0xFF3C4884), Color(0xFF7C6494), Color(0xFFD48E72)),
+        halo = Color(0xFFFFE2BE),
+        glyphTint = Color(0xFFFFD27D),
+        cloudAlpha = 0.14f,
+    )
+    WeatherTone.Cloudy -> IdlePalette(
+        gradient = listOf(Color(0xFF1A2438), Color(0xFF33455F), Color(0xFF5B6C82), Color(0xFF93A2B2)),
+        halo = Color(0xFFD8E4F2),
+        glyphTint = Color(0xFFDCE8F4),
+        cloudAlpha = 0.20f,
+    )
+    WeatherTone.Rain -> IdlePalette(
+        gradient = listOf(Color(0xFF0C1929), Color(0xFF19324B), Color(0xFF2A4C69), Color(0xFF4A708B)),
+        halo = Color(0xFFB6D8F0),
+        glyphTint = Color(0xFF9FD4FF),
+        cloudAlpha = 0.20f,
+    )
+    WeatherTone.Storm -> IdlePalette(
+        gradient = listOf(Color(0xFF130F24), Color(0xFF281D49), Color(0xFF443067), Color(0xFF6A4A86)),
+        halo = Color(0xFFDDD0FF),
+        glyphTint = Color(0xFFC7B8FF),
+        cloudAlpha = 0.18f,
+    )
+    WeatherTone.Snow -> IdlePalette(
+        gradient = listOf(Color(0xFF18273E), Color(0xFF38526F), Color(0xFF7897B8), Color(0xFFC5DBEF)),
+        halo = Color(0xFFFFFFFF),
+        glyphTint = Color(0xFFE8F4FF),
+        cloudAlpha = 0.24f,
+    )
+    WeatherTone.Fog -> IdlePalette(
+        gradient = listOf(Color(0xFF222936), Color(0xFF414A5C), Color(0xFF697383), Color(0xFFA3ACB8)),
+        halo = Color(0xFFE4EAF2),
+        glyphTint = Color(0xFFDCE4EE),
+        cloudAlpha = 0.16f,
+    )
+}
+
+private fun weatherIcon(tone: WeatherTone): ImageVector = when (tone) {
+    WeatherTone.Sunny -> Icons.Rounded.WbSunny
+    WeatherTone.PartlyCloudy, WeatherTone.Cloudy -> Icons.Rounded.Cloud
+    WeatherTone.Rain -> Icons.Rounded.Grain
+    WeatherTone.Storm -> Icons.Rounded.Thunderstorm
+    WeatherTone.Snow -> Icons.Rounded.AcUnit
+    WeatherTone.Fog -> Icons.Rounded.Dehaze
+}
+
+@Composable
+private fun IdleStat(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.12f))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+    ) {
+        Text(
+            text = label,
+            style = TextStyle(color = Color.White.copy(alpha = 0.62f), fontSize = 10.sp, fontWeight = FontWeight.Medium),
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = TextStyle(color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

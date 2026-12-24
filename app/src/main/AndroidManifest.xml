@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- WhatsApp call test helper: CallStyle incoming calls need a full-screen intent on API 31+. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Phone call pill: call state, answer/end and optional caller name from the call log. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+
+    <!-- Weather integration: find/open the phone's weather app (launcher query + known packages). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <package android:name="com.tailscale.ipn" />
+        <package android:name="com.google.android.keep" />
+        <package android:name="com.samsung.android.app.notes" />
+        <package android:name="com.miui.notes" />
+        <package android:name="com.oneplus.note" />
+        <package android:name="com.coloros.note" />
+        <package android:name="com.huawei.notepad" />
+        <package android:name="com.nothing.notes" />
+        <package android:name="com.google.android.apps.weather" />
+        <package android:name="com.nothing.weather" />
+        <package android:name="com.sec.android.daemonapp" />
+        <package android:name="com.samsung.android.weather" />
+        <package android:name="com.miui.weather2" />
+        <package android:name="com.oneplus.weather" />
+        <package android:name="com.oplus.weather" />
+        <package android:name="com.coloros.weather2" />
+        <package android:name="com.huawei.android.totemweather" />
+        <package android:name="com.hihonor.android.totemweather" />
+        <package android:name="com.vivo.weather" />
+        <package android:name="com.motorola.weather" />
+        <package android:name="com.lge.weather" />
+        <package android:name="com.weather.weather" />
+        <package android:name="com.accuweather.android" />
+    </queries>
+
+    <application
+        android:name=".FloatingIslandApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.FloatingIsland">
+
+        <!-- Allows Macrobenchmark (shell) to profile release-like builds (P5.2). -->
+        <profileable
+            android:shell="true"
+            tools:targetApi="29" />
+
+        <service
+            android:name=".overlay.IslandAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/island_accessibility_service" />
+        </service>
+
+        <service
+            android:name=".events.IslandNotificationListenerService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.FloatingIsland"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".overlay.IslandOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Luma floating island overlay shown above other apps" />
+        </service>
+
+        <!-- N1: inline RemoteInput reply surface + test notification receiver. -->
+        <activity
+            android:name=".ui.reply.ReplyActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/Theme.FloatingIsland.Reply"
+            android:windowSoftInputMode="adjustResize" />
+
+        <receiver
+            android:name=".events.ReplyTestReceiver"
+            android:exported="false" />
+
+        <!-- WhatsApp test helper receiver: inline reply + call actions (Answer/Decline/Hang up/Mute). -->
+        <receiver
+            android:name=".events.WhatsAppTestReceiver"
+            android:exported="false" />
+
+        <!-- Telegram test helper receiver: inline reply + call actions (Answer/Decline/Hang up/Mute). -->
+        <receiver
+            android:name=".events.TelegramTestReceiver"
+            android:exported="false" />
+    </application>
+
+</manifest>

@@ -1,0 +1,691 @@
+package com.floatingisland.app.ui.home
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.TurnRight
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.floatingisland.app.FloatingIslandApp
+import com.floatingisland.app.data.EntranceEffect
+import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.app.data.OverlayEngine
+import com.floatingisland.app.overlay.OverlayState
+import com.floatingisland.app.ui.settings.IslandSettingsSheet
+import com.floatingisland.app.ui.theme.IslandColors
+
+/**
+ * Normal home page shown when the app opens. It centralises the overlay status, the switches for which
+ * real pills/alerts the island may show, the appearance settings and the entry to the demo/test screen.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val graph = remember(context) { (context.applicationContext as FloatingIslandApp).graph }
+    val settings by graph.settings.collectAsState()
+    val status by graph.status.collectAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val overlayRunning by OverlayState.running.collectAsState()
+    val accessibilityRunning by OverlayState.accessibilityRunning.collectAsState()
+    val accessibilityOverlayEnabled by OverlayState.accessibilityOverlayEnabled.collectAsState()
+    val useAccessibility = settings.overlayEngine != OverlayEngine.System &&
+        (accessibilityRunning || OverlayState.isAccessibilityEnabled(context))
+    val accessibilityActive = useAccessibility && accessibilityRunning && accessibilityOverlayEnabled
+    val overlayActive = overlayRunning || accessibilityActive
+    val accessibilityEnabled = OverlayState.isAccessibilityEnabled(context)
+    var awaitingOverlayPermission by remember { mutableStateOf(false) }
+    var awaitingAccessibilityEnable by remember { mutableStateOf(false) }
+    var showAppearance by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { graph.refreshAccess() }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                graph.refreshAccess()
+                if (awaitingOverlayPermission) {
+                    awaitingOverlayPermission = false
+                    if (Settings.canDrawOverlays(context)) OverlayState.start(context)
+                }
+                if (awaitingAccessibilityEnable) {
+                    awaitingAccessibilityEnable = false
+                    if (OverlayState.isAccessibilityEnabled(context)) OverlayState.start(context)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val onToggleOverlay: () -> Unit = {
+        when {
+            overlayActive -> OverlayState.stop(context)
+            useAccessibility -> OverlayState.start(context)
+            settings.overlayEngine == OverlayEngine.System -> {
+                if (Settings.canDrawOverlays(context)) {
+                    OverlayState.start(context)
+                } else {
+                    awaitingOverlayPermission = true
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:${context.packageName}"),
+                    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                    runCatching { context.startActivity(intent) }
+                }
+            }
+            else -> {
+                awaitingAccessibilityEnable = true
+                OverlayState.openAccessibilitySettings(context)
+            }
+        }
+        Unit
+    }
+
+    fun update(transform: (IslandSettings) -> IslandSettings) = graph.updateSettings(transform)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF111321), Color(0xFF151426), Color(0xFF0A0912))
+                )
+            )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp),
+        ) {
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.floatingisland.app.ui.brand.LumaMark(size = 48.dp)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "Luma",
+                        style = TextStyle(
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontSize = 25.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.5).sp,
+                        ),
+                    )
+                    Text(
+                        text = "Tu isla dinámica sobre cualquier app",
+                        style = TextStyle(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            HomeCard {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(if (overlayActive) IslandColors.MintBright else Color.White.copy(alpha = 0.28f)),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = if (overlayActive) "Isla flotante activa" else "Isla flotante detenida",
+                                style = TextStyle(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                            )
+                            Text(
+                                text = "Motor ${settings.overlayEngine.label} · se muestra sobre otras apps",
+                                style = TextStyle(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatusPill("Accesibilidad", accessibilityEnabled)
+                        StatusPill("Notificaciones", status.notificationListenerConnected || status.notificationAccess)
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Button(
+                        onClick = onToggleOverlay,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Icon(
+                            imageVector = if (overlayActive) Icons.Rounded.Layers else Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (overlayActive) "Detener isla flotante" else "Activar isla flotante sobre apps",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.5.sp,
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { OverlayState.openAccessibilitySettings(context) }) {
+                            Text("Accesibilidad", fontSize = 12.sp)
+                        }
+                        TextButton(
+                            onClick = {
+                                val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                runCatching { context.startActivity(intent) }
+                            }
+                        ) {
+                            Text("Acceso a notificaciones", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+
+            SectionTitle("Píldoras y avisos")
+            Text(
+                text = "Prioridad: Llamada › Carga › Linterna › Música › Volumen › Mensajes. " +
+                    "La llamada, la carga, la linterna y la música son principales y permanecen; " +
+                    "el volumen y los mensajes son pasajeros y devuelven el turno.",
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+                style = TextStyle(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+            )
+            HomeCard {
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.Bolt,
+                        title = "Píldora de carga",
+                        subtitle = "Rayo, porcentaje y anillo verde mientras el móvil está enchufado",
+                        checked = settings.pillChargingEnabled,
+                        onCheckedChange = { value -> update { it.copy(pillChargingEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.BatteryFull,
+                        title = "Aviso de carga completa",
+                        subtitle = "Pulso al alcanzar el 100 % de carga",
+                        checked = settings.alertFullChargeEnabled,
+                        onCheckedChange = { value -> update { it.copy(alertFullChargeEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.BatteryAlert,
+                        title = "Aviso de batería baja",
+                        subtitle = "Pulso al bajar del 15 % de batería",
+                        checked = settings.alertLowBatteryEnabled,
+                        onCheckedChange = { value -> update { it.copy(alertLowBatteryEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.Visibility,
+                        title = "Píldora en reposo (Idle)",
+                        subtitle = "Activada: reloj y batería cuando no hay eventos. Desactivada: la isla se oculta y solo aparece cuando ocurre algo",
+                        checked = settings.idlePillEnabled,
+                        onCheckedChange = { value -> update { it.copy(idlePillEnabled = value) } },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            HomeCard {
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.Call,
+                        title = "Llamadas",
+                        subtitle = "Principal · telefonillo y tiempo; al ampliar: responder, colgar o silenciar",
+                        checked = settings.pillCallsEnabled,
+                        onCheckedChange = { value -> update { it.copy(pillCallsEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.ChatBubble,
+                        title = "Mensajes de WhatsApp",
+                        subtitle = "Mensajes, remitente y respuesta inline de WhatsApp y WhatsApp Business",
+                        checked = settings.whatsappMessagesEnabled,
+                        onCheckedChange = { value -> update { it.copy(whatsappMessagesEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.Call,
+                        title = "Llamadas de WhatsApp",
+                        subtitle = "Píldora de llamada con Responder / Colgar / Silenciar (voz o vídeo)",
+                        checked = settings.whatsappCallsEnabled,
+                        onCheckedChange = { value -> update { it.copy(whatsappCallsEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.ChatBubble,
+                        title = "Mensajes de Telegram",
+                        subtitle = "Mensajes, remitente y respuesta inline de Telegram, Telegram X y Plus Messenger",
+                        checked = settings.telegramMessagesEnabled,
+                        onCheckedChange = { value -> update { it.copy(telegramMessagesEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.Call,
+                        title = "Llamadas de Telegram",
+                        subtitle = "Píldora de llamada con Responder / Colgar / Silenciar (voz o vídeo)",
+                        checked = settings.telegramCallsEnabled,
+                        onCheckedChange = { value -> update { it.copy(telegramCallsEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.Lock,
+                        title = "Tailscale",
+                        subtitle = "Píldora fija para conectar y desconectar Tailscale con un toque (requiere la app Tailscale instalada)",
+                        checked = settings.tailscalePillEnabled,
+                        onCheckedChange = { value -> update { it.copy(tailscalePillEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.MusicNote,
+                        title = "Reproductor / música",
+                        subtitle = "Canción activa con play/pausa, anterior/siguiente, avanzar y aleatorio",
+                        checked = settings.pillMediaEnabled,
+                        onCheckedChange = { value -> update { it.copy(pillMediaEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.FlashlightOn,
+                        title = "Linterna",
+                        subtitle = "Píldora y tarjeta con interruptor real y brillo",
+                        checked = settings.pillFlashlightEnabled,
+                        onCheckedChange = { value -> update { it.copy(pillFlashlightEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.Notifications,
+                        title = "Notificaciones",
+                        subtitle = "Mensajes con acciones directas y respuesta inline",
+                        checked = settings.pillNotificationsEnabled,
+                        onCheckedChange = { value -> update { it.copy(pillNotificationsEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.VolumeUp,
+                        title = "Volumen",
+                        subtitle = "HUD del volumen real del sistema",
+                        checked = settings.pillVolumeEnabled,
+                        onCheckedChange = { value -> update { it.copy(pillVolumeEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.WbSunny,
+                        title = "Tiempo",
+                        subtitle = "Sincroniza la tarjeta con la app del tiempo del teléfono",
+                        checked = settings.pillWeatherEnabled,
+                        onCheckedChange = { value -> update { it.copy(pillWeatherEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.Public,
+                        title = "Navegador",
+                        subtitle = "Muestra notificaciones de Chrome, Firefox, Edge…",
+                        checked = settings.pillBrowserEnabled,
+                        onCheckedChange = { value -> update { it.copy(pillBrowserEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.TurnRight,
+                        title = "Navegación",
+                        subtitle = "Muestra avisos de Google Maps, Waze y GPS (tarjeta con acceso directo a Google Maps)",
+                        checked = settings.pillNavigationEnabled,
+                        onCheckedChange = { value -> update { it.copy(pillNavigationEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.Lock,
+                        title = "Bloqueo / desbloqueo",
+                        subtitle = "Pulso con candado animado (se cierra / se abre) y tic al bloquear y desbloquear el móvil",
+                        checked = settings.lockPillsEnabled,
+                        onCheckedChange = { value -> update { it.copy(lockPillsEnabled = value) } },
+                    )
+                    RowDivider()
+                    FeatureSwitchRow(
+                        icon = Icons.Rounded.Wifi,
+                        title = "Avisos de estado del sistema",
+                        subtitle = "Icono + tic sin texto al conectar/desconectar Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, punto de acceso, NFC, ahorro de batería, datos móviles o modo silencio/vibración",
+                        checked = settings.statusPulsesEnabled,
+                        onCheckedChange = { value -> update { it.copy(statusPulsesEnabled = value) } },
+                    )
+                }
+            }
+
+            SectionTitle("Animación de entrada")
+            Text(
+                text = "Efecto que rodea a la píldora cuando entra un aviso o se abre una tarjeta. El tic y el " +
+                    "morph siguen funcionando igual con cualquier opción.",
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+                style = TextStyle(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+            )
+            HomeCard {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        EntranceEffect.entries.forEach { effect ->
+                            FilterChip(
+                                selected = settings.entranceEffect == effect,
+                                onClick = { update { it.copy(entranceEffect = effect) } },
+                                label = { Text(effect.label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = entranceEffectDescription(settings.entranceEffect),
+                        style = TextStyle(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                }
+            }
+
+            SectionTitle("Pruebas")
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.70f),
+                            )
+                        )
+                    )
+                    .clickable(role = Role.Button, onClick = onOpenDemo)
+                    .padding(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Abrir pantalla de pruebas",
+                            style = TextStyle(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                        Text(
+                            text = "Demo, Lab y Live: prueba todas las píldoras, animaciones y fuentes reales",
+                            style = TextStyle(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            OutlinedButton(
+                onClick = { showAppearance = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = RoundedCornerShape(50),
+            ) {
+                Icon(imageVector = Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Apariencia, cámara y overlay", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+
+    if (showAppearance) {
+        IslandSettingsSheet(
+            settings = settings,
+            onUpdate = { transform -> update(transform) },
+            onDismiss = { showAppearance = false },
+        )
+    }
+}
+
+private fun entranceEffectDescription(effect: EntranceEffect): String = when (effect) {
+    EntranceEffect.None -> "Ninguna: solo el morph de siempre, como hasta ahora."
+    EntranceEffect.Sparks -> "Chispas: destellos que saltan desde el borde de la cápsula con una pequeña cola y gravedad."
+    EntranceEffect.Radar -> "Radar: tres anillos que se expanden desde la píldora y un haz que barre a su alrededor."
+    EntranceEffect.Wave -> "Ondulado: ondas sinusoidales que se alejan por encima y por debajo de la cápsula."
+    EntranceEffect.Halo -> "Halo: halos de luz suaves con un anillo fino que respiran hacia fuera."
+    EntranceEffect.Pixels -> "Pixels: polvo de píxeles que sale empujado desde los bordes de la píldora."
+    EntranceEffect.Vice -> "Vice City: neón rosa y cian, resplandor atardecer y estelas de velocidad ochenteras."
+    EntranceEffect.Halftone -> "Halftone: trama de puntos tipo cómic, más grandes cerca de la cápsula y difuminados hacia fuera."
+}
+
+@Composable
+private fun HomeCard(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+        tonalElevation = 0.dp,
+        content = content,
+    )
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text.uppercase(),
+        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp, start = 4.dp),
+        style = TextStyle(
+            color = MaterialTheme.colorScheme.primary,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.9.sp,
+        ),
+    )
+}
+
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 58.dp, end = 12.dp),
+        thickness = 1.dp,
+        color = Color.White.copy(alpha = 0.06f),
+    )
+}
+
+@Composable
+private fun StatusPill(label: String, ok: Boolean) {
+    val container = if (ok) IslandColors.Mint.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.07f)
+    val content = if (ok) IslandColors.MintBright else Color.White.copy(alpha = 0.62f)
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(container)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(content)
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = label,
+            style = TextStyle(color = content, fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun FeatureSwitchRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = if (checked) 0.18f else 0.07f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = TextStyle(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                maxLines = 1,
+            )
+            Text(
+                text = subtitle,
+                style = TextStyle(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 2,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}

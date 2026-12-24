@@ -1,0 +1,171 @@
+package com.floatingisland.core.motion
+
+import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.AppSearchItem
+import com.floatingisland.core.model.BarcodeItem
+import com.floatingisland.core.model.ChargingItem
+import com.floatingisland.core.model.FlashlightItem
+import com.floatingisland.core.model.IdleItem
+import com.floatingisland.core.model.IslandAlert
+import com.floatingisland.core.model.IslandItem
+import com.floatingisland.core.model.MusicItem
+import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NotesItem
+import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.QuickControlsItem
+import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.TimerItem
+import com.floatingisland.core.model.TransferItem
+import com.floatingisland.core.model.VolumeItem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Pure geometry of the camera-hole fit used by the renderer, the overlay and Island settings. */
+class CameraHoleGeometryTest {
+
+    private val allItems: List<IslandItem> = listOf(
+        MusicItem(
+            title = "T", artist = "A", positionMs = 0, durationMs = 60_000, isPlaying = false,
+            accent = 0xFF000000, accentSecondary = 0xFF000000,
+        ),
+        ChargingItem(percent = 50, isCharging = true),
+        FlashlightItem(),
+        NotificationItem(sender = "S", message = "M"),
+        RecordingItem(elapsedMs = 0),
+        TimerItem(remainingMs = 0, totalMs = 60_000),
+        VolumeItem(),
+        QuickControlsItem(),
+        BarcodeItem(),
+        TransferItem(),
+        NotesItem(),
+        NavigationItem(),
+        AppSearchItem(),
+        IdleItem(),
+    )
+
+    @Test
+    fun `hole ranges and defaults are consistent`() {
+        assertEquals(22f, IslandDimens.CAMERA_HOLE_DEFAULT, 0f)
+        assertEquals(34f, IslandDimens.COMPACT_HEIGHT, 0f)
+        assertEquals(17f, IslandDimens.CAMERA_HOLE_TOP, 0f)
+        assertEquals(68f, IslandDimens.CAMERA_HOLE_EXTRA_WIDTH, 0f)
+        assertEquals(3f, IslandDimens.CAMERA_HOLE_EDGE_PAD, 0f)
+        assertEquals(29f, IslandDimens.CAMERA_HOLE_WING_WIDTH, 0f)
+        assertEquals(2f, IslandDimens.CAMERA_HOLE_CLEARANCE, 0f)
+        // A hole at the maximum height still fits inside the 34 dp capsule with 2 dp margins per side.
+        assertTrue(IslandDimens.CAMERA_HOLE_MAX_HEIGHT + 4f <= IslandDimens.COMPACT_HEIGHT)
+        assertEquals(10f, IslandDimens.clampHoleWidth(2f), 0f)
+        assertEquals(48f, IslandDimens.clampHoleWidth(99f), 0f)
+        assertEquals(10f, IslandDimens.clampHoleHeight(-5f), 0f)
+        assertEquals(30f, IslandDimens.clampHoleHeight(60f), 0f)
+    }
+
+    @Test
+    fun `compact capsule with hole leaves both 29 dp wings and is uniform across items`() {
+        for (item in allItems) {
+            for (hole in listOf(10f, 22f, 30f, 48f)) {
+                val width = IslandDimens.compactWidthWithHole(item, hole)
+                assertEquals(hole + IslandDimens.CAMERA_HOLE_EXTRA_WIDTH, width, 0.001f)
+                val left = IslandDimens.holeLeftInCapsule(width, hole)
+                assertEquals((width - hole) / 2f, left, 0.001f)
+                val wing = left - IslandDimens.CAMERA_HOLE_EDGE_PAD - IslandDimens.CAMERA_HOLE_CLEARANCE
+                assertEquals(IslandDimens.CAMERA_HOLE_WING_WIDTH, wing, 0.001f)
+                assertEquals(width, left + hole + wing + IslandDimens.CAMERA_HOLE_CLEARANCE + IslandDimens.CAMERA_HOLE_EDGE_PAD, 0.001f)
+            }
+            // Every item gets the same compact 90 dp capsule at the default 22 dp hole (22 + 68).
+            assertEquals(90f, IslandDimens.compactWidthWithHole(item, 22f), 0f)
+        }
+        // Out-of-range values are clamped before sizing.
+        assertEquals(
+            IslandDimens.compactWidthWithHole(IdleItem(), 48f),
+            IslandDimens.compactWidthWithHole(IdleItem(), 120f),
+            0f,
+        )
+        // Default hole -> 90 dp capsule (22 + 68).
+        assertEquals(90f, IslandDimens.compactWidthWithHole(IdleItem(), 22f), 0f)
+    }
+
+    @Test
+    fun `alert width around the hole grows with the title and stays symmetric`() {
+        val status = IslandDimens.alertWidthWithHole("", 22f)
+        val short = IslandDimens.alertWidthWithHole("Unplugged", 22f)
+        val long = IslandDimens.alertWidthWithHole("Charging · 100%", 22f)
+        assertTrue(long > short)
+        assertTrue(short > status)
+        // Status pulses (no title) only carry the icon (left wing) and the tick (right wing): compact capsule.
+        assertEquals(22f + IslandDimens.CAMERA_HOLE_EXTRA_WIDTH, status, 0f)
+        assertTrue(short >= 22f + IslandDimens.CAMERA_HOLE_EXTRA_WIDTH)
+        assertTrue(long >= 22f + IslandDimens.CAMERA_HOLE_EXTRA_WIDTH)
+        // Symmetric about the hole: width - hole is even and each side has identical padding + wing + gap.
+        // A very long alert title is clamped to the available screen width and stays symmetric.
+        val hugeTitle = "Error en la subida de un archivo muy larguisimo · Nextcloud"
+        val maxWidth = 395f
+        val clamped = IslandDimens.alertWidthWithHole(hugeTitle, 22f, maxWidth)
+        assertEquals(maxWidth, clamped, 0f)
+        assertTrue(clamped <= maxWidth)
+        assertTrue(IslandDimens.alertWidthWithHole("Fully charged", 22f, maxWidth) <= maxWidth)
+        assertTrue(
+            IslandDimens.alertWidthWithHole(hugeTitle, 22f, 90f) >= 22f + IslandDimens.CAMERA_HOLE_EXTRA_WIDTH
+        )
+        val titleWing = long - 22f
+        val wing = (titleWing / 2f) - IslandDimens.CAMERA_HOLE_EDGE_PAD - IslandDimens.CAMERA_HOLE_CLEARANCE
+        // The wing fits the title plus the reserved tick zone.
+        assertTrue(wing >= 12 * 6.9f + IslandDimens.ALERT_TICK_ZONE)
+        val tiny = IslandDimens.alertWidthWithHole("Hi", 22f)
+        assertTrue(tiny > status)
+        // Non-hole alerts: status pulses hold icon + spacer + tick; text pulses add the tick zone too.
+        assertEquals(104f, IslandDimens.alertWidth(""), 0f)
+        assertEquals(64f + 17 * 6.9f + 14f, IslandDimens.alertWidth("Charger connected"), 0.001f)
+        // Text alerts never go below the minimum that fits icon + short title + tick.
+        assertEquals(136f, IslandDimens.alertWidth("Hi"), 0f)
+    }
+
+    @Test
+    fun `status pulse alerts have no title and are identified by icon and state`() {
+        val locked = IslandAlert("", AlertIcon.Lock, 0xFF9AD7FF, 1_600L, status = true, active = true)
+        val unlocked = IslandAlert("", AlertIcon.Unlock, 0xFFA9E8C6, 1_600L, status = true, active = true)
+        val wifiOff = IslandAlert("", AlertIcon.WifiOff, 0xFF8E97A8, 1_500L, status = true, active = false)
+        assertEquals("status:Lock:true", locked.contentKey)
+        assertEquals("status:Unlock:true", unlocked.contentKey)
+        assertTrue(locked.contentKey != wifiOff.contentKey)
+        // Text alerts keep their title-based identity.
+        assertEquals("text:Reply sent:Check", IslandAlert("Reply sent", AlertIcon.Check, 0xFFA9E8C6).contentKey)
+        // Defaults preserve the original text pulse behaviour.
+        val plain = IslandAlert("Hi", AlertIcon.Info, 0xFF9AD7FF)
+        assertTrue(!plain.status && plain.active)
+    }
+
+    @Test
+    fun `full-bleed card top inset keeps content below the hole at every calibrated height`() {
+        for (hole in listOf(10f, 22f, 30f)) {
+            val inset = IslandDimens.cardHoleTopInset(hole)
+            val holeBottom = IslandDimens.CAMERA_HOLE_TOP + hole / 2f
+            val contentTop = IslandDimens.CAMERA_HOLE_CARD_BASE_PAD + inset
+            assertEquals(holeBottom + IslandDimens.CAMERA_HOLE_CARD_GAP, contentTop, 0.001f)
+            assertTrue(contentTop > holeBottom)
+        }
+        // Default 22 dp hole: 17 + 11 + 6 − 13 = 21 dp inset (content starts at 34 dp from the shell top).
+        assertEquals(21f, IslandDimens.cardHoleTopInset(22f), 0f)
+        // Out-of-range heights clamp.
+        assertEquals(IslandDimens.cardHoleTopInset(30f), IslandDimens.cardHoleTopInset(99f), 0f)
+        // The card fills the whole shell from the top: expanded height = base card height + inset.
+        for (item in allItems) {
+            assertEquals(
+                IslandDimens.expandedHeight(item) + IslandDimens.cardHoleTopInset(22f),
+                IslandDimens.expandedHeightWithHole(item, 22f),
+                0.001f,
+            )
+        }
+    }
+
+    @Test
+    fun `stack shows every queued item below the active card`() {
+        val step = IslandDimens.STACK_MINI_HEIGHT + IslandDimens.STACK_GAP
+        val first = IslandDimens.stackExtraHeight(1)
+        for (queued in 2..8) {
+            assertEquals(first + (queued - 1) * step, IslandDimens.stackExtraHeight(queued), 0.001f)
+        }
+        assertEquals(0f, IslandDimens.stackExtraHeight(0), 0f)
+    }
+}

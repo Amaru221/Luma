@@ -1,0 +1,172 @@
+package com.floatingisland.app.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
+
+private val Context.islandSettingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "island_settings")
+
+/**
+ * DataStore-backed settings repository. Exposes a synchronous [settings] StateFlow that is updated
+ * optimistically (UI feels instant) and persisted asynchronously; on start it re-reads the file so values
+ * survive process death.
+ */
+class SettingsRepository(
+    private val context: Context,
+    private val scope: CoroutineScope,
+) {
+    private object Keys {
+        val dynamicColor = booleanPreferencesKey("dynamic_color")
+        val accentPalette = stringPreferencesKey("accent_palette")
+        val idleWidget = stringPreferencesKey("idle_widget")
+        val topOffset = floatPreferencesKey("top_offset_dp")
+        val animationSpeed = floatPreferencesKey("animation_speed")
+        val autoCollapseEnabled = booleanPreferencesKey("auto_collapse_enabled")
+        val autoCollapseSeconds = intPreferencesKey("auto_collapse_seconds")
+        val hapticsEnabled = booleanPreferencesKey("haptics_enabled")
+        val systemPanelsEnabled = booleanPreferencesKey("system_panels_enabled")
+        val overlayEngine = stringPreferencesKey("overlay_engine")
+        val cameraHoleEnabled = booleanPreferencesKey("camera_hole_enabled")
+        val cameraHoleWidth = floatPreferencesKey("camera_hole_width_dp")
+        val cameraHoleHeight = floatPreferencesKey("camera_hole_height_dp")
+        val pillCharging = booleanPreferencesKey("pill_charging_enabled")
+        val alertFullCharge = booleanPreferencesKey("alert_full_charge_enabled")
+        val alertLowBattery = booleanPreferencesKey("alert_low_battery_enabled")
+        val pillMedia = booleanPreferencesKey("pill_media_enabled")
+        val pillFlashlight = booleanPreferencesKey("pill_flashlight_enabled")
+        val pillNotifications = booleanPreferencesKey("pill_notifications_enabled")
+        val pillVolume = booleanPreferencesKey("pill_volume_enabled")
+        val pillWeather = booleanPreferencesKey("pill_weather_enabled")
+        val pillBrowser = booleanPreferencesKey("pill_browser_enabled")
+        val pillNavigation = booleanPreferencesKey("pill_navigation_enabled")
+        val pillCalls = booleanPreferencesKey("pill_calls_enabled")
+        val whatsappMessages = booleanPreferencesKey("whatsapp_messages_enabled")
+        val whatsappCalls = booleanPreferencesKey("whatsapp_calls_enabled")
+        val telegramMessages = booleanPreferencesKey("telegram_messages_enabled")
+        val telegramCalls = booleanPreferencesKey("telegram_calls_enabled")
+        val idlePill = booleanPreferencesKey("idle_pill_enabled")
+        val lockPills = booleanPreferencesKey("lock_pills_enabled")
+        val pillTailscale = booleanPreferencesKey("pill_tailscale_enabled")
+        val statusPulses = booleanPreferencesKey("status_pulses_enabled")
+        val entranceEffect = stringPreferencesKey("entrance_effect")
+    }
+
+    private val _settings = MutableStateFlow(IslandSettings.DEFAULTS)
+    val settings: StateFlow<IslandSettings> = _settings.asStateFlow()
+
+    init {
+        scope.launch {
+            context.islandSettingsDataStore.data
+                .catch { emit(emptyPreferences()) }
+                .collect { prefs ->
+                    _settings.value = IslandSettings(
+                        dynamicColor = prefs[Keys.dynamicColor] ?: IslandSettings.DEFAULTS.dynamicColor,
+                        accentPalette = prefs[Keys.accentPalette].toEnum(AccentPalette.Default),
+                        idleWidget = prefs[Keys.idleWidget].toEnum(IdleWidgetStyle.Both),
+                        islandTopOffsetDp = prefs[Keys.topOffset] ?: IslandSettings.DEFAULTS.islandTopOffsetDp,
+                        animationSpeed = prefs[Keys.animationSpeed] ?: IslandSettings.DEFAULTS.animationSpeed,
+                        autoCollapseEnabled = prefs[Keys.autoCollapseEnabled] ?: IslandSettings.DEFAULTS.autoCollapseEnabled,
+                        autoCollapseSeconds = prefs[Keys.autoCollapseSeconds] ?: IslandSettings.DEFAULTS.autoCollapseSeconds,
+                        hapticsEnabled = prefs[Keys.hapticsEnabled] ?: IslandSettings.DEFAULTS.hapticsEnabled,
+                        systemPanelsEnabled = prefs[Keys.systemPanelsEnabled] ?: IslandSettings.DEFAULTS.systemPanelsEnabled,
+                        overlayEngine = prefs[Keys.overlayEngine].toEnum(OverlayEngine.Auto),
+                        cameraHoleEnabled = prefs[Keys.cameraHoleEnabled] ?: IslandSettings.DEFAULTS.cameraHoleEnabled,
+                        cameraHoleWidthDp = prefs[Keys.cameraHoleWidth] ?: IslandSettings.DEFAULTS.cameraHoleWidthDp,
+                        cameraHoleHeightDp = prefs[Keys.cameraHoleHeight] ?: IslandSettings.DEFAULTS.cameraHoleHeightDp,
+                        pillChargingEnabled = prefs[Keys.pillCharging] ?: IslandSettings.DEFAULTS.pillChargingEnabled,
+                        alertFullChargeEnabled = prefs[Keys.alertFullCharge] ?: IslandSettings.DEFAULTS.alertFullChargeEnabled,
+                        alertLowBatteryEnabled = prefs[Keys.alertLowBattery] ?: IslandSettings.DEFAULTS.alertLowBatteryEnabled,
+                        pillMediaEnabled = prefs[Keys.pillMedia] ?: IslandSettings.DEFAULTS.pillMediaEnabled,
+                        pillFlashlightEnabled = prefs[Keys.pillFlashlight] ?: IslandSettings.DEFAULTS.pillFlashlightEnabled,
+                        pillNotificationsEnabled = prefs[Keys.pillNotifications] ?: IslandSettings.DEFAULTS.pillNotificationsEnabled,
+                        pillVolumeEnabled = prefs[Keys.pillVolume] ?: IslandSettings.DEFAULTS.pillVolumeEnabled,
+                        pillWeatherEnabled = prefs[Keys.pillWeather] ?: IslandSettings.DEFAULTS.pillWeatherEnabled,
+                        pillBrowserEnabled = prefs[Keys.pillBrowser] ?: IslandSettings.DEFAULTS.pillBrowserEnabled,
+                        pillNavigationEnabled = prefs[Keys.pillNavigation] ?: IslandSettings.DEFAULTS.pillNavigationEnabled,
+                        pillCallsEnabled = prefs[Keys.pillCalls] ?: IslandSettings.DEFAULTS.pillCallsEnabled,
+                        whatsappMessagesEnabled = prefs[Keys.whatsappMessages] ?: IslandSettings.DEFAULTS.whatsappMessagesEnabled,
+                        whatsappCallsEnabled = prefs[Keys.whatsappCalls] ?: IslandSettings.DEFAULTS.whatsappCallsEnabled,
+                        telegramMessagesEnabled = prefs[Keys.telegramMessages] ?: IslandSettings.DEFAULTS.telegramMessagesEnabled,
+                        telegramCallsEnabled = prefs[Keys.telegramCalls] ?: IslandSettings.DEFAULTS.telegramCallsEnabled,
+                        idlePillEnabled = prefs[Keys.idlePill] ?: IslandSettings.DEFAULTS.idlePillEnabled,
+                        lockPillsEnabled = prefs[Keys.lockPills] ?: IslandSettings.DEFAULTS.lockPillsEnabled,
+                        tailscalePillEnabled = prefs[Keys.pillTailscale] ?: IslandSettings.DEFAULTS.tailscalePillEnabled,
+                        statusPulsesEnabled = prefs[Keys.statusPulses] ?: IslandSettings.DEFAULTS.statusPulsesEnabled,
+                        entranceEffect = prefs[Keys.entranceEffect].toEnum(EntranceEffect.None),
+                    )
+                }
+        }
+    }
+
+    /** Applies [transform] immediately and persists the result. */
+    fun update(transform: (IslandSettings) -> IslandSettings) {
+        val next = transform(_settings.value).let {
+            it.copy(
+                islandTopOffsetDp = it.normalizedTopOffsetDp,
+                animationSpeed = it.animationSpeed.coerceIn(0.2f, 2f),
+                autoCollapseSeconds = it.autoCollapseSeconds.coerceIn(
+                    IslandSettings.AUTO_COLLAPSE_MIN_SECONDS,
+                    IslandSettings.AUTO_COLLAPSE_MAX_SECONDS,
+                ),
+                cameraHoleWidthDp = it.normalizedCameraHoleWidthDp,
+                cameraHoleHeightDp = it.normalizedCameraHoleHeightDp,
+            )
+        }
+        _settings.value = next
+        scope.launch {
+            runCatching {
+                context.islandSettingsDataStore.edit { prefs ->
+                    prefs[Keys.dynamicColor] = next.dynamicColor
+                    prefs[Keys.accentPalette] = next.accentPalette.name
+                    prefs[Keys.idleWidget] = next.idleWidget.name
+                    prefs[Keys.topOffset] = next.islandTopOffsetDp
+                    prefs[Keys.animationSpeed] = next.animationSpeed
+                    prefs[Keys.autoCollapseEnabled] = next.autoCollapseEnabled
+                    prefs[Keys.autoCollapseSeconds] = next.autoCollapseSeconds
+                    prefs[Keys.hapticsEnabled] = next.hapticsEnabled
+                    prefs[Keys.systemPanelsEnabled] = next.systemPanelsEnabled
+                    prefs[Keys.overlayEngine] = next.overlayEngine.name
+                    prefs[Keys.cameraHoleEnabled] = next.cameraHoleEnabled
+                    prefs[Keys.cameraHoleWidth] = next.cameraHoleWidthDp
+                    prefs[Keys.cameraHoleHeight] = next.cameraHoleHeightDp
+                    prefs[Keys.pillCharging] = next.pillChargingEnabled
+                    prefs[Keys.alertFullCharge] = next.alertFullChargeEnabled
+                    prefs[Keys.alertLowBattery] = next.alertLowBatteryEnabled
+                    prefs[Keys.pillMedia] = next.pillMediaEnabled
+                    prefs[Keys.pillFlashlight] = next.pillFlashlightEnabled
+                    prefs[Keys.pillNotifications] = next.pillNotificationsEnabled
+                    prefs[Keys.pillVolume] = next.pillVolumeEnabled
+                    prefs[Keys.pillWeather] = next.pillWeatherEnabled
+                    prefs[Keys.pillBrowser] = next.pillBrowserEnabled
+                    prefs[Keys.pillNavigation] = next.pillNavigationEnabled
+                    prefs[Keys.pillCalls] = next.pillCallsEnabled
+                    prefs[Keys.whatsappMessages] = next.whatsappMessagesEnabled
+                    prefs[Keys.whatsappCalls] = next.whatsappCallsEnabled
+                    prefs[Keys.telegramMessages] = next.telegramMessagesEnabled
+                    prefs[Keys.telegramCalls] = next.telegramCallsEnabled
+                    prefs[Keys.idlePill] = next.idlePillEnabled
+                    prefs[Keys.lockPills] = next.lockPillsEnabled
+                    prefs[Keys.pillTailscale] = next.tailscalePillEnabled
+                    prefs[Keys.statusPulses] = next.statusPulsesEnabled
+                    prefs[Keys.entranceEffect] = next.entranceEffect.name
+                }
+            }
+        }
+    }
+
+    private inline fun <reified T : Enum<T>> String?.toEnum(fallback: T): T =
+        if (this == null) fallback else runCatching { enumValueOf<T>(this) }.getOrDefault(fallback)
+}

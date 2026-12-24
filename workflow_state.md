@@ -1,0 +1,1897 @@
+# workflow_state.md
+
+> **Contrato de trabajo entre el usuario y el agente.**
+> Este archivo es la fuente de verdad de lo que se pide y de lo que se hace. Se actualiza al cerrar cada
+> ronda: nada se marca como `Hecho` sin compilación, tests y verificación en emulador (captura o log).
+
+## Reglas del contrato
+
+1. **Alcance**: solo se trabaja en el punto activo (P#/N#) hasta cumplir su *Definición de Done*; lo demás
+   queda listado como pendiente.
+2. **Bucle obligatorio**: implementar → `:island-core:test` + `:app:testDebugUnitTest` + `assembleDebug` →
+   instalar en `opentv_phone` → verificar con captura/logcat → corregir y repetir.
+3. **Sin código copiado** de SmartIsland (GPL-3); solo ideas de arquitectura. Código y assets originales.
+4. **Eficiencia no negociable**: sin recomposiciones por frame en el morphing, sin `updateViewLayout` por
+   frame en el overlay, ventana compacta pequeña, R8 en release.
+5. **Aislamiento**: el renderer (`IslandStage`) sigue sin conocer Android/servicios; los eventos reales
+   entran como `IslandIntent` (`Show/Update/Remove/Pulse`) a la misma máquina de estados pura.
+6. **Registro**: cada ronda añade una entrada en la tabla *Registro de ejecución* y actualiza los estados.
+7. **Ambigüedad**: si algo no está claro se elige la opción más conservadora, se anota en *Nuevos puntos* y
+   se continúa sin bloquear.
+
+## Estado actual (resumen)
+
+| Punto | Descripción | Estado |
+|---|---|---|
+| P0 | Núcleo puro + renderer + tarjetas + gestos + Lab + overlay real (batería/reloj) + docs + release | **Hecho** |
+| P1 | Fuentes reales: MediaSessionManager (+ carátula), NotificationListenerService (agrupación + acciones directas + Dismiss), CameraManager (linterna), pestaña Live | **Hecho** (ronda 3) |
+| P2.1 | Nuevas tarjetas: Quick controls (grid 6 toggles), Volume (wave slider + mute), Transfer/Download (progreso, velocidad, ETA, pausa/cancelar) | **Hecho** (ronda 4) |
+| P2.2 | Pila de tarjetas múltiple, Barcode/QR, widget Notes/checklist, navegación y búsqueda de apps | **Hecho** (ronda 5) |
+| P3 | Pantalla de ajustes (Material 3 + DataStore): Material You dinámico, paleta de acento, estilo del widget Idle, offset vertical, velocidad de animación, auto-colapso, hápticos y paneles reales de Quick controls + torch real | **Hecho** (ronda 6) |
+| P4 | Paridad de sistema: `IslandAccessibilityService` con `TYPE_ACCESSIBILITY_OVERLAY` + `FLAG_SHOW_WHEN_LOCKED`, `IslandOverlaySession` compartido, intento de región táctil por `OnComputeInternalInsets` (bloqueada por hidden API → fallback Tight/Fullscreen), selector Auto/System/Accessibility, rotación | **Hecho** (ronda 7) |
+| P5.1 | Calidad en emulador: Baseline Profile de clases empaquetado con `profileinstaller` (`assets/dexopt/baseline.prof`), 14 golden screenshot tests instrumentados (grabar + verificar), build `benchmark` no debuggable y medición real de arranque en frío + `gfxinfo framestats` + `screenrecord` | **Hecho** (ronda 8) |
+| P5.2 | Calidad en hardware real: módulo `:benchmark` con Macrobenchmark oficial (`benchmark-macro-junit4 1.5.0`), medición en Nothing A065 (Android 16, 1080×2412, panel 120 Hz / 90 Hz activos) de arranque en frío + animación con `StartupTimingMetric`/`FrameTimingMetric`, y `perf_suite.py` en el teléfono (arranque, `gfxinfo`, `screenrecord`) | **Parcial** (ronda 9): Macrobenchmark y medición en hardware hechos; `BaselineProfileRule` (perfil method-level) bloqueado en build `user` → **N19**; política 90/120 Hz → **N18** |
+| P6 | Ajuste de la "bolita" de la cámara frontal: ancho y alto calibrables (10–48 × 10–30 dp) + on/off persistidos; cápsula compacta con hueco central y alas por tipo de tarjeta, alertas con icono/título a los lados, tarjetas expandidas **full-bleed** con el contenido inset bajo el hueco (sin franja negra), Idle con batería real, overlay anclado al cutout y ancho Tight dependiente del hueco | **Hecho** (ronda 10; tarjetas full-bleed en ronda 12; **ronda 15**: alas 34 dp → cápsula 112 dp con hueco 22, fondo negro plano sin reflejo ni lente simulada, Idle con % sin icono de batería, Música portada izquierda + ecualizador derecha y fuera el tiempo) |
+| P6.1 | Anillo verde de carga: contorno luminoso alrededor de la cápsula/tarjeta mientras hay contenido en carga; empieza en el centro superior y barre hacia la derecha rodeando hasta la izquierda, cerrándose en anillo completo al 100 %; brillo viajante; **píldora de carga persistente mientras el móvil está enchufado** (ronda 17), sólo existe mientras hay contenido en carga | **Hecho** (ronda 11; sentido corregido en ronda 12; persistencia en ronda 17) |
+| P6.2 | Pulido de UX: overlay Auto usa accesibilidad para quedar **por encima de la barra de estado** (abre Ajustes de accesibilidad si no está activo); deslizamiento lateral entre píldoras con desplazamiento en vivo + ciclo; la pila expandida muestra **todas** las píldoras activas (sin tope de 2); anillo de carga desde arriba-centro hacia la derecha; tarjeta expandida full-bleed sin franja negra | **Hecho** (ronda 12) |
+| R16 | Ajuste directo: tarjeta del tiempo mejorada y conectada a la app del tiempo del teléfono + primer menú con opciones activables/desactivables | **Hecho** (ronda 16): `WeatherKit`/`WeatherSource` leen la notificación de la app del tiempo (y abren la app al tocar el chip), tarjeta Idle con tema por condición, H/L, sensación, UV/viento/humedad reales; Demo con `FlowRow` de `ToggleChip` multiactivos (cola/prioridades) y Live con filas Weather/Weather test |
+| R18 | Acciones reales de tarjetas (música/linterna/resto), deslizar entre píldoras, fix del parpadeo en la barra izquierda y nueva **página principal** con sección de pruebas y switches de píldoras/avisos | **Hecho** (ronda 18): `MediaSessionSource` real (play/pausa, prev/next, seek, shuffle/repeat) + `MediaTest`, `TorchSource` con brillo + `TorchKit`, `QuickActions` (paneles/torch/shortcuts), todos los callbacks del overlay; `COMPACT_SWIPE_DP 30`; `applyWindowMode` sin flash en Tight↔Fullscreen; `HomeScreen` + `AppRoot` con `DemoScreen(onBack)`; `PillPolicy` y `BatteryAlertTracker` (Full/Low) + 10 switches DataStore; 111 tests |
+| R19 | Correcciones reales del overlay: acciones de música/linterna, swipe entre píldoras, anti-parpadeo (alpha de ventana), Home normal con barras y switches, Live con botón de linterna, FocusKeeping, timers estables y promoción sin duplicados | **Hecho** (ronda 19) |
+| R20 | Política de prioridades y presencia (música/carga/linterna/llamadas permanentes; avisos y volumen transitorios), píldora de llamadas real con tarjeta para responder/colgar/silenciar, widgets apilados separados con huecos y manejables, acceso a Google Maps desde Navegación | **Hecho** (ronda 20) |
+| R21 | Píldora compacta pegada a la cámara (90 dp) y eliminación del temblor al cerrar la tarjeta | **Hecho** (ronda 21) |
+| R22 | Píldoras solo con fuente activa, alertas sin desbordar, modo «oculta si no hay eventos» y píldora/efecto de bloqueo/desbloqueo | **Hecho** (ronda 22) |
+| R23 | Colapso sin parpadeo (hand-off sincronizado entre ventanas) y rayo verde limpio sin círculo en la píldora de carga | **Hecho** (ronda 23) |
+| R24 | Píldora fija de control de Tailscale (On/Off): conectar y desconectar la VPN con un toque, estado real y tarjeta con Connect/Disconnect/Open app | **Hecho** (ronda 24) |
+| R25 | Tarjetas desde arriba y más bajas (−21 dp), WaveSlider rediseñado (parte hecha ondulada / parte restante recta / recta mientras se ajusta) y diagnóstico+UI honesta de los lúmenes del flash | **Hecho** (ronda 25) |
+| R26 | Transición card→píldora sin cuadrado negro (un solo motor de animación + clamp de ancho) y candados animados (cerrar/abrir) en lock screen y VPN/Tailscale | **Hecho** (ronda 26) |
+| R27 | Tic animado (color del tema) a la derecha de los avisos + avisos de estado sin texto (bloqueo, Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, hotspot, NFC, ahorro de batería, silencio/vibración, datos móviles) y 8 animaciones de entrada (Ninguna, Chispas, Radar, Ondulado, Halo, Pixels, Vice City, Halftone) | **Hecho** (ronda 27) |
+| R28 | WhatsApp: mensajes de WhatsApp / WhatsApp Business (MessagingStyle, remitente/vista previa, identidad verde y respuesta inline real) y llamadas VoIP de WhatsApp con píldora/tarjeta Responder / Rechazar / Colgar / Silenciar (voz y vídeo) | **Hecho** (ronda 28) |
+| R29 | Telegram (mensajes + llamadas VoIP voz/vídeo, identidad azul, switches y tests Live); la isla se oculta con la persiana de notificaciones y en pantalla completa/inmersiva; los avisos ya no bloquean el resto de la pantalla (ventana pasiva); pulso de notificación compacto; ajustes de apariencia/cámara/overlay y tarjeta del tiempo en español | **Hecho** (ronda 29) |
+| R30 | Traducciones al español de todo lo nuevo (UI de llamadas/VoIP, tarjeta de notificación y respuesta, avisos, pulso de notificación, filas Live de WhatsApp/Telegram, “ahora”) y análisis de consumo de batería en Nothing A065 (≈0,10 %/h de media; 0,04 %/h con pantalla apagada; 0,15 %/h con pantalla encendida) | **Hecho** (ronda 30) |
+| R31 | Rebrand a **Luma** (nombre, marca, textos del sistema en español) e **icono nuevo** (adaptive icon aurora medianoche + cápsula con destello y punto menta; monochrome para iconos temáticos; icono de estado rediseñado; marca Luma en Home) | **Hecho** (ronda 31) |
+| N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
+| N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
+| N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
+| N4 | i18n ES/EN de la UI y textos de notificación | Pendiente |
+| N5 | Preferencias persistentes con DataStore | **Hecho** (P3) |
+| N6 | Onboarding guiado de permisos (overlay → acceso a notificaciones → notificaciones) | Parcial: Live tab abre ajustes; flujo guiado pendiente |
+| N7 | Verificación con hardware real (música con MediaSession y carátula, linterna física, grabación). En emulador no hay reproductor con MediaSession ni flash físico | Parcial: P5.2 ejecutó y midió rendimiento en Nothing A065 (Android 16); música real, flash físico y grabación pendientes |
+| N8 | Limpieza de cola de notificaciones al volver a primer plano / TTL | Pendiente |
+| N9 | Acciones RemoteInput filtradas hasta resolver N1 | **Hecho** (N1): la acción Reply con `RemoteInput` se muestra como botón primario y abre la superficie de respuesta; acciones directas y Dismiss siguen funcionando |
+| N10 | Media real en emulador no verificable visualmente (sí la lógica por tests) | Pendiente (entorno) |
+| N11 | Quick controls reales: Wi‑Fi/Avión → panel Internet, Bluetooth/DND → ajustes del sistema, Torch → `CameraManager.setTorchMode` real | **Hecho** (P3) |
+| N12 | Volumen real: leer cambios de volumen del sistema (receiver/AudioManager) y/o pulsar teclas; hoy slider/mute son de demo | **Hecho** (ronda 14): `VolumeKit` (mapeo índice↔nivel, mute/restaurar, anti-eco), `VolumeSource` (AudioManager STREAM_MUSIC + broadcasts/observador + `setStreamVolume`), HUD en overlay con auto-ocultado, tarjeta Demo y fila Live «Media volume» reales |
+| N13 | App search real: abrir apps con `PackageManager`/intents y campo de texto real (hoy query y shortcuts son de demo) | Pendiente (nuevo) |
+| N14 | Colores **por tarjeta** individuales (P3 implementa paleta global de acento + Material You dinámico) | Pendiente (nuevo) |
+| N15 | Tema claro / contraste alto (la app es dark-first) | Pendiente (nuevo) |
+| N16 | Orden libre y múltiples widgets Idle simultáneos (P3 ofrece Both / Clock / Weather) | Pendiente (nuevo) |
+| N17 | Región táctil real por `OnComputeInternalInsets` bloqueada en API 34 con targetSdk 35 (`touchableRegion` está en lista `max-target-r`, hidden API denied) → se usa fallback Tight/Fullscreen. Alternativas: bypass de hidden API, targetSdk ≤ 30 o esperar API pública. Probar plegables en hardware | Pendiente (limitación conocida) |
+| N18 | Demo a 60/90/120 fps: el Macrobenchmark con UiAutomator + Perfetto reporta overrun positivo (frameDurationCpuMs p50 13,7 ms) mientras los taps `adb` dan 90 Hz con 0,35 % de jank. Coste principal: wallpaper animado a pantalla completa (`ApricotDuskWallpaper`) + waveform/equalizer continuos. Optimizar/throttlear el wallpaper, medir sin sobrecoste de UiAutomator y valorar solicitar 120 Hz si el sistema lo permite | Pendiente (nuevo) |
+| N19 | Baseline Profile a nivel de método con `BaselineProfileRule`: requiere dispositivo rooteado/userdebug o Gradle Managed Device con imagen AOSP (teléfono y emulador actuales son build `user`) | Pendiente (entorno) |
+
+Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
+
+---
+
+## P6.2 — Pulido de UX: overlay sobre la barra de estado, deslizamiento, pila completa, anillo y tarjeta sin franja (cerrado, ronda 12)
+
+### Pedido del usuario
+> «La píldora sale por debajo de la barra de notificaciones, debería estar superpuesta por encima. Si hay
+> varias píldoras activas, se deben poder deslizar pulsando la píldora lateralmente para desplazarnos
+> entre ellas. Al pulsar la píldora debemos ver todas las píldoras activas hacia abajo. La línea verde
+> no debe ir del centro a los laterales, sino empezar en el centro superior hacia la derecha, rodeando
+> completamente hasta acabar por la izquierda. Al expandir hay una franja negra superior: no quiero
+> franjas, que todo sea la píldora.»
+
+### Evidencia
+- **Overlay por encima de la barra de estado.** Causa reproducida en el Nothing A065 (Android 16): con
+  el motor **System** (`TYPE_APPLICATION_OVERLAY`) Android dibuja la ventana debajo de la barra de
+  estado (los iconos de la barra se pintaban sobre la píldora; captura de diagnóstico con
+  `IslandOverlayService` en ejecución). `TYPE_ACCESSIBILITY_OVERLAY` (2032) sí queda por encima
+  (probado en el teléfono y en el emulador; log `touchable region installed=false (windowType=2032)`).
+  - Flujo **Auto** corregido en `DemoScreen`: si la accesibilidad no está activa, el botón abre
+    `Settings.ACTION_ACCESSIBILITY_SETTINGS` (verificado: foco en
+    `com.android.settings/.Settings$AccessibilitySettingsActivity`, no arranca FGS) y al volver, si el
+    servicio está habilitado, arranca solo (`awaitingAccessibilityEnable`). El motor **System** queda
+    como opción explícita en ajustes, con texto que avisa de que va debajo de la barra de estado.
+  - Textos del sheet actualizados (Auto / System / Accessibility y estado “Accessibility overlay
+    detected · draws above the status bar”).
+  - Verificación: emulador (`fix_overlay_emu`, píldora sobre la barra) y teléfono
+    (`docs/screenshots/50_overlay_above_status_bar.png`, píldora «1:18 | 54 %» cubriendo la barra de
+    estado, iconos de la barra por fuera).
+- **Deslizamiento lateral entre píldoras.** `awaitPillGesture` notifica `onDrag(total)`; en `IslandStage`
+  la cápsula sigue al dedo hasta ±18 dp (`pillDragTarget` → `animateFloatAsState` spring 1200/0.82,
+  leído sólo en `graphicsLayer.translationX` → sin recomposición) y al soltar vuelve a su sitio; si el
+  desplazamiento supera `COMPACT_SWIPE_DP` (42 dp) emite `Cycle(Next/Previous)`. Verificado en Demo con
+  la cola (Charging 82 % → swipe izquierda → Music → swipe derecha → Notification).
+- **Pila completa.** Eliminado el tope `STACK_MAX_VISIBLE = 2`: `stackExtraHeight(n)` crece con **todos**
+  los elementos en cola y `IslandStage` pinta la cola completa bajo la tarjeta activa (mismo
+  `PromoteQueued(i)` al tocar). `stackDemo` añade `timer` → cola de 3 (timer, music, notification) y la
+  tarjeta expandida muestra las 3 mini-tarjetas (teléfono: `docs/screenshots/49_stack_all_pills.png`).
+- **Anillo de carga: nuevo sentido.** `drawChargingRing` dibuja un único arco que empieza en el **centro
+  superior** y avanza en sentido horario hacia la **derecha** (arriba-derecha → derecha → abajo →
+  izquierda → arriba-izquierda) hasta cerrarse en el centro superior desde la izquierda a 100 %
+  (`addArc` con wrap sobre `PathMeasure`: `start = P/2`, `len = P × progreso`). El brillo viajante
+  recorre el arco desde el inicio hacia la cabeza. Verificado a 77 % (`42_camera_hole_charging.png`,
+  `44_charging_ring_pill_76.png`), en tarjeta (`45_charging_ring_card.png`, 78 %) y completo al 100 %
+  (`46_charging_ring_full_100.png`); goldens `hole_pill_charging_ring_76/100` regenerados.
+- **Tarjeta full-bleed, sin franja negra.** Eliminada la “corona” (`cardHoleCrown`, `offset`, clip 26 dp):
+  la tarjeta ocupa todo el shell desde arriba (fondo/gradiente a sangre) y sólo su **contenido** se
+  desplaza hacia abajo mediante `LocalCardTopInset` (CompositionLocal con `0.dp` por defecto; los 14
+  cards suman el inset a su padding superior). `IslandDimens.cardHoleTopInset(h) = 17 + h/2 + 6 − 13`
+  → **21 dp** con hueco 22 y 24 dp con 28; alto expandido = `expandedHeight(item) + inset`; el stack
+  arranca tras `expandedHeight + inset`. Textos del sheet: “card content inset”. Goldens nuevos
+  `card_music_hole_inset` y `card_charging_hole_inset` → **24 goldens**. El anillo de carga rodea ahora
+  el shell completo full-bleed.
+- **Tests:** `CameraHoleGeometryTest` (5, incluye `stackExtraHeight` sin tope),
+  `IslandSettingsTest` (6), `P22Test` actualizado → core **57** + app **21** = **78 unitarios**;
+  `:app:connectedDebugAndroidTest` OK (24 goldens) en emulador API 34.
+- **Builds:** debug 21 256 055 B · release R8 **1 292 535 B**.
+- **Capturas actualizadas/nuevas:** `36_camera_hole_settings.png`, `41_camera_hole_expanded_default.png`,
+  `42_camera_hole_charging.png`, `44_charging_ring_pill_76.png`, `45_charging_ring_card.png`,
+  `49_stack_all_pills.png`, `50_overlay_above_status_bar.png` (retiradas
+  `38_camera_hole_expanded_calibrated.png` y `45_charging_ring_card_82.png`).
+
+### Definición de Done (P6.2) — todas las casillas cumplidas
+- [x] Overlay por encima de la barra de estado (accesibilidad) con flujo Auto guiado; System opt-in.
+- [x] Deslizamiento lateral para ciclar entre píldoras activas con feedback en vivo.
+- [x] La pila expandida muestra todas las píldoras activas hacia abajo.
+- [x] Anillo verde desde el centro superior hacia la derecha, cerrando por la izquierda al 100 %.
+- [x] Tarjeta expandida full-bleed sin franja negra; contenido siempre fuera del hueco.
+- [x] 78 tests unitarios + 24 goldens; builds release/debug OK; docs y capturas actualizadas.
+
+---
+
+## P6.1 — Anillo verde de carga alrededor de la píldora (cerrado, ronda 11)
+
+### Pedido del usuario
+> «Añade una animación mientras está cargando: una línea verde alrededor de la píldora conforme se está
+> cargando. Esa línea verde rodeará completamente la píldora cuando llegue la carga al 100 %. Y sólo
+> aparecerá mientras esté cargando, o sea mientras exista la píldora.»
+
+### Evidencia
+- *(Nota: en la ronda 12 / P6.2 el sentido se cambió al pedido final: empieza en el centro superior y
+  barre hacia la derecha, cerrando por la izquierda; ver P6.2 y `MOTION_SPEC` §18.)*
+- **Nuevo `ui/island/IslandChargingRing.kt`:** `ChargingRing(progress, radiusTravel, phaseOverride)`
+  dibuja en un `Canvas` superpuesto a la cápsula. `drawChargingRing`:
+  - perímetro de rectángulo redondeado (inset 1,6 dp, radio = shell animado − inset) recorrido en
+    sentido horario desde el **centro inferior**; el tramo `[0, P/2]` sube por la izquierda hasta el
+    centro superior y `[P/2, P]` baja por la derecha.
+  - progreso = `percent / 100` (animado con `animateFloatAsState` 650 ms al cambiar el %): se dibujan
+    los segmentos simétricos `[0, len]` + `[P − len, P]` con `PathMeasure.getSegment`, `len = P/2 ×
+    progreso` → a **100 % ambos tramos se encuentran arriba y la píldora queda completamente rodeada**.
+  - 3 capas: glow 9,5 dp α0,10 + glow 5,5 dp α0,24 + núcleo verde **2,2 dp `#66F2A2`**, todo con
+    `StrokeCap.Round`.
+  - **brillo viajante** (`#EBFFF4`, 2,35 dp, ventana de 16 dp) que sube por ambos lados de abajo
+    arriba en bucle (`infiniteRepeatable` 1.700 ms lineal); su alfa se atenúa si el arco es corto.
+- **Integración en `IslandStage`:** `chargingRingProgress` se calcula del estado: `Compact`/`Expanded`
+  → `active as? ChargingItem` con `isCharging`; `Alert` → `previous`; `Dismissing` (salvo hacia
+  `Hidden`) → `nextActive ?: active`; en cualquier otro caso `null` y `ChargingRing` **no se compone**
+  (cero animación fuera de carga; Música/Idle/overlay en reposo no dibujan nada). La fase infinita, el
+  progreso y `radiusTravel` se leen dentro del lambda de dibujo → **0 recomposiciones por frame**,
+  sólo invalidación de draw. `radiusTravel` viene de `controller.effectiveRadiusTravel()` así que el
+  anillo sigue el morphing (pill 17 dp → tarjeta 36 dp) y rodea también la corona + tarjeta expandida.
+- **Verificación en emulador (API 34):**
+  - Demo → chip Charging (76 %): anillo verde parcial con hueco arriba alrededor de la lente →
+    `44_charging_ring_pill_76.png`.
+  - Expandido (82 %): anillo contornea toda la tarjeta + corona con el hueco en el centro superior →
+    `45_charging_ring_card_82.png`.
+  - Overlay con batería forzada por adb a 100 % y AC conectado (`dumpsys battery set ac 1; dumpsys
+    battery set level 100`): alerta «Charging · 100%» con **anillo verde completo** →
+    `46_charging_ring_full_100.png`; tras resetear batería, el overlay Idle muestra «11:52 | Full» sin
+    anillo → `47_overlay_camera_hole_idle.png` (confirma además el ala de batería real en overlay).
+- **Goldens:** 2 nuevos con fase fija (`phaseOverride`) y progreso estático:
+  `hole_pill_charging_ring_76.png` (arco parcial) y `hole_pill_charging_ring_100.png` (anillo
+  completo) → **22 goldens** en total, grabados y verificados (`OK (1 test)`).
+- **Builds finales:** 77 tests unitarios (56 + 21) y `:app:connectedDebugAndroidTest` OK (22 goldens,
+  emulador API 34); `app-debug.apk` 21 256 055 B (contiene `IslandChargingRing`/`IslandHolePill`),
+  `app-release-unsigned.apk` **1 292 535 B** (contiene `camera_hole_width_dp`, «Front camera fit»,
+  `ringPhase`; nombres de clase ofuscados por R8).
+
+### Definición de Done (P6.1) — todas las casillas cumplidas
+- [x] Línea verde alrededor de la píldora mientras se carga, proporcional al % de batería.
+- [x] Anillo completo al 100 % (verificado con overlay + batería forzada a 100).
+- [x] Sólo aparece con contenido en carga (sin animación ni capa en Música/Idle/reposo).
+- [x] Eficiencia: fase/progreso/radio leídos en draw; sin recomposiciones por frame.
+- [x] Goldens (22) + docs/capturas 44–47.
+
+---
+
+## P6 — Camera hole fit ("bolita" de la cámara frontal) (cerrado, ronda 10)
+
+### Pedido del usuario
+> «Antes de continuar… un ajuste donde el usuario puede ajustar una bolita (ancho y alto) para dejarla
+> encajada con el marco de la cámara frontal, para que la aplicación, teniendo esta información, pueda
+> mostrar a los lados la información necesaria sin ocultar detrás de la cámara información (estado de
+> la batería, mensajes, etc.), ajustándolo de forma óptima.»
+
+### Evidencia
+- **Ajustes y persistencia:** `IslandSettings` gana `cameraHoleEnabled` (default `true`),
+  `cameraHoleWidthDp` y `cameraHoleHeightDp` (default 22 dp; rangos 10–48 dp ancho y 10–30 dp alto,
+  normalizados); claves DataStore `camera_hole_enabled`, `camera_hole_width_dp`,
+  `camera_hole_height_dp` en `SettingsRepository` (lectura, escritura y clamp en `update`).
+- **Geometría pura (`IslandDimens`):** `CAMERA_HOLE_TOP = 17 dp` (centro del hueco = centro de la
+  cápsula), `EDGE_PAD = 9`, `WING_WIDTH = 42`, `CLEARANCE = 4`, `EXTRA_WIDTH = 110 dp`,
+  `CARD_GAP = 6`; helpers `compactWidthWithHole` (cápsula = hueco + 110 → 132 dp con 22),
+  `alertWidthWithHole` (alas simétricas al ancho del título), `holeLeftInCapsule`,
+  `cardHoleCrown` (17 + alto/2 + 6 → 34 dp con 22), `expandedHeightWithHole`, `clampHoleWidth/Height`.
+- **Renderer:** nuevo `ui/island/IslandHolePill.kt` con `IslandHolePillContent` (ala izquierda =
+  glifo, centro reservado = hueco + 2×4 dp, ala derecha = valor), `IslandHoleAlertPillContent`
+  (icono a la izquierda del hueco, título a la derecha, cápsula simétrica) y `CameraHoleLens` (lente
+  simulada con guías opcionales). `IslandStage` lee `LocalIslandSettings`: en compacto usa
+  `IslandHolePillContent`, en alerta `IslandHoleAlertPillContent`, y en expandido la tarjeta cuelga
+  debajo de una **corona negra** de `cardHoleCrown` dp (`offset(y = crown)`, esquinas superiores de
+  26 dp, stack de mini-tarjetas desplazado); el `LaunchedEffect` reacciona a cambios de hueco. Con
+  `cameraHoleEnabled=false` se conserva el renderer original (goldens antiguos intactos).
+- **Alas por tarjeta:** Música (portada + ecualizador | tiempo), Carga (rayo | %), Linterna (bombilla |
+  %/Off), Notificación (avatar | `1 msg` / `N msgs`), Grabación (punto rojo pulsante | tiempo), Timer
+  (icono | tiempo), Volumen (icono | %/Muted), Quick controls (Wi‑Fi+Bluetooth | `N on`/Off),
+  Transfer (icono | %/Paused/Done), Barcode (QR | código), Notes (checklist | `2/4`), Navegación
+  (flecha | distancia), App search (lupa | Search), **Idle (hora | batería % + icono)**; si no hay
+  batería conocida, clima + temperatura.
+- **Batería e Idle:** `IdleItem.batteryPercent: Int? = null`; en el overlay `handleBattery` actualiza
+  el nivel real en `idle` (además de `charging`); en la Demo `IdleItem(batteryPercent = 76)`.
+- **Demo:** lente simulada `CameraHoleLens` dibujada encima de todo en
+  `topOffset + 17 − alto/2` (el hueco queda visible siempre, también cuando la isla está oculta).
+- **Overlay (`IslandOverlaySession`):** con hueco activo el margen superior se ancla al cutout
+  (`topMarginFor` ignora el offset vertical del usuario), `computeTouchableRect` usa los anchos con
+  hueco y la ventana Tight pasa a `max(140, anchoHueco + 110 + 24) dp`; `applyWindowMode(force)` la
+  reconstruye si cambian los ajustes (nunca por frame).
+- **Sheet de ajustes:** sección **CAMERA HOLE** con preview vivo (cápsula 132–158 dp, lente con
+  guías, `9:41` | `76%`), switch “Wrap around the camera hole”, sliders **Hole width** (10–48 dp) y
+  **Hole height** (10–30 dp) con paso 0,5 dp, línea `Capsule X dp wide · crown Y dp above cards` y
+  botón **Reset** cuando hay valores personalizados.
+- **Tests:** `:island-core:test` **56** (nuevo `CameraHoleGeometryTest`, 4 tests) + `:app:testDebugUnitTest`
+  **21** (`IslandSettingsTest` +1) = **77 unitarios**. Goldens: **20 casos** (6 nuevos:
+  `hole_pill_music`, `hole_pill_charging`, `hole_pill_notification`, `hole_pill_idle`,
+  `hole_pill_controls`, `hole_pill_transfer_paused`); `:app:connectedDebugAndroidTest` en verde en
+  **emulador API 34 y teléfono Nothing A065 API 36** (diff 0.000).
+- **Verificación en emulador:** default 22×22 (cápsula 132 dp) → `40_camera_hole_compact_default.png`
+  (Música: portada+ecualizador | lente | 2:05) y `41_camera_hole_expanded_default.png` (corona 34 dp +
+  tarjeta); calibrado 36×28 → `36_camera_hole_settings.png` (preview + sliders: cápsula 146 dp, corona
+  37 dp, Reset), `37_camera_hole_compact_calibrated.png`, `38_camera_hole_expanded_calibrated.png`;
+  alerta `Charger connected` con icono a la izquierda y título a la derecha del hueco →
+  `39_camera_hole_alert.png`; pill de Carga a 97 % → `42_camera_hole_charging.png`; persistencia tras
+  `force-stop` y relanzar (cápsula 146 dp y hueco oval 36×28 de vuelta; DataStore 349 B).
+- **Verificación en teléfono físico:** Nothing A065 (Android 16) con la Demo y la cápsula alrededor
+  del hueco → `43_phone_camera_hole.png`; goldens también verificados allí.
+- **Builds:** debug 21 256 055 B · release R8 **1 276 151 B** · benchmark 1 629 852 B; los APK
+  contienen `IslandHolePill`/`CameraHoleLens` (comprobado en los `.dex`).
+
+### Definición de Done (P6) — todas las casillas cumplidas
+- [x] Ajuste de ancho/alto del hueco (+ on/off y Reset) persistido, normalizado y con preview vivo.
+- [x] Cápsula compacta, alerta y tarjeta expandida nunca dibujan contenido bajo el hueco; overlay
+      re-anclado al cutout y ventana Tight adaptada.
+- [x] Info a ambos lados por tarjeta; Idle muestra hora y estado de batería; notificaciones muestran
+      avatar y número de mensajes.
+- [x] 77 tests unitarios + 20 goldens en verde en emulador y teléfono; debug/release/benchmark OK.
+- [x] Docs y capturas 36–43 actualizadas.
+
+---
+
+## P5.2 — Calidad en hardware real: Macrobenchmark (ronda 9, Parcial)
+
+### Pedido del usuario
+> «El teléfono está enchufado para que lo pruebes. Adelante»
+
+### Evidencia
+- **Dispositivo:** Nothing `A065` (`Pong`), Android 16 (API 36, build `user`/`release-keys`, sin root),
+  1080×2412 @ 420 dpi, 8 núcleos (2 995 MHz máx.), 11.8 GB RAM, GPU Adreno. Panel 60/90/120 Hz; con la
+  app en primer plano `dumpsys display` reporta `mActiveRenderFrameRate=90.0` (el launcher sí usa 120 Hz).
+- **Módulo `:benchmark`** (`com.android.test`, `targetProjectPath=":app"`, build type `benchmark`
+  propio, `<profileable android:shell="true"/>` en el manifest de `:app`).
+  `androidx.benchmark:benchmark-macro-junit4:1.5.0` + `uiautomator:2.3.0`. Con **1.3.3** los 3 tests
+  fallaban en Android 16 (`Unable to confirm activity launch completion … gfxinfo framestats`); con
+  **1.5.0** pasan los 3 (`:benchmark:connectedBenchmarkAndroidTest`, `ANDROID_SERIAL=215e4698`,
+  3m 04s).
+- **StartupBenchmark (`StartupTimingMetric`, COLD, 5 iteraciones, mediana `timeToInitialDisplayMs`):**
+  `CompilationMode.None()` **311.2 ms** (304.3–316.7) vs `CompilationMode.Partial(
+  BaselineProfileMode.UseIfAvailable, warmup=3)` **273.7 ms** (271.6–305.9) → **−37.6 ms (−12.1 %)**
+  por el baseline profile empaquetado (primera evidencia de su efecto en hardware).
+- **IslandAnimationBenchmark (`FrameTimingMetric`, WARM, 5 iteraciones × 3 ciclos
+  Expand/Collapse con UiAutomator):** `frameDurationCpuMs` P50/P90/P95/P99 =
+  **13.69 / 15.68 / 16.57 / 18.97 ms**; `frameOverrunMs` = **+6.88 / +7.37 / +7.58 / +9.79 ms**;
+  `frameCount` mediana 680/iteración (643–894). Con el instrumentado + trazas todos los frames
+  superan deadline (a 120 Hz el presupuesto es 8,33 ms) → ese escenario no sostiene 120 fps.
+- **Medición cruzada con taps `adb`** (`tools/perf_suite.py --serial 215e4698 --expand-button 251,2119
+  --skip-rotation-lock --name perf_phone` → `docs/measurements/perf_phone.md/.json`):
+  - Arranque en frío (`am start -W`): 173 / 171 / 165 ms → **mediana 171 ms**.
+  - `gfxinfo` (6 ciclos, 1 153 frames): **4 janky (0,35 %)**, 0 missed vsync, refresco **89.8 Hz**;
+    `framestats` (118 válidos de 120): total p50 17.74 ms, UI p50 2.75 ms, render p50 15.17 ms.
+  - `screenrecord` 540×1206 + `analyze_transition.py`: **806 frames a 89.8 fps**, 806/806 con cápsula
+    detectada, pico 524×270 px (= 395×204 dp: ancho `min(screenW−16, 408)` en 411 dp), caja final
+    [205, 16, 131, 44].
+  - Conclusión: en el uso real (toques `adb`, sin accesibilidad) la app mantiene **90 fps casi
+    perfectos**; 120 Hz no se alcanza por política del sistema y el coste continuo del Demo es el
+    wallpaper animado + waveform. Anotado como **N18**.
+- **Bloqueado / pendiente:** `BaselineProfileRule` (perfil a nivel de método) no corre en build
+  `user` → **N19** (requiere root/AOSP/GMD). Plegables sin hardware. Verificación funcional de
+  media/torch/notificación en el teléfono (N7) no realizada en esta ronda.
+- **Artefactos:** `docs/measurements/macrobenchmark_phone.md/.json` (JSON crudo de Macrobenchmark),
+  `docs/measurements/perf_phone.md/.json`, `perf_phone_gfxinfo_raw.txt`,
+  `transition_perf_phone.csv/.log/_sheet.jpg`, `docs/screenshots/35_phone_demo.png`.
+- **Registro de ronda:** `tools/perf_suite.py` ampliado con `--serial`, `--expand-button`, `--name`,
+  `--skip-rotation-lock`, `--record-size` (auto = mitad de la pantalla) y restauración de
+  `svc power stayon false`; el teléfono no tenía cambios de rotación/ajustes persistentes.
+
+### Definición de Done (P5.2)
+- [x] `:benchmark:connectedBenchmarkAndroidTest` en verde en hardware real (3/3).
+- [x] Macrobenchmark de arranque en frío y de frames de la animación medidos y comparados
+      (None vs BaselineProfile).
+- [x] `perf_suite.py` en el teléfono: arranque, `gfxinfo` y `screenrecord` documentados.
+- [x] Evidencia y docs actualizadas; teléfono restaurado (app reinstalada, `stay_on` restaurado).
+- [ ] `BaselineProfileRule` method-level → **N19** (bloqueado por build `user`).
+- [ ] Sostener 120 fps / optimizar coste del Demo → **N18**.
+
+---
+
+## P5.1 — Calidad en emulador (cerrado, ronda 8)
+
+### Pedido del usuario
+> «Adelante» (continuar con el siguiente punto del contrato: P5).
+
+### Alcance ejecutado (P5.1)
+1. **Baseline Profile**: script `tools/generate_baseline_profile.py` que extrae todas las clases Kotlin de
+   `:app` y `:island-core` y genera `app/src/main/baseline-prof.txt` con reglas de clase
+   (`Lcom/floatingisland/...;`); dependencia `androidx.profileinstaller:profileinstaller:1.4.0`; verificar
+   que `assembleRelease`/`assembleBenchmark` empaquetan `assets/dexopt/baseline.prof` (tamaño > 0).
+   Limitación documentada: emulador Play Store (user build) → no se puede ejecutar `BaselineProfileRule`
+   con dispositivo rooteado/GMD; se genera perfil a nivel de clase y se deja P5.2 para perfil method-level.
+2. **Golden screenshot tests** instrumentados (`app/src/androidTest/.../golden/GoldenScreenshotTest.kt`)
+   con Compose `ui-test-junit4`: casos estáticos deterministas (pills Música pausada/Carga/Notificación/Idle
+   y tarjetas Música pausada, Linterna off, Notificación, Timer, Quick controls, Transfer pausado, Barcode,
+   Notes, Navigation, Idle Weather/Both) en `Density(3f)` y `LocalIslandSettings` fijo; modo `recordGoldens`
+   escribe PNG a `files/goldens` y modo verificación compara contra `androidTest/assets/goldens/*.png`
+   (diferencia media absoluta ≤ umbral). Comandos Gradle documentados + task/nota para regrabar.
+3. **Build `benchmark`**: `initWith(release)`, `signingConfig = debug`, `isDebuggable = false`,
+   `matchingFallbacks += release` → APK minificado instalable para medir rendimiento realista.
+4. **Medición de rendimiento** (`tools/perf_suite.py` + `tools/frame_stats.py`):
+   - `am start -W` en frío (3 ejecuciones, mediana) sobre el build `benchmark`.
+   - `dumpsys gfxinfo <pkg> framestats` durante 6 ciclos expandir/colapsar guiados por adb → frames,
+     p50/p90/p99, máx, % de frames janky y vsync perdidos.
+   - `screenrecord` + `tools/analyze_transition.py` de nuevo con el build `benchmark` (tamaño 540×960),
+     documentando fps efectivo del emulador.
+   - Resultados en `docs/measurements/perf_emulator.md` + README.
+5. **Tests/docs**: mantener 72 tests unitarios; añadir los golden tests instrumentados; actualizar
+   `README.md`, `docs/ITERATION_LOG.md` (ronda 13), `workflow_state.md`; capturas/evidencia nuevas
+   (`35_golden_*.png` no — los goldens viven en `app/src/androidTest/assets/goldens/` y se referencia la
+   carpeta; opcional `35_benchmark_run.png` de la ejecución).
+
+### Evidencia
+- **Tests unitarios:** `:island-core:test` **52** + `:app:testDebugUnitTest` **20** → **72 tests, 0 fallos**.
+- **Golden screenshots instrumentados:** `:app:connectedDebugAndroidTest` en verde (Gradle, `opentv_phone`
+  API 34). Un test con **14 casos** estáticos deterministas a `Density(3f)` y `LocalIslandSettings` fijo:
+  `pill_music_paused`, `pill_charging`, `pill_notification`, `pill_idle`, `card_music_paused`,
+  `card_flashlight_off`, `card_notification`, `card_timer`, `card_controls`, `card_transfer_paused`,
+  `card_barcode`, `card_notes`, `card_navigation`, `card_idle_weather`. Assets en
+  `app/src/androidTest/assets/goldens/*.png` (14 PNG, 2 117,8 KB); verificación por diferencia media
+  absoluta (umbral 2,5/255) → `meanAbsDiff=0.000` en los 14. Regrabado documentado en el KDoc del test
+  (`am instrument -e recordGoldens true` + `adb pull`, porque AGP desinstala la app al terminar
+  `connectedDebugAndroidTest`). Bug del bucle: `goldens/*.png` dentro de un KDoc abría un comentario
+  anidado en Kotlin ("Unclosed comment") → corregido.
+- **Baseline Profile:** `tools/generate_baseline_profile.py` genera `app/src/main/baseline-prof.txt` con
+  **93 reglas de clase** (43 de `:app` + 50 de `:island-core`, incluidas clases internas `Outer$Inner`);
+  `androidx.profileinstaller:profileinstaller:1.4.0` añadido. APK empaquetados:
+  `assets/dexopt/baseline.prof` = **3 546 B** (release) / **3 548 B** (benchmark) y `baseline.profm`
+  (462 B) en ambos.
+- **Builds:** `assembleDebug` OK (`app-debug.apk` 21 256 055 B); `assembleRelease` OK
+  (`app-release-unsigned.apk` **1 276 107 B**); nuevo build `benchmark` (initWith release, R8,
+  no debuggable, firmado debug) OK → `app-benchmark.apk` **1 629 808 B**.
+- **Rendimiento en emulador** (`docs/measurements/perf_emulator.md` + `.json`, `perf_gfxinfo_raw.txt`,
+  `transition_benchmark.csv/.log/_sheet.jpg`; generado por `tools/perf_suite.py` +
+  `tools/frame_stats.py`):
+  - Entorno: `sdk_gphone64_x86_64` (`emu64xa`), Android 14 API 34 user/release-keys, 1080×1920 @ 480 dpi,
+    QEMU `ranchu` con **GPU por software** (`ro.hardware.egl=emulation`), refresco 60 Hz.
+  - **Arranque en frío** (`am start -W`, 3 ejecuciones tras warm-up): TotalTime 1405 / 1352 / 1354 ms →
+    **mediana 1354 ms** (WaitTime mediana 1358 ms).
+  - **Frames** (6 ciclos expandir/colapsar con el botón Demo, ~0.95 s entre toggles): 291 frames
+    renderizados, 273 janky (93,81 %), p50/p90/p95/p99 de `gfxinfo` = 89 / 113 / 117 / 650 ms;
+    `framestats` (buffer circular de los últimos 120 frames; 119 válidos): total media 126,5 ms,
+    p50 124,4, p90 151,4, p99 163,0 ms (100 % > 16,7 ms); UI thread p50 34,8 ms; render thread p50
+    89,8 ms; 269 vsync perdidos; 194 slow UI; 273 slow draw. `frame_stats.py` maneja el desajuste de
+    cabeceras de Android 14 (`FrameStartTime`/`FrameInterval` intercambiados) por rango de valores.
+  - **Transición** (`screenrecord` 540×960 + `analyze_transition.py`): 181 frames decodificados a
+    **20,04 fps** (límite del emulador), 181/181 con cápsula detectada, pico 516×306 px (= 344×204 dp a
+    resolución completa, coincide con los tokens de la tarjeta de música), caja final [195, 18, 150, 51].
+  - **Lectura:** cifras de emulador sin aceleración GPU, válidas como línea base comparable entre rondas,
+    no como validación de 60/120 fps en hardware (P5.2).
+- **Nuevos puntos / notas:** P5.2 (Macrobenchmark oficial + `BaselineProfileRule` + 60/120 fps y plegables
+  en hardware). El emulador Play Store (user build) no permite generar perfil a nivel de método ni
+  ejecutar `BaselineProfileRule`; el perfil actual es a nivel de clase.
+
+### Definición de Done (P5.1) — todas las casillas cumplidas
+- [x] `:island-core:test` + `:app:testDebugUnitTest` en verde (72).
+- [x] `:app:connectedDebugAndroidTest` en verde con goldens grabados y verificados (14/14, diff 0.000).
+- [x] Baseline profile presente en APK release/benchmark (`assets/dexopt/baseline.prof`) y profileinstaller
+      en dependencias; script reproducible.
+- [x] `assembleRelease` + `assembleBenchmark` OK; métricas de arranque/frames/transición medidas y
+      documentadas con metodología y limitaciones del emulador.
+- [x] Docs y `workflow_state.md` actualizados; P5.2 (Macrobenchmark oficial + dispositivo físico) anotado.
+
+---
+
+## N1 — Reply inline real con RemoteInput (cerrado, ronda 13)
+
+### Pedido del usuario
+> «Adelante» (siguiente punto propuesto: reply inline real con `RemoteInput`).
+
+### Evidencia
+- **Plan de acciones (`events/ReplyKit.kt`, Kotlin puro):** `ReplySpec(resultKey, hint, choices,
+  allowFreeFormInput)`, `ActionCandidate`, `PlannedAction` y `planActions(candidates, maxVisible = 2)`:
+  la primera acción con `RemoteInput` va primero como botón primario (label del action o «Reply»), luego
+  las acciones directas en su orden original; sin acciones útiles → `Dismiss`; solo-reply → `Reply` +
+  `Dismiss`; acciones sin intent o con label vacío se ignoran. Helpers `replyId("reply:<i>")`,
+  `directId("action:<i>")`, `isReplyId`, `displayLabel`, `sanitizeReply` (trim + 2000 caracteres) y
+  `buildResults(spec, text)`.
+- **`AppGraph`:** `mapNotification` construye candidatos desde `Notification.Action` (`remoteInputs.firstOrNull
+  { resultKey != null }` → `ReplySpec` con `resultKey`, label como hint, `choices`, `allowFreeFormInput`),
+  guarda `repliesByKey`/`pendingReplies` (`RemoteInput` + `PendingIntent` de la acción + spec) junto a
+  las acciones directas y los actualiza en posted/removed/reconnect/resync. La notificación de prueba de
+  nuestro propio paquete se deja pasar solo con el tag `floating_island_reply_test`.
+  `replySpec(pkg, id)` expone la spec; `sendReply(pkg, id, text)` crea el `Bundle` de resultados,
+  llama a `RemoteInput.addResultsToIntent(arrayOf(remoteInput), intent, bundle)`, dispara
+  `actionIntent.send(context, 0, intent)` y emite `IslandEvent.ReplyFinished(pkg, ok)`.
+- **UI:** `NotificationCard` pinta hasta 2 acciones; si `action.isReply` el botón (primario mint) llama a
+  `IslandCallbacks.onNotificationReplyAction(action.id)`; las directas y `Dismiss` siguen por
+  `onNotificationAction` (el flujo simulado de demo con `actions` vacío no cambia; goldens intactos).
+  El callback del overlay abre `ReplySurface.open(context, pkg, actionId, sender, message, appLabel)`.
+  - `ui/reply/ReplyActivity` (translúcida, `Theme.FloatingIsland.Reply`, `taskAffinity=""`,
+    `FLAG_ACTIVITY_NEW_TASK or FLAG_ACTIVITY_MULTIPLE_TASK` → **tarea propia**: al terminar se vuelve a
+    la pantalla anterior, no a MainActivity): scrim al 62 %, hoja inferior con avatar + «Reply to Cat»,
+    app, mensaje, chips de `choices` si existen, `OutlinedTextField` con foco automático + IME
+    (`imePadding`), teclado con acción Send, BackHandler, Cancel/Send (Send deshabilitado si vacío o si
+    es solo-choices). Mientras está visible llama a `OverlayState.setReplySurfaceVisible(true)` y el
+    overlay se oculta (`isEffectivelyHidden` incluye `OverlayState.replySurface`, coleccionado en la
+    sesión); al destruirse lo restaura.
+  - Al enviar: `graph.sendReply(...)` + `finish()` → el overlay vuelve y muestra el pulso **«Reply sent»**
+    (Check, verde, 1800 ms) o «Reply failed» (Info, coral).
+  - Bug del bucle: lanzar `ReplyActivity` en la misma tarea hacía que al terminar resumiera
+    `MainActivity` (appVisible=true → sin overlay ni pulso). Corregido con `taskAffinity=""` +
+    `MULTIPLE_TASK`: el foco vuelve al launcher (verificado con `mCurrentFocus`) y el overlay muestra el
+    pulso.
+- **Prueba y Live:** `events/ReplyTest.kt` publica una notificación real de este paquete (canal
+  `island_reply_test`, tag `floating_island_reply_test`, id 2001: «Cat» / «Hello, where is my food?») con
+  acción **Reply** y `RemoteInput` (`reply_text`, PendingIntent broadcast `FLAG_MUTABLE` a
+  `ReplyTestReceiver`). El receptor lee `RemoteInput.getResultsFromIntent`, registra
+  `IslandReply: RemoteInput reply received: "<texto>" (results=…)`, actualiza
+  `LiveStatus.lastReply` y cancela la notificación. El tab **Live** gana la fila «Inline reply test»
+  (`Post`/`Again`; pide `POST_NOTIFICATIONS` con `RequestPermission` en API 33+) y muestra
+  «Reply received: “<texto>”».
+- **Verificación en emulador API 34 (overlay de accesibilidad):**
+  1. Live → Post → Home: píldora compacta «C | 1 msg» alrededor del hueco.
+  2. Tap → tarjeta full-bleed «Cat · Floating Island · now / Hello, where is my food?» con botones
+     **Reply** (primario) y **Dismiss** → `docs/screenshots/51_reply_notification_card.png`.
+  3. Tap Reply → `START … ReplyActivity … (BAL_ALLOW_VISIBLE_WINDOW)`, foco en `ReplyActivity`, overlay
+     oculto; hoja de respuesta con campo enfocado, teclado y texto «On my way» →
+     `docs/screenshots/52_reply_sheet.png`.
+  4. Tap Send → `IslandReply: RemoteInput reply received: "On my way" (results=true)`; notificación
+     eliminada de `dumpsys notification`; foco de vuelta en el launcher; overlay con pulso **Reply sent**
+     → `docs/screenshots/53_reply_sent.png`; Live «Inline reply test — Reply received: "On my way"» →
+     `docs/screenshots/54_live_reply_received.png`.
+  - Nota: `uiautomator dump` no debe usarse con el overlay de accesibilidad activo en el emulador
+    (reinicia el servicio de accesibilidad y con él la sesión del overlay); es una limitación del test,
+    no de la app.
+- **Tests:** nuevo `ReplyKitTest` (7 tests: ids, label, sanitize, results, plan reply+directas,
+  directas/unusable, fallback Dismiss y reply-only) → `:island-core` **57** + `:app` **28** = **85
+  unitarios**; 24 goldens verificados con `:app:connectedDebugAndroidTest` (emulador API 34, OK).
+- **Builds:** debug 21 256 055 B; release R8 **1 448 731 B** (~1,45 MB).
+- **Doc/capturas:** `docs/MOTION_SPEC.md` §20, `README.md`, `docs/ITERATION_LOG.md` ronda 18;
+  capturas nuevas `51`–`54`.
+
+### Definición de Done (N1) — todas las casillas cumplidas
+- [x] Tests unitarios + `:app:testDebugUnitTest` en verde (85) y `assembleDebug`/`assembleRelease` OK.
+- [x] Reply real desde la tarjeta de notificación con notificación de prueba (capturas + logcat
+      `IslandReply` de la respuesta recibida + Live actualizado).
+- [x] Docs (`README.md`, `MOTION_SPEC.md`, `ITERATION_LOG.md`, `workflow_state.md`) actualizados.
+
+---
+
+## N12 — Volumen real del sistema (cerrado, ronda 14)
+
+### Pedido del usuario
+> «Adelante» (siguiente punto propuesto: volumen real con `AudioManager`).
+
+### Evidencia
+- **Lógica pura (`events/VolumeKit.kt`):** `levelFromIndex` / `indexFromLevel` (redondeo half-up,
+  clamp 0..max), `isMuted(index, systemMute)` (índice 0 o flag de mute), `toggleMute(current,
+  lastAudible, max) → (nuevoÍndice, nuevoÚltimoAudible)` (guardar al silenciar, restaurar al reactivar,
+  fallback `max/2`), `percentLabel`, y `VolumeEchoGuard(windowMs = 250)` (`noteProgrammaticSet`,
+  `shouldApplyExternal`, `reset`) que suprime el eco de nuestras propias escrituras.
+- **Fuente real (`events/VolumeSource.kt`):** lee `AudioManager.STREAM_MUSIC` (índice, máximo,
+  `isStreamMute`, etiqueta de salida: Phone speaker / Wired headphones / USB audio / Bluetooth según
+  `getDevices(GET_DEVICES_OUTPUTS)`), escucha `android.media.VOLUME_CHANGED_ACTION` y
+  `android.media.STREAM_MUTE_CHANGED_ACTION` (constantes ocultas → literales) con
+  `ContextCompat.registerReceiver(RECEIVER_EXPORTED)` + `ContentObserver` sobre `Settings.System`
+  (`volume_music*`). Solo el stream de medios pasa el filtro; `refreshFromSystem(external)` deduplica por
+  ítem, aplica el guard anti-eco y solo emite `onExternalChange` para cambios ajenos. `setLevel(level)`
+  (desmutea con `ADJUST_UNMUTE` si hace falta + `setStreamVolume(índice, 0)`), `toggleMute()` y relee el
+  estado real tras escribir.
+- **`AppGraph`:** `volume: StateFlow<VolumeItem>`, `setVolumeLevel(level)`, `toggleVolumeMute()`,
+  `IslandEvent.VolumeChanged(item)` en cambios externos, refresco silencioso en `resync()`. Manifest:
+  `MODIFY_AUDIO_SETTINGS` (permiso normal).
+- **Overlay (`IslandOverlaySession`):** `VolumeChanged` → `Show(item)` + `scheduleVolumeHide(4.200 ms)`.
+  El hold supera los ~3 s del panel de volumen de Android (que se dibuja por encima del overlay de
+  accesibilidad y tapa el HUD mientras está abierto); al pulsar la píldora la tarjeta se expande y el
+  auto-ocultado se cancela (permanece abierta); al colapsarla vuelve a programarse el ocultado; el
+  borrado solo ocurre si el estado es `Compact(VolumeItem)`. Callbacks `onVolumeChange` /
+  `onVolumeMuteToggle` escriben el volumen real y hacen `Update` con el ítem resultante.
+- **Demo y Live:** el chip Volume y la tarjeta usan el volumen real (`graph.volume` →
+  `DemoState.syncVolume` → `Update`), el slider y el botón de mute controlan el sistema; Live añade la
+  fila «Media volume» con % / Muted y salida.
+- **Verificación en emulador (API 34):**
+  - Live: «Media volume — 33% · Phone speaker» = índice 5/15 real → `55_live_volume.png`.
+  - Demo, tarjeta Volume real al 33% → `58_volume_card_demo.png`; drag del slider 33%→80% cambia el
+    sistema a 12/15 (`cmd media_session volume --stream 3 --get` = 12 in [0..15]); tap mute → sistema 0
+    y tarjeta «Muted»; segundo tap → restaura 5 (33%); 2× `KEYCODE_VOLUME_DOWN` con la app delante →
+    sistema 12→10 y la tarjeta se actualiza sola a 67% (panel del sistema visible) →
+    `58b_volume_keys_demo.png`.
+  - Overlay de accesibilidad: `KEYCODE_VOLUME_DOWN` (12→10→9, 60% externo) + Home → píldora HUD «60%»
+    alrededor del hueco → `56_volume_hud_overlay.png`; tap → tarjeta Volume expandida en overlay que
+    permanece abierta → `57_volume_card_overlay.png`; mute en overlay → sistema 0 y tarjeta «Muted» →
+    `59_volume_card_muted_overlay.png`, unmute → 9 (60%); tap fuera → píldora compacta «60%» y tras el
+    hold se oculta sola y vuelve el Idle «hora | Full».
+  - Nota del entorno: en Home del emulador las teclas de volumen las enruta `MediaSessionService` al
+    launcher (log `dispatchVolumeKeyEvent pkg=nexuslauncher`) y no cambian el stream; el cambio externo
+    se provocó con la app delante (las teclas sí ajustan STREAM_MUSIC) + Home inmediato.
+- **Tests:** nuevo `VolumeKitTest` (5 tests: mapeo/clamp, mute lógico, toggle+restauración, etiquetas y
+  guard anti-eco) → core **57** + app **33** = **90 unitarios**; 24 goldens OK
+  (`connectedDebugAndroidTest`, emulador).
+- **Builds:** debug 21 256 055 B; release R8 **1 448 771 B** (~1,45 MB).
+- **Capturas nuevas:** `55_live_volume.png`, `56_volume_hud_overlay.png`, `57_volume_card_overlay.png`,
+  `58_volume_card_demo.png`, `58b_volume_keys_demo.png`, `59_volume_card_muted_overlay.png`.
+
+### Definición de Done (N12) — todas las casillas cumplidas
+- [x] Volumen/mute reales sincronizados en ambos sentidos (sistema ↔ isla) y verificados con
+      `cmd media_session volume --stream 3 --get` y teclas de volumen.
+- [x] Tests + builds + verificación con capturas y docs actualizadas.
+
+---
+
+## Ajuste visual de píldoras compactas (cerrado, ronda 15)
+
+### Pedido del usuario
+> «Para la píldora normal, quita el icono de la batería deja el porcentaje. Quiero las píldoras
+> pequeñas más compactas. quita también el punto negro de la píldora que representa la cámara, si no
+> está del todo ajustado no queda bien y se ve. El fondo de la píldora pequeña tiene que ser negro
+> oscuro sin ningún efecto reflejo. para la música quita el tiempo y pon izquierda icono derecha
+> ecualizador que tenemos.»
+
+### Evidencia
+- **Píldoras más compactas (`IslandDimens` + `CameraHoleGeometryTest`):** `CAMERA_HOLE_EDGE_PAD 9 → 8`,
+  `CAMERA_HOLE_WING_WIDTH 42 → 34`, `CAMERA_HOLE_CLEARANCE 4 → 3`;
+  `CAMERA_HOLE_EXTRA_WIDTH = 2 × (8 + 34 + 3) = 90` (antes 110) y
+  `compactWidthWithHole(item, hole) = clamp(hole) + 90` (uniforme para los 14 tipos; **112 dp** con
+  hueco 22, antes 132–158 dp → −20 dp / −15 %). Las alertas siguen creciendo con el título
+  (`alertWidthWithHole` con ala mínima de 34 dp).
+- **Píldora normal (Idle):** en `IslandHolePill.HoleRightWing` el ala derecha muestra sólo el
+  porcentaje real (`"$battery%"`, p. ej. «100%»/«76%»), sin icono `BatteryFull` y sin el texto
+  «Full»; hora (`13.5 sp`) y `100%` caben en las alas de 34 dp (verificado en overlay con «1:09 |
+  100%»).
+- **Música:** `IslandHolePill`: ala izquierda = portada (`ArtworkThumb`), ala derecha = ecualizador
+  (`EqualizerBars`, 3 barras); desaparece el tiempo `formatMinSec`. `MusicPill` sin hueco: portada a la
+  izquierda + ecualizador a la derecha (sin tiempo).
+- **Fondo negro plano:** `IslandColors.CapsulePill = 0xFF000000`; `IslandStage` dibuja el shell compacto
+  en negro puro y lo mezcla con `Capsule (0xFF050609)` según `effectiveTravel()`; el brillo interno
+  (`verticalGradient` blanco 0.085) y la línea de borde (blanco 0.11) se multiplican por
+  `effectiveRadiusTravel()` → **0 en píldora** (sin reflejo) y se conservan al expandir la tarjeta.
+- **Sin lente simulada:** eliminado `CameraHoleLens` y sus usos en `DemoScreen`, preview de
+  `IslandSettingsSheet` y `GoldenScreenshotTest`; el hueco queda libre y el fondo plano no dibuja punto
+  ni aro. Imports limpiados (`IslandHolePill`, `IslandStage`, `DemoScreen`, `IslandSettingsSheet`).
+- **Goldens:** 24 regenerados en emulador (`recordGoldens=true`) y verificados
+  (`connectedDebugAndroidTest` OK): `hole_pill_*` a 112 dp (fondo `Color.Black`, sin lente),
+  `pill_music_paused` con ecualizador a la derecha y `card_*_hole_inset` sin lente.
+- **Verificación en emulador (API 34):** Demo → píldora Music compacta 112 dp, portada izquierda +
+  ecualizador derecha, negro plano → `60_pill_music_compact.png`; overlay sobre launcher con Idle real
+  «1:09 | 100%» sin icono de batería, sin punto de cámara y sin reflejo →
+  `61_pill_idle_overlay.png`; ajustes → preview «Capsule 112 dp wide · card content inset 21 dp» sin
+  lente → `62_settings_hole_preview.png`. Nota: el teléfono físico `215e4698` no estaba conectado en
+  esta ronda (solo `emulator-5554`).
+- **Tests/builds:** 90 unitarios OK (57 core + 33 app; `CameraHoleGeometryTest` actualizado a 90/34/112);
+  24 goldens OK; debug 21 256 055 B; release R8 **1 448 771 B** (sin cambios de tamaño).
+
+### Definición de Done (ronda 15) — todas las casillas cumplidas
+- [x] Píldora Idle con porcentaje sin icono de batería.
+- [x] Píldoras pequeñas más compactas (112 dp con hueco 22).
+- [x] Sin punto negro/lente simulada de cámara en la píldora.
+- [x] Fondo negro plano sin efecto reflejo en la píldora pequeña.
+- [x] Música: icono/portada a la izquierda, ecualizador a la derecha, sin tiempo.
+- [x] Tests, builds, goldens, capturas y docs actualizados.
+
+---
+
+## Tarjeta del tiempo real y menú de opciones (cerrado, ronda 16)
+
+### Pedido del usuario
+> «La tarjeta del tiempo ajústala mejor, también deberá funcionar con la app del tiempo del teléfono. Y hay que modificar el primer menú, al entrar en la app, más parecido al segundo para, poder activar y desactivar las opciones que nosotros deseemos.»
+
+### Evidencia
+- **Modelo (`IdleItem`):** nuevos campos con defaults para el hueco libre mientras no llega la app del tiempo: `greeting`, `feelsLikeC`, `highC`, `lowC`, `humidityPercent`, `windKmh`, `uvIndex`, `uvLabel`, `weatherSource`.
+- **`events/WeatherKit.kt` (puro):** `isWeatherSource` (tag de prueba `floating_island_weather_test`, paquetes conocidos de apps del tiempo —Google/Pixel, Nothing, Samsung, Xiaomi, OnePlus/OPPO, Huawei/Honor, vivo, Motorola, LG, Weather Channel, AccuWeather, shell de pruebas— o paquete/etiqueta con `weather/tiempo/meteo/wetter/clima/forecast/pronóstico`); `parse` extrae temperatura principal (evita H/L/feels/UV; convierte °F→°C), condición multilingüe → etiqueta inglesa + `WeatherTone`, `highC`/`lowC` (`High/Low/H:/L:/Máx/Mín` y rango `25°/15°`), sensación térmica, humedad, viento (km/h, mph, m/s → km/h), UV + etiqueta (Low/Moderate/High/Very high/Extreme) y ubicación (título, `in/en <lugar>` o segmento `·`/`|` sin dígitos); `applyToIdle` conserva la ubicación previa si la notificación no la trae; `greetingForHour`.
+- **`events/WeatherSource.kt` + `AppGraph`:** `feedWeather` se ejecuta en `onNotificationPosted` y sobre **todas** las notificaciones activas al conectar el listener (incluye ongoing/resumen que el grouper ignora), por lo que lee la notificación persistente de la app del tiempo; deduplica por firma, `weather: StateFlow`, `IslandEvent.WeatherChanged`, `LiveStatus` (temp/condición/ubicación/app). `openWeatherApp()` abre primero el paquete que suministró el clima y si no apps conocidas o cualquier app lanzable cuyo paquete/etiqueta mencione weather/tiempo/meteo/clima; `<queries>` en el manifest. Log `IslandWeather`.
+- **Overlay y Demo:** `WeatherChanged` → `WeatherKit.applyToIdle(idle, reading)` + `IslandIntent.Update(idle)`; `updateIdleClock` actualiza `greeting` con la hora real. `DemoState.syncWeather` + colector de `graph.weather`; `Live` gana fila **Weather** (lectura real + botón Open) y **Weather test** (3 presets Madrid 24° Partly cloudy / London 14° Rain / Reykjavík 2° Snow, permiso POST_NOTIFICATIONS); `IslandCallbacks.onOpenWeather` en chip del tiempo (si no hay app → pulso «No weather app found»).
+- **Tarjeta del tiempo (`IdleCard`):** rediseñada y adaptada a la condición (`WeatherTone`): paletas y glifos propios (Sunny con sol/halo, Partly cloudy/Cloudy/Rain/Storm/Snow/Fog con nubes, lluvia, copos o bandas de niebla), chip de tiempo clicable con icono + «temp condición» + icono de abrir app y píldora de fecha con fondo oscuro translúcido y borde; fila principal con reloj + rango **H/L** a la derecha (o temperatura grande + condición + «Feels like» en estilo Weather), saludo dinámico + ubicación, y tres estadísticas reales UV index / Wind / Humidity (valores `—` si faltan). Estilo Weather muestra «ubicación · via <app>». Sin animaciones (draw estático).
+- **Primer menú (Demo):** `DemoControls` deja la fila de chips de selección única y usa un `FlowRow` de **14 `ToggleChip`** (mismo lenguaje visual que el Lab, chips compactos 30 dp, 4 filas): cada opción (Music, Charging, Torch, Message, Record, Timer, Controls, Volume, Transfer, Barcode, Notes, Nav, Search, Idle) se activa/desactiva; `presentOptionKeys()` deriva de activo+cola y `DemoState.toggleOption` envía `Show`/`Remove` (multiactivo con prioridades y cola); Idle limpia el resto y enfoca Idle, o `Hide` si ya está activo; se conservan Expand/Pulse/Hide y Launch. `LiveControls` en `heightIn(260.dp)` + scroll vertical para no tapar tarjetas expandidas en pantallas de 640 dp.
+- **Tests:** `WeatherKitTest` (9 tests: parseo completo, °F/mph, español, ubicación genérica/segmento, tonos/etiquetas, rechazo de fuentes/no-tiempo, applyToIdle, UV/saludos/reconocimiento) → core **57** + app **42** = **99 unitarios**.
+- **Goldens/builds:** 24 goldens regenerados (`recordGoldens=true`) y verificados (`connectedDebugAndroidTest` OK); debug **21 256 055 B**; release R8 **1 465 603 B** (~1,47 MB, +16,8 KB).
+- **Verificación en emulador (API 34):**
+  - Menú inicial con chips on/off y Music activo → `63_demo_menu_options.png`; toggles múltiples: Charging+Torch activos y Music desactivado, píldora de Carga activa y cola → `64_demo_multi_toggle.png`; Idle como opción exclusiva.
+  - Notificación externa de clima `adb shell cmd notification post … com.android.shell`: «18° Clear · Madrid» y «24° Partly cloudy · Madrid» → logcat `IslandWeather: Weather updated from com.android.shell: …`; la tarjeta Idle del Demo se actualiza en vivo (24°, H27 L15, siente 25°, UV 5 Moderate, viento 11 km/h, humedad 48 %) → `65_demo_idle_weather.png`; en overlay accesibilidad (Home + tap en píldora Idle) la tarjeta muestra el clima real 18° Clear · Madrid, H21 L10, UV 3 Moderate, viento 7 km/h, humedad 52 % → `66_idle_weather_overlay.png`; tap en el chip del tiempo abrió la actividad del tiempo de Google del emulador (`com.google.android.googlequicksearchbox/.SearchActivity`); si no hay app → pulso «No weather app found».
+  - Live con fila Weather real + Weather test y preset de prueba (Madrid 24° Partly cloudy) → `67_live_weather.png`; logcat con presets Rain/Snow y render de la tarjeta de lluvia (14° Rain · London, H16 L9, UV 2 Low, viento 18, humedad 82 %) verificado.
+  - Nota: el teléfono físico `215e4698` no estaba conectado en esta ronda; verificación solo en `emulator-5554`.
+
+### Definición de Done (ronda 16) — todas las casillas cumplidas
+- [x] Tarjeta del tiempo rediseñada (temas por condición, H/L, sensación, estadísticas reales, chip para abrir la app).
+- [x] Funciona con la app del tiempo del teléfono vía su notificación (externa verificada en emulador) y abre la app del tiempo al tocarla; presets de prueba en Live.
+- [x] Primer menú del dock con opciones activables/desactivables al estilo del Lab (multiactivo + cola, Idle exclusivo).
+- [x] Tests (99), goldens (24), builds debug/release, capturas y docs actualizados.
+
+---
+
+## Píldora de carga persistente mientras el móvil está enchufado (cerrado, ronda 17)
+
+### Reporte del usuario
+> «Estoy cargando el móvil y no aparece la píldora de cargando.»
+
+### Causa y corrección
+- **Causa:** el overlay mostraba la píldora de Carga con el pulso «Charging · X%» pero `clearChargingIfDue()` la eliminaba ~3 s después (`chargingStageUntil`) aunque siguiera enchufado; al mirar el móvil más tarde solo se veía el Idle «hora | %» sin anillo.
+- **Persistencia:** eliminados `chargingStageUntil` y `clearChargingIfDue`; al enchufar se muestra la carga (`Show(charging)`) + pulso de alerta, y al terminar la alerta el reducer vuelve a `previous` = `ChargingItem`, que **permanece** como píldora compacta con anillo verde creciente (`percent/100`). Al desenchufar se elimina y aparece el pulso «Unplugged» → Idle.
+- **Concurrencia con otros eventos:** `showLive(item)` (media, notificación, torch, volumen) sustituye la píldora de carga activa con `Focus(item)` para que los eventos en vivo no queden encolados detrás de Carga (rank 20); durante una alerta quita el snapshot de carga y encola el evento. El colector de estado, si `charging.isCharging` y el estado cae a `Compact(Idle)` con cola vacía, restaura `Show(charging)`: al descartar una notificación/música o al ocultarse el HUD de volumen, **vuelve la píldora de carga** (nunca antes de un Hide manual ni al desenchufar).
+- **Ajuste de texto:** el porcentaje del ala de Carga pasa de 14 sp a **12 sp Bold** para que «100%» quepa en el ala de 34 dp (antes se recortaba a «10…», también en el golden `hole_pill_charging_ring_100`).
+- **Goldens:** 24 regenerados y verificados (`hole_pill_charging_ring_100.png` muestra «100%» completo).
+- **Verificación en emulador (API 34):** con batería simulada `usb 0` → Idle «2:07 \| 100%»; `usb 1` → alerta y a los 4,3 s píldora de Carga persistente con anillo completo «100%» → `68_charging_persistent.png`; notificación encima muestra su píldora y al desaparecer el listener vuelve la píldora de Carga con anillo.
+- **Verificación en teléfono real (Nothing A065, `215e4698`, enchufado por USB al 56 %):** instalada la build; overlay de accesibilidad sobre pantalla de bloqueo mostrando la **píldora de Carga persistente** «⚡ 56%» con el arco verde parcial (abierto por la izquierda al 56 %).
+- **Tests/builds:** 99 tests OK (57 + 42); 24 goldens OK; debug `21 256 055 B`; release R8 `1 465 603 B`.
+
+### Definición de Done (ronda 17) — todas las casillas cumplidas
+- [x] La píldora de Carga permanece visible mientras el móvil está enchufado (con anillo verde según %).
+- [x] Respeta notificaciones/música/HUD por encima y vuelve al desaparecer; se oculta al desenchufar.
+- [x] «100%» cabe en la píldora; goldens regenerados; builds, docs y captura actualizados.
+
+---
+
+## Acciones reales, deslizamiento, parpadeo y nueva página principal (cerrado, ronda 18)
+
+### Pedido del usuario
+> «Las acciones del widget no funcionan, ni parar canción adelantar retardar, etc, lo mismo pasa con la
+> linterna. También si hay varias píldoras activadas al mismo tiempo debo poder desplazarme entre ellas
+> deslizando la píldora lateralmente. Al abrir y cerrar muchas veces los widgets en las píldoras, la
+> píldora tiene un parpadeo que se ve en la barra de notificación parte izquierda que se ve mal.
+> Corrígele esto, haz pruebas exhaustivas y déjalo fino. También quiero que modifiques la ventana
+> principal y la hagas una página normal, con su sección de prueba donde nos llevará a la que abre
+> actualmente pero para hacer las demos. En la Main activity quiero que podamos elegir que píldoras
+> queremos usar, si queremos que funcione para carga, y que avise por carga completa, los batery etc.
+> Lo mismo para linterna, navegador, reproductor, etc. Si hay varios activos recuerda que podemos
+> deslizar entre ellos. También deben funcionar todas las funciones de los botones de las píldoras
+> compruébalo.»
+
+### Evidencia
+- **Acciones reales de música (`MediaSessionSource` + `AppGraph` + `IslandCallbacks`):** se guarda el
+  `MediaController` activo y se añaden `togglePlayPause`, `skipNext`, `skipPrevious`, `seekTo(posMs)`,
+  `toggleShuffle` y `cycleRepeat` (modos 0/1/2; el framework no expone setters de shuffle/repeat, así que
+  se reflejan localmente en `MediaSnapshot`/`MusicItem` con tint activo y `RepeatOne`). `AppGraph` expone
+  `mediaTogglePlayPause/mediaSkipNext/mediaSkipPrevious/mediaSeekTo/mediaToggleShuffle/mediaCycleRepeat`.
+  `MusicCard` conecta los 5 botones (antes Shuffle/Prev/Next/Repeat eran `onClick = {}`) y el slider
+  `onSeek`; overlay traduce `onSeek(fraction)` con la duración del ítem; Demo simula skip ±30/15 s y
+  toggles. `MediaChangeDetector` detecta cambios de shuffle/repeat. Nuevo `MediaTest` (MediaSession real
+  de este paquete con 3 pistas) + fila **Media test** en Live para verificar en emulador.
+- **Linterna real (`TorchSource` + `TorchKit` + `AppGraph`):** `TorchSource.setTorch(on, brightness)`
+  usa `turnOnTorchWithStrengthLevel` en API 33+ si el flash soporta niveles
+  (`FLASH_INFO_STRENGTH_MAXIMUM_LEVEL`, `TorchKit.strengthLevel/brightnessFor`) y `setTorchMode` como
+  base; devuelve el brillo real en el callback. `AppGraph.toggleTorch/setTorchBrightness` actualizan
+  `LiveStatus.torchBrightness` y emiten `TorchChanged(on, brightness)`; overlay conecta
+  `onPowerToggle`/`onBrightness` a la tarjeta y Quick controls (`onQuickAction`).
+- **Resto de botones:** `QuickActions.handle` (panel Internet, Bluetooth, DND, torch real) compartido
+  Demo/overlay; `QuickActions.launchShortcut` abre apps reales para App search (navegador vía
+  `CATEGORY_APP_BROWSER`/VIEW https, mapas, música, galería, notas con paquetes conocidos + `<queries>`);
+  overlay conecta recording (pausa/stop), timer (toggle/reset), transfer (pausa/cancelar), notes
+  (toggle), notificaciones (reply/acciones/read), volumen, tiempo y dismiss. Auditoría: sin `onClick = {}`
+  en `ui/island`.
+- **Deslizamiento entre píldoras:** `COMPACT_SWIPE_DP 42 → 30 dp` (más fácil, con desplazamiento vivo
+  ±18 dp y spring); `Cycle(Next/Previous)` ya rota activo+cola. Verificado en Demo (Music+Charging+Torch
+  → swipe izquierda cambia Charging→Torch) y en overlay real con varias notificaciones activas
+  (`GateApp · Shell` ↔ `Cat · 1 msg`, capturas 74/75).
+- **Parpadeo de la barra izquierda al abrir/cerrar:** causa reproducida con `screenrecord` (540×960):
+  al cambiar la ventana fallback Tight (140 dp centrada) ↔ Fullscreen (0,0), Android dibujaba durante un
+  frame el buffer Tight antiguo en el nuevo origen (0,0): la píldora aparecía unos ms sobre la parte
+  izquierda de la barra de estado (frame 20 del primer vídeo). Fix en `applyWindowMode`: si cambia el
+  modo, la vista se oculta (INVISIBLE) durante el frame de relayout y se vuelve a mostrar en `view.post`
+  tras `updateViewLayout`; ya no hay ningún frame con la píldora a la izquierda en el vídeo de 10 ciclos
+  seguidos (318 frames analizados, sin píxeles oscuros de píldora en la zona izquierda).
+- **Nueva página principal (`ui/home/HomeScreen.kt` + `MainActivity`):** al abrir la app se muestra una
+  página Material normal (sin fondo de móvil simulado) con cabecera, tarjeta de estado del overlay
+  (activar/detener, accesos a Accesibilidad y Notificaciones) y switches persistidos en DataStore:
+  **Píldora de carga**, **Aviso de carga completa**, **Aviso de batería baja**, **Reproductor/música**,
+  **Linterna**, **Notificaciones**, **Volumen**, **Tiempo**, **Navegador** y **Navegación**. Sección
+  **PRUEBAS** con tarjeta «Abrir pantalla de pruebas» que abre el `DemoScreen` actual (Demo/Lab/Live) con
+  flecha de volver en el dock y `BackHandler`; botón a los ajustes de apariencia/cámara/overlay.
+- **Gating en overlay (`PillPolicy` + `BatteryAlertTracker` + `IslandOverlaySession`):** `pruneDisabled`
+  retira píldoras activas/en cola al apagar un switch y `applySettings` re-emite fuentes (`graph.resync`)
+  al encenderlos; `handleRealEvent` ignora media/notificaciones/torch/volumen/tiempo desactivados;
+  navegador y navegación filtran notificaciones por paquete (`NotificationCategory`). `BatteryAlertTracker`
+  dispara **Fully charged** una vez al 100 % (re-armado al bajar de 100 o desenchufar) y **Low battery ·
+  X%** una vez al cruzar ≤15 % sin enchufar (re-armado >20 % o enchufar), cada uno con su switch; el
+  pulso de carga completa tiene prioridad sobre el de enchufado si ya está al 100 %.
+- **Tests:** `PillPolicyTest` (4), `BatteryAlertKitTest` (5), `TorchKitTest` (2),
+  `MediaChangeDetectorTest` (+1 shuffle/repeat), `IslandSettingsTest` (defaults de los 10 switches) →
+  core **57** + app **54** = **111 unitarios**; 24 goldens verificados sin cambios.
+- **Verificación en emulador (API 34):**
+  - Home inicial (`69_home_main.png`) y switches (`70_home_features.png`); persistencia de toggles tras
+    force-stop; abrir demo desde la tarjeta y volver con flecha (`71_demo_from_home.png`).
+  - Media test real: logcat `IslandMedia` `onPause`, `onSkipToNext -> Skyline`, `onSkipToPrevious ->
+    Midnight Drive`, `onSeekTo 140649 ms`, `onPlay`; tarjeta real en overlay (`72_media_card_overlay.png`)
+    y estados shuffle/repeat activos + RepeatOne (`73_media_controls_active.png`).
+  - Overlay con varias notificaciones activas: swipe cambia `GateApp · Shell` (`74_pill_swipe_a.png`) →
+    `Cat · 1 msg` (`75_pill_swipe_b.png`).
+  - Carga desactivada + enchufar al 100 %: sin píldora de carga y pulso **✓ Fully charged**
+    (`76_full_charge_alert.png`); batería baja 20→14 % sin enchufar: pulso **Low battery · 14%**
+    (`77_low_battery_alert.png`); reactivar carga enchufado hace aparecer la píldora al 50 %; con
+    Notificaciones desactivada una notificación shell se ignora y la píldora de carga permanece.
+  - Grabación de 10 ciclos abrir/cerrar: sin frame de píldora en la zona izquierda.
+- **Builds:** debug **21 256 114 B**; release R8 **1 482 139 B** (~1,48 MB).
+- **Limitación de entorno:** el teléfono físico `215e4698` no estaba conectado en esta ronda; el
+  emulador no tiene flash físico (la ruta real de linterna queda cubierta por `TorchKitTest` y el código
+  de `TorchSource`/`AppGraph`/callbacks, pendiente de prueba en hardware). Shuffle/Repeat son toggles
+  locales de UI porque `MediaController.TransportControls` no ofrece setters; play/pausa,
+  anterior/siguiente y seek sí actúan sobre la sesión real.
+
+### Definición de Done (ronda 18) — todas las casillas cumplidas
+- [x] Acciones reales de música (play/pausa, anterior, siguiente, seek, shuffle/repeat visuales) y
+      linterna (interruptor + brillo) conectadas en overlay; resto de botones de tarjetas cableados.
+- [x] Deslizamiento lateral entre píldoras activas verificado en Demo y overlay.
+- [x] Parpadeo de la píldora sobre la parte izquierda de la barra eliminado y verificado por vídeo.
+- [x] Página principal normal con sección de pruebas que abre la pantalla Demo actual y vuelta.
+- [x] Switches de píldoras/avisos persistentes con gating real, aviso de carga completa y batería baja.
+- [x] 111 tests unitarios + 24 goldens OK; builds debug/release; capturas 69–77 y docs actualizados.
+
+---
+
+## Ronda 28 - WhatsApp: mensajes y llamadas VoIP (cerrado)
+
+### Pedido del usuario
+> "Agregar mensajes WhatsApp, y sus llamadas"
+
+### Implementación
+- **Identidad y parsing puro (`WhatsAppKit`):** reconoce `com.whatsapp` y `com.whatsapp.w4b` (más las
+  etiquetas de prueba internas `floating_island_whatsapp_message_test` / `..._call_test`, que se
+  virtualizan al paquete `com.whatsapp` para recorrer el camino real). Clasifica acciones de llamada
+  (Answer/Contestar, Decline/Rechazar, Hang up/Colgar, Mute/Silenciar, Unmute/Quitar silencio) y decide
+  si una notificación es llamada (CallStyle, categoría call, fullScreenIntent, acciones de llamada; una
+  notificación de mensaje con RemoteInput Reply nunca se confunde con llamada). Extrae remitente/vista
+  previa de `MessagingStyle`.
+- **Mensajes (`AppGraph.mapNotification`):** el paquete virtual `com.whatsapp` lee
+  `android.conversationTitle` y `android.messages` (`sender_person`/`sender`/`text`) directamente de los
+  extras; etiqueta "WhatsApp"/"WhatsApp Business", acento `#25D366`, agrupa por app y conserva el flujo
+  de acciones `ReplyKit`: la acción Reply con RemoteInput abre `ReplyActivity` y entrega el resultado por
+  PendingIntent. Las notificaciones ongoing/resumen de transporte siguen filtradas para mensajes.
+- **Llamadas VoIP (`AppGraph.handleWhatsAppCall`):** se procesan antes de los filtros genéricos (por eso
+  las llamadas ongoing de WhatsApp no se pierden). Parsea `Notification.CallStyle`
+  (`android.callType`: 1 entrante / 2 en curso, `android.callPerson`, `android.callIsVideo`), texto,
+  etiquetas y PendingIntents de las acciones; mantiene estado propio con clave `call:whatsapp`, reloj de
+  1 s, transición timbre→activa conservando el inicio, y se limpia al desaparecer la notificación o
+  desconectarse el listener. Convive con la llamada telefónica (`call`) sin pisarla; `LiveStatus` prefiere
+  la llamada GSM mientras ambas están activas. `answerCall/endCall/toggleCallMute` enrutan por clave:
+  llamada GSM vía `TelecomManager`, WhatsApp vía los PendingIntent de la notificación (con estado
+  optimista para responder / colgar / alternar mute).
+- **UI:** `CallItem` gana `origin`, `isVideo`, `canMute`; `CallCard` usa identidad verde WhatsApp,
+  glifo de vídeo, subtítulo "Incoming/Ongoing WhatsApp [video] call" y oculta Mute si la notificación no
+  lo ofrece; `CallPill`/con hueco muestran glifo de vídeo y "WhatsApp"/"WA" al sonar; `IslandStack`
+  resume origen/estado; `HomeScreen` añade switches persistidos "Mensajes de WhatsApp" y "Llamadas de
+  WhatsApp" (`whatsappMessagesEnabled` / `whatsappCallsEnabled`); `PillPolicy` filtra ambos y
+  `IslandOverlaySession` poda/re-sincroniza al cambiarlos. Live añade filas **WhatsApp message test**
+  (Reply/Again) y **WhatsApp call test** (Voice/Video).
+- **Helper de prueba (`WhatsAppTest` + `WhatsAppTestReceiver`):** notificación MessagingStyle con
+  RemoteInput Reply y "Mark as read"; llamada entrante `CallStyle` con Answer/Decline, que al responder
+  publica una llamada en curso con Hang up/Mute (alterna Mute↔Unmute); todo por PendingIntent reales.
+  `CallStyle` exige servicio en primer plano, job o `fullScreenIntent`: se añade
+  `USE_FULL_SCREEN_INTENT` y, si el sistema rechaza `CallStyle` (permiso no concedido), se publica la
+  variante categoría call con las mismas acciones (log `IslandWhatsApp`).
+
+### Verificación (emulador API 34 `opentv_phone`, build final)
+- **Mensajes:** `WhatsAppTest.postMessage` → log `IslandOverlay state Compact/Alert(Lucía · WhatsApp)` y
+  notificación `tag=floating_island_whatsapp_message_test`; abrir la píldora → tarjeta verde con
+  remitente/mensaje y botones Reply / Mark as read (`112`); Reply abre `ReplyActivity` ("Reply to Lucía",
+  WhatsApp) (`113`); al enviar, log `IslandWhatsApp: RemoteInput reply received: "On the way"
+  (results=true)`, la notificación se cancela y el overlay pulsa "Reply sent"; Live muestra
+  `Reply received: "On the way"` y botón Again (`121`).
+- **Llamada de voz:** Voice → `android.template=...$CallStyle`, `callType=1`,
+  `callPerson`, `callIsVideo=false`; overlay `Alert(WhatsApp call · Lucía, previous=call:whatsapp)` →
+  `Compact(active=call:whatsapp)` → expandir `Expanded(active=call:whatsapp)` (`114`, `115`);
+  **Answer** → `IslandWhatsApp: Call action: Answer`, la notificación pasa a `callType=2` y la tarjeta a
+  llamada en curso con tiempo (`116`); **Mute/Unmute** → `Call action: Mute toggle` (`117`); **Hang up**
+  → `Call action: Hang up`, notificación eliminada y overlay vuelve a `Compact(active=idle)`.
+- **Vídeo:** Video → `callIsVideo=true`, `Alert(WhatsApp call · Diego)` (`118`), tarjeta con subtítulo y
+  glifo de vídeo (`119`); **Decline** → `Call action: Decline` y vuelta a idle.
+- **Switches:** en Home los dos switches nuevos aparecen y persisten (`110`); apagar/encender
+  "Mensajes de WhatsApp" refleja `checked=false/true` en la UI y dispara poda/resync.
+- **Builds/tests:** 63 tests core + 71 app = **134 unitarios** OK (`WhatsAppKitTest` 10,
+  `PillPolicyTest` +1, `WhatsAppCallItemTest` 1); **55 goldens** OK; debug **21 256 114 B**, release R8
+  **1 547 891 B**. Capturas `110`-`121` en `docs/screenshots/`.
+- **Limitación:** el emulador no tiene WhatsApp instalado; el camino real se ejercita con las
+  notificaciones de prueba etiquetadas (mismo parser/acciones) y tests puros. Queda pendiente probar con
+  una llamada/mensaje real de WhatsApp en el Nothing A065 cuando esté conectado.
+
+### Definición de Done - todas las casillas cumplidas
+- [x] Mensajes de WhatsApp / Business con identidad, remitente/mensaje y respuesta inline real.
+- [x] Llamadas VoIP de WhatsApp (voz/vídeo) con píldora/tarjeta y Responder/Rechazar/Colgar/Silenciar reales.
+- [x] Switches en Home, gating y convivencia con llamada telefónica.
+- [x] Tests, builds, verificación en emulador con capturas/logcat y docs actualizadas.
+
+---
+
+## Punto activo: N6 - Onboarding guiado de permisos (propuesta, pendiente de «Adelante»)
+
+### Propuesta de alcance
+1. **Checklist de permisos con estado real:** pantalla/tarjeta de bienvenida (primera apertura) y
+   sección en Live con los tres accesos clave y su estado en vivo: (1) overlay de accesibilidad
+   (por encima de la barra de estado), (2) acceso a notificaciones, (3) permiso de notificaciones
+   (API 33+), cada uno con botón directo al ajuste correspondiente y detección al volver.
+2. **Flujo:** onboarding breve (1-2 pasos, con opción "Skip") que explique para qué sirve cada permiso;
+   el botón "Launch floating island over apps" y Live reutilizan el mismo estado, y al completar los
+   tres pasos se ofrece "Launch overlay".
+3. **Tests y verificación:** lógica pura del checklist (qué falta / siguiente paso / todo listo) en
+   tests unitarios; verificación en emulador con datos limpios y permisos revocados, completando los
+   pasos hasta ver el overlay sobre la barra de estado; capturas nuevas.
+
+### Definición de Done (N6)
+- [ ] Onboarding/checklist con estado real de permisos y accesos directos; primera apertura guiada.
+- [ ] Tests + builds + capturas + docs actualizadas.
+
+---
+
+## P4 — Paridad de sistema (Accessibility overlay, lock screen, rotación) (cerrado, ronda 7)
+
+### Pedido del usuario
+> «P4 ahora» (continuar con el siguiente punto del contrato).
+
+### Evidencia
+- **Tests:** `:island-core:test` **52** + `:app:testDebugUnitTest` **20** → **72 tests, 0 fallos** (se amplió
+  `IslandSettingsTest` con `overlayEngine`).
+- **Builds:** `assembleDebug` OK e instalado; `assembleRelease` OK → `app-release-unsigned.apk`
+  **1 276 107 B** (~1,28 MB).
+- **Implementación:**
+  - `IslandOverlaySession` (sesión compartida: coordinador, controlador, ComposeView, batería/reloj,
+    eventos, ajustes y ventana). `IslandOverlayService` quedó como envoltorio fino del motor System.
+  - `IslandAccessibilityService` (`TYPE_ACCESSIBILITY_OVERLAY`, `FLAG_SHOW_WHEN_LOCKED`, flags
+    `NOT_FOCUSABLE | NOT_TOUCH_MODAL | LAYOUT_IN_SCREEN | LAYOUT_NO_LIMITS | HARDWARE_ACCELERATED`),
+    declarado con `BIND_ACCESSIBILITY_SERVICE` + `res/xml/island_accessibility_service.xml`
+    (`canRetrieveWindowContent=false`). `OverlayState` gestiona `accessibilityRunning`,
+    `accessibilityOverlayEnabled`, `isAccessibilityEnabled`, `useAccessibility`, `start/stop`.
+  - Ajustes: `OverlayEngine` (Auto · System overlay · Accessibility) persistido en DataStore; sección
+    OVERLAY en el sheet con chips, estado “Accessibility overlay detected · in use” y botón Enable que
+    abre `Settings.ACTION_ACCESSIBILITY_SETTINGS`.
+  - Región táctil: se intenta `ViewTreeObserver$OnComputeInternalInsetsListener` por reflexión
+    (`TOUCHABLE_INSETS_REGION`, rect del pill en compacto/alerta, pantalla completa en Expanded/Dismissing,
+    vacío en Hidden). En API 34 con targetSdk 35 el campo `touchableRegion` está en la lista hidden-API
+    `max-target-r` → **denied** (log: `Accessing hidden field …touchableRegion… (max-target-r, reflection,
+    denied)`); la sesión registra `touchable region installed=false (windowType=2032)` y usa el **fallback
+    Tight/Fullscreen** (igual que el overlay de sistema pero con tipo accesibilidad).
+  - Rotación: `onConfigurationChanged` → `session.onConfigurationChanged()` recalcula métricas/cutout y
+    re-aplica layout/región; `IslandStage` se recompone con el nuevo `screenWidthDp`.
+- **Verificación en emulador (API 34):**
+  - Servicio habilitado con `settings put secure enabled_accessibility_services
+    com.floatingisland.app/com.floatingisland.app.overlay.IslandAccessibilityService` +
+    `accessibility_enabled 1`; conexión confirmada en logcat (`windowType=2032`).
+  - Overlay sobre el launcher (pill Idle “10:52 22°”) → `30_accessibility_overlay_home.png`.
+  - **Pass-through**: tap en Chrome del launcher (fuera del pill) abre Chrome
+    (`mCurrentFocus=…FirstRunActivity`), con la isla visible encima → `31_accessibility_passthrough.png`;
+    pill expandido (Idle Weather) sobre Chrome → `31b_accessibility_expanded_chrome.png`; tap fuera
+    colapsa (`p4_collapsed_chrome`).
+  - **Lock screen**: PIN 1234 temporal + pantalla apagada/encendida → isla visible sobre el keyguard
+    (`mDreamingLockscreen=true`) → `32_accessibility_lockscreen.png`. PIN eliminado después.
+  - **Rotación**: `user_rotation 1` → Chrome en landscape con la isla recolocada arriba centro →
+    `33_accessibility_landscape.png`; restaurado a portrait.
+  - **Ajustes**: `29_accessibility_settings.png` (OVERLAY · Auto seleccionado · “Accessibility overlay
+    detected · in use”).
+  - **Stop/Start**: botón del dock activo (`34_app_overlay_active.png`); tap → Home sin overlay
+    (`p4_stopped_home`); volver, tap, Home → overlay de vuelta (`p4_restarted_home`).
+  - **Regresión motor System**: con accesibilidad desactivada, overlay de sistema (FGS
+    `TYPE_APPLICATION_OVERLAY`) muestra el pill Idle con normalidad (`34b_system_overlay_regression.png`).
+  - Bug corregido en el bucle: `OverlayState.stop()` ponía `accessibilityOverlayEnabled=false` siempre,
+    dejando suspendido el futuro overlay de accesibilidad tras parar el de sistema → ahora solo lo
+    suspende si la accesibilidad es el backend en uso.
+- **Nuevo punto:** **N17** (limitación hidden API de `touchableRegion`; probar plegables en hardware).
+
+### Definición de Done — todas las casillas cumplidas
+- [x] `:island-core:test` (52) + `:app:testDebugUnitTest` (20) en verde.
+- [x] `assembleDebug` + `assembleRelease` OK; instalado en `opentv_phone`.
+- [x] Overlay por accesibilidad visible sobre el launcher y toques fuera del pill pasan a la app de abajo
+      (Chrome abierto con captura; fallback Tight documentado por bloqueo hidden API).
+- [x] Keyguard y rotación verificados con capturas.
+- [x] Overlay de sistema (motor System) sin regresiones tras el refactor.
+- [x] Docs y `workflow_state.md` actualizados.
+
+---
+
+## P3 — Ajustes (Material 3 + DataStore) y Quick controls reales (cerrado, ronda 6)
+
+### Pedido del usuario
+> «Adelante» (continuar con el siguiente punto del contrato: P3).
+
+### Evidencia
+- **Tests:** `:island-core:test` **52** + `:app:testDebugUnitTest` **20** (15 previos + 5 `IslandSettingsTest`)
+  → **72 tests, 0 fallos**.
+- **Builds:** `assembleDebug` OK e instalado; `assembleRelease` OK → `app-release-unsigned.apk`
+  **1 274 267 B** (~1,27 MB; +~0,27 MB por DataStore).
+- **Capturas:** `25_settings_sheet.png` (sheet Material 3 con dynamic color ON), `25b_settings_behaviour.png`
+  (sección Behaviour: auto-colapso ON, delay 7 s, hápticos, system panels; acentos violeta),
+  `26_settings_applied.png` (Idle en estilo **Weather** — hero 22° Clear + stats —, isla desplazada 16 dp,
+  dock en paleta **Violet**), `27_settings_persisted.png` (tras `force-stop` + relanzar: Dynamic color OFF,
+  Violet y Weather seleccionados, 16 dp), `28_quick_controls_panel.png` (panel **Internet** real de Android
+  abierto desde el tile Wi‑Fi: T‑Mobile / Wi‑Fi / AndroidWifi conectado), `28b_quick_controls_torch.png`
+  (tile Torch en ámbar + Live tab “Flashlight On · detected by the camera service”).
+- **Verificación:**
+  - Tocar chip Violet → `MaterialTheme` y `LocalIslandPalette` cambian en vivo (botones del dock, switches,
+    chips y slider pasan a violeta); `DataStore` escribe `files/datastore/island_settings.preferences_pb`.
+  - Idle `Weather` + offset 16 dp aplicados al instante.
+  - `force-stop` + relanzar → ajustes persistidos (captura 27).
+  - Tile Wi‑Fi → `Settings.Panel.ACTION_INTERNET_CONNECTIVITY` abre el panel de Internet del sistema.
+  - Tile Torch → `CameraManager.setTorchMode` real: logcat `CameraService: Torch for camera id 1 turned on
+    for client PID …` y `TorchCallback` actualiza Live a **On**.
+  - Auto-colapso (7 s) activado desde ajustes: al volver del panel del sistema la tarjeta ya estaba
+    colapsada al pill (observado en la verificación).
+- **Nuevos puntos:** N14 (colores por tarjeta individuales), N15 (tema claro), N16 (orden libre/múltiples
+  widgets idle). También se documentó que el `dynamicColor` por defecto es `true` en API ≥ 31 (Material You).
+
+### Definición de Done — todas las casillas cumplidas
+- [x] `:island-core:test` (52) + `:app:testDebugUnitTest` (20) en verde.
+- [x] `assembleDebug` + `assembleRelease` OK; instalado en `opentv_phone`.
+- [x] Ajustes aplicados en vivo y persistidos tras force-stop; capturas 25–28.
+- [x] Quick controls: torch real y panel de Internet abiertos desde un tile.
+- [x] Overlay sigue funcionando y respeta `animationSpeed`, `autoCollapseEnabled/Seconds`, `hapticsEnabled`
+      e `idleWidget` (vía `LocalIslandSettings`).
+- [x] Docs y `workflow_state.md` actualizados.
+
+---
+
+## P2.2 — Pila + Barcode, Notes, Navigation y App search (cerrado, ronda 5)
+
+### Pedido del usuario
+> «Adelante» (continuar con el siguiente punto del contrato: P2.2).
+
+### Evidencia
+- **Tests:** `:island-core:test` **52** (34 reducer + 5 motion + 5 `NewCardsTest` + 8 `P22Test`) y
+  `:app:testDebugUnitTest` **15** → **67 tests, 0 fallos**.
+- **Builds:** `assembleDebug` OK e instalado; `assembleRelease` OK → `app-release-unsigned.apk` **1 002 864 B**
+  (~1,0 MB).
+- **Capturas:** `20_stack.png` (Charging + 2 mini-tarjetas: Midnight Drive y Cat),
+  `20b_stack_promoted.png` (tras tocar la mini-tarjeta de música: Music activa + Charging + Cat),
+  `21_barcode.png` (tira vectorial + `ISL 2026 0042 7` + Gate B12), `22_notes.png` / `22b_notes_toggled.png`
+  (panel menta; Butter pasa a hecho → 3/4), `23_navigation.png` (350 m · Turn right · Av. de la Constitución ·
+  12:48 · barra), `24_app_search.png` (bo| + Music/Maps/Photos/Notes/Browser), `24b_search_launch.png`
+  (pulso “Opening Music…”).
+- **Interacciones verificadas por adb:**
+  - Lab → Stack → pila de 3 tarjetas; tocar la mini-tarjeta de música la promueve al frente
+    (`PromoteQueued(0)` → `Expanded(music, [charging, notification])`).
+  - Swipe arriba sobre la pila → colapsa a pill compacto (`p22_stack_collapsed`).
+  - Nota Butter tocada → check + tachado + contador 3/4.
+  - Nav → botón ✕ → `DismissActive` → Idle.
+  - App search → tap en Music → pulso “Opening Music…”.
+- **Ajustes del bucle:** la primera versión de la pila (mini-tarjetas de 56 dp, gap 8 dp) solapaba el dock
+  de Lab (~11 dp) → se redujo a 46 dp/gap 6 dp (extra = 6 + 46·n + 6·(n−1) + 6) y se eliminó la fila de
+  etiquetas 0/1 del slider del Lab; ahora la pila de 3 tarjetas termina ~33 dp por encima del dock.
+  Tests iniciales con expectativas erróneas (`shortCode` = últimos 4 alfanuméricos → `0427`; `doneCount` no
+  cambia al añadir una nota sin marcar) → corregidos antes de continuar.
+
+### Descubrimientos / nuevos puntos
+- **N13**: App search y quick launch son demo (query/cursor y chips estáticos); para abrir apps reales hace
+  falta `PackageManager` (visibilidad de paquetes), intents de lanzamiento y un campo de texto real
+  (IME/foco en overlay → enlaza con N1).
+- El chip row con 14 chips sigue funcionando con scroll + `BringIntoView`; para documentos se usan capturas
+  con el chip seleccionado ya desplazado a la vista.
+
+### Definición de Done — todas las casillas cumplidas
+- [x] `:island-core:test` (52) + `:app:testDebugUnitTest` (15) en verde (nuevos tests incluidos).
+- [x] `assembleDebug` + `assembleRelease` OK; instalado en `opentv_phone`.
+- [x] Capturas de las 5 novedades; interacciones comprobadas por adb (promover mini-tarjeta, colapsar pila,
+      toggle de nota, cerrar navegación, tap en app → pulso).
+- [x] Sin regresiones visuales/funcionales en Demo, Lab, Live, overlay y notificaciones reales.
+- [x] Docs y `workflow_state.md` actualizados.
+
+### Alcance acordado para P2.2
+1. **Pila de tarjetas múltiple**: en `Expanded` con cola no vacía, debajo de la tarjeta activa se muestran
+   hasta 2 mini-tarjetas apiladas (56 dp, radio 24 dp, gap 8 dp, inset 8 dp). El shell crece con
+   `stackExtra = 16 + n×56 + (n−1)×8` dp animado con el spring de expansión. Nueva intención
+   `PromoteQueued(index)` + reduce: al tocar una mini-tarjeta pasa a activa, la antigua activa queda al
+   frente de la cola; índices inválidos no hacen nada; el colapso anima `stackExtra → 0`. En el Lab:
+   botones **Replay · Queue · Stack** (nuevo `DemoState.stackDemo()`).
+2. **Barcode/QR card** (`BarcodeItem`, rank 27, compacto 98 dp, altura 164): pill con burbuja QrCode2 +
+   últimos 4 caracteres; tarjeta con título/subtítulo, badge de puerta y tira clara con código de barras
+   vectorial determinista dibujado en `Canvas` + código legible.
+3. **Widget Notes/checklist** (`NotesItem` + `NoteEntry`, rank 55, compacto 92, altura 212): pill con
+   checklist + `hechos/total`; tarjeta con panel interior menta claro (Material You widget) y filas
+   tocables que alternan `done` (`onNoteToggle(index)`), texto tachado y contador.
+4. **Navegación** (`NavigationItem`, rank 10, compacto 100, altura 152): pill con burbuja TurnRight +
+   distancia; tarjeta “350 m · Turn right onto Av. de la Constitución”, ETA/hora, barra de progreso
+   cielo→menta→violeta y distancia/tiempo restantes; ticker del demo avanza `progress`/km.
+5. **App search / quick launch** (`AppShortcut` + `AppSearchItem`, rank 56, compacto 96, altura 176):
+   pill Search + “Search”; tarjeta con campo de búsqueda con cursor parpadeante, chips circulares de apps
+   (Music, Maps, Photos, Notes, Browser) con iconos sobre degradado tonal; tap → `onAppLaunch(id)` →
+   pulso “Opening …”.
+6. **Integración**: `IslandIntent.PromoteQueued`, `IslandCallbacks.onNoteToggle/onAppLaunch`, chips nuevos
+   en la fila (Barcode, Notes, Nav, Search), `DemoState` con los cuatro items + `stackDemo()`, iconos y
+   helpers en `IslandStack.kt`/`IslandCardsExtra.kt`.
+7. **Tests nuevos** (`:island-core`): prioridades/geometría de los nuevos items, `BarcodeItem.shortCode`,
+   `NotesItem.doneCount`, reducer de `PromoteQueued` (reordenación, índices inválidos, fuera de Expanded),
+   `IslandDimens.stackExtraHeight`.
+8. **Docs y capturas**: README, `MOTION_SPEC.md`, `ITERATION_LOG.md` (ronda 10), `workflow_state.md`;
+   capturas `20_stack.png`, `21_barcode.png`, `22_notes.png`, `23_navigation.png`, `24_app_search.png`.
+
+### Definición de Done (P2.2)
+- [x] `:island-core:test` + `:app:testDebugUnitTest` en verde (nuevos tests incluidos).
+- [x] `assembleDebug` + `assembleRelease` OK; instalado en `opentv_phone`.
+- [x] Capturas de las 5 novedades; interacciones comprobadas por adb: tocar mini-tarjeta promueve,
+      toggle de nota actualiza contador, tap en app lanza pulso, colapso con pila vuelve a pill.
+- [x] Sin regresiones visuales/funcionales en Demo, Lab, Live, overlay y notificaciones reales.
+- [x] Docs y `workflow_state.md` actualizados.
+
+---
+
+## P1 — Fuentes de eventos reales (cerrado, ronda 3)
+
+- **Tests:** core 39 + app 15 = **54** en verde (`NotificationGrouperTest` 9, `MediaChangeDetectorTest` 6).
+- **Evidencia:** `docs/screenshots/15_live_tab.png` (Granted · listener connected), `16b_overlay_real_pulse.png`
+  (pulso real `Cat · Shell`), `16_overlay_real_notification.png` (tarjeta real agrupada `Cat · Shell · 2`
+  con `Dismiss`). `cmd notification post` → NLS → AppGraph → overlay verificado; `Dismiss` ejecuta
+  `cancelNotification` y `dumpsys notification` deja de listar `com.android.shell`. Batería: pulso
+  `Charging · 100%` → tarjeta transitoria (~4,2 s) → Idle con hora real.
+- **Bugs corregidos:** auto-limpieza de carga (desfase de 350 ms), Idle con hora de demo tras Dismiss
+  (`updateIdleClock` en `Compact(Idle)`), prioridad de `EXTRA_BIG_TEXT`, comillas en `cmd notification post`.
+
+---
+
+## P2.1 — Quick controls, Volume y Transfer (cerrado, ronda 4)
+
+### Evidencia
+- **Tests:** `:island-core:test` **44** (34 reducer + 5 motion + 5 `NewCardsTest`) y
+  `:app:testDebugUnitTest` **15** → **59 tests, 0 fallos**.
+- **Builds:** `assembleDebug` OK e instalado; `assembleRelease` OK → `app-release-unsigned.apk` **986 480 B**
+  (~0,99 MB).
+- **Capturas:** `17_quick_controls.png` (grid 3×2, 3 activos: Wi-Fi, Bluetooth, Torch en ámbar),
+  `18_volume.png` (65 %, wave slider, mute), `18b_volume_muted.png` (“Muted”, baseline atenuada, botón mute
+  ámbar), `19_transfer.png` (“Downloading”, 68 %, 3.3 MB/s · 53 s left, barra degradada menta→cielo→violeta),
+  `19b_transfer_paused.png` (“Paused”, botón play, barra al 55 %).
+- **Interacciones verificadas por adb:**
+  - Tap en tile Torch → pasa de 2 a 3 activos y el tile se tiñe de ámbar (captura `17`).
+  - Transfer: pausa → “Paused”/play/barra atenuada; cerrar (×) → `Remove("transfer")` → cae a Idle (captura
+    `p2_transfer_cancelled`).
+  - Volume: mute → “Muted” y onda gris; `onVolumeChange` reanuda y desmutea.
+- **Tokens nuevos:** `VolumeItem` rank 24 · `QuickControlsItem` rank 26 · `TransferItem` rank 40 (41 si
+  pausado/completado); compactos 96 / 92 / 104 dp; alturas 156 / 196 / 148 dp.
+
+### Descubrimientos / nuevos puntos
+- **N11**: los toggles de Quick controls son estado de demo; un toggle real necesita `Settings.Panel`
+  (Internet, etc.) o APIs privilegiadas. Se abordará en P3/P4.
+- **N12**: Volume es demo; leer el volumen del sistema con `AudioManager`/receiver y reflejar teclas físicas
+  queda para una ronda de fuentes reales.
+- El chip row ya tiene 10 chips; funciona con scroll + `BringIntoView` del seleccionado (sin cambios de
+  layout necesarios).
+
+### Definición de Done — todas las casillas cumplidas
+- [x] `:island-core:test` (44) y `:app:testDebugUnitTest` (15) en verde.
+- [x] `assembleDebug` + `assembleRelease` OK; instalado en `opentv_phone`.
+- [x] Las 3 tarjetas y sus pills verificadas con captura; interacciones reales (toggle, mute, pausa,
+      cancelar) comprobadas por adb.
+- [x] Sin regresiones en P0/P1 (Demo, Lab, Live, overlay y notificaciones reales siguen funcionando).
+- [x] Docs (`README.md`, `docs/MOTION_SPEC.md`, `docs/ITERATION_LOG.md`) y este archivo actualizados.
+
+---
+
+## Puntos restantes (detalle)
+
+### P2.2 — Siguiente: pila y más widgets
+- **Pila de tarjetas múltiple** en `Expanded` (mostrar active + siguientes de la cola como mini-tarjetas
+  apiladas; reutiliza cola + `Dismissing`, geometría animada por número de tarjetas).
+- **Barcode/QR card** (dibujo vectorial propio + etiqueta), **widget Notes/checklist** (toggles de items),
+  **App search / quick launch** (búsqueda con `PackageManager` + chips de apps), **navegación** (próximo giro,
+  distancia, ETA).
+- Criterio: capturas por tarjeta/pila; sin romper prioridades, cola ni geometría; tests de tropezo de
+  dimensiones/prioridades.
+
+### P3 — Ajustes
+- Pantalla de ajustes Material 3 con DataStore: color dinámico Material You, color por tarjeta, orden de
+  widgets idle, auto-colapso por tipo, hápticos, tamaño/posición del pill, radio, velocidad de animación,
+  y toggles reales de Quick controls (Settings.Panel).
+- Criterio: cambios aplicados en vivo en Demo y overlay sin reiniciar; persistencia verificada.
+
+### P4 — Paridad de sistema
+- Evaluar `AccessibilityService` + `TYPE_ACCESSIBILITY_OVERLAY` para cubrir status bar, lock screen y modo
+  inmersivo; rotación/plegables; `OnComputeInternalInsets` para región táctil; disclosure de accesibilidad.
+- Criterio: isla visible sobre status bar/lock screen en emulador; toques fuera de la isla pasan a la app.
+
+### P5 — Calidad y rendimiento
+- Baseline Profile, Macrobenchmark, golden screenshots (Roborazzi/Paparazzi), medición 60/120 fps con
+  `tools/analyze_transition.py`.
+
+### Nuevos puntos
+- **N1 Reply inline real** (RemoteInput + teclado en overlay o pantalla de respuesta rápida).
+- **N2 Reglas de notificación** (DND, filtros por app, cooldown, TTL).
+- **N3 Resiliencia** (persistencia de cola/ajustes, re-sync completo).
+- **N4 i18n** ES/EN.
+- **N5 DataStore** (con P3).
+- **N6 Onboarding** guiado de permisos.
+- **N7 Verificación con hardware real** (música, linterna, grabación).
+- **N8 Limpieza de cola de notificaciones** al volver la app a primer plano / TTL.
+- **N9 Acciones RemoteInput** filtradas hasta N1.
+- **N10 Media real en emulador** no verificable visualmente (sin reproductor con MediaSession).
+- **N11 Quick controls reales** (Settings.Panel / APIs de sistema).
+- **N12 Volumen real** (AudioManager / teclas físicas).
+
+---
+
+## Registro de ejecución
+
+| Ronda | Punto | Pedido (contrato) | Hecho | Verificación | Estado |
+|---|---|---|---|---|---|
+| 1 | P0 | Réplica Material Capsules en Kotlin, eficiente, en bucle, digna de premio | Núcleo puro + 39 tests, renderer, 7 tarjetas, gestos, Lab, overlay batería/reloj, docs, release 954 KB | Tests OK, APK debug/release, capturas 01–14, overlay en launcher | Hecho |
+| 2 | Contrato | Crear `workflow_state.md` y continuar con el siguiente punto | Contrato creado; arranque de P1 | — | Hecho |
+| 3 | P1 | Implementar fuentes reales | AppGraph + MediaSessionSource + NLS + TorchSource + overlay integrado + Live tab + 15 tests app + fixes charging/idle/bigtext | 54 tests OK; capturas 15, 16, 16b; flujo notificación→pulso→tarjeta→Dismiss verificado con `dumpsys notification`; idle con hora real | **Hecho** |
+| 4 | P2.1 | Continuar con la siguiente tarea de `workflow_state.md` | QuickControlsItem + VolumeItem + TransferItem (modelo, prioridades, dimens, pills, tarjetas, callbacks, chips, ticker), 5 tests nuevos, docs | 59 tests OK; debug+release OK (986 KB); capturas 17–19b; toggles/mute/pausa/cancelar verificados por adb | **Hecho** |
+| 5 | P2.2 | «Adelante» — siguiente punto (pila + barcode + notes + navegación + app search) | `PromoteQueued` + pila animada (mini-tarjetas 46 dp), `BarcodeItem` (Canvas), `NotesItem` (checklist), `NavigationItem`, `AppSearchItem`, tarjetas/pills, chips, botón Stack, 8 tests, docs | 67 tests OK; debug+release OK (1 002 864 B); capturas 20–24b; promover/colapsar/toggle/cerrar/pulso verificados por adb | **Hecho** |
+| 6 | P3 | «Adelante» — siguiente punto del contrato | `IslandSettings` + `SettingsRepository` (DataStore), sheet Material 3 con gear, `FloatingIslandTheme` dinámico/paletas + `LocalIslandPalette`, `LocalIslandSettings`, Idle Weather/Clock/Both, offset/velocidad/auto-colapso/hápticos, overlay aplicando ajustes, Quick controls reales (Internet panel / torch), 5 tests nuevos, docs | 72 tests OK; debug+release OK (1 274 267 B); capturas 25–28b; persistencia verificada tras force-stop; `CameraService` log torch ON y Live “Flashlight On”; panel Internet real abierto | **Hecho** |
+| 7 | P4 | «P4 ahora» | `IslandOverlaySession` compartido, `IslandAccessibilityService` (TYPE_ACCESSIBILITY_OVERLAY + SHOW_WHEN_LOCKED), intento de touchable region (hidden API denied → fallback Tight/Fullscreen), `OverlayEngine` en ajustes, rotación, fix de `OverlayState.stop` | 72 tests OK; debug+release OK (1 276 107 B); PASS: overlay sobre launcher/Chrome, pass-through abre Chrome, keyguard visible, landscape OK, stop/start OK, regresión System OK; capturas 29–34b | **Hecho** |
+| 8 | P5.1 | «Adelante» | Baseline Profile de clases (93 reglas) + `profileinstaller 1.4.0`, build `benchmark` R8 no debuggable, 14 golden screenshots instrumentados (grabar + verificar), `tools/perf_suite.py` + `tools/frame_stats.py` (arranque en frío, `gfxinfo framestats`, `screenrecord`), informe `docs/measurements/perf_emulator.md` | 72 tests unit OK + `connectedDebugAndroidTest` OK (14 goldens, diff 0.000); debug/release/benchmark OK (release 1 276 107 B; benchmark 1 629 808 B; `baseline.prof` 3 548 B); arranque en frío mediana 1354 ms; animación p50 124,4 ms / p99 163,0 ms (emulador software 60 Hz, línea base); screenrecord 20,04 fps, 181/181 frames detectados, pico 344×204 dp | **Hecho** |
+| 9 | P5.2 | «El teléfono está enchufado para que lo pruebes. Adelante» | Módulo `:benchmark` (`com.android.test`, `benchmark-macro-junit4 1.5.0`), `profileable` en `:app`, `StartupBenchmark` (None vs BaselineProfile) + `IslandAnimationBenchmark` (FrameTiming con UiAutomator), ampliación de `perf_suite.py` para dispositivo físico (`--serial/--expand-button/--name/--skip-rotation-lock/--record-size`), informes `macrobenchmark_phone.md/.json` + `perf_phone.md/.json` + `35_phone_demo.png` | Macrobenchmark 3/3 OK en Nothing A065 (Android 16, API 36): arranque en frío 311,2 → 273,7 ms (−12,1 % con Baseline Profile); FrameTiming p50 13,69 ms CPU / +6,88 ms overrun (con UiAutomator + Perfetto); `perf_phone`: arranque 171 ms, 1 153 frames con 0,35 % jank a 89,8 Hz, screenrecord 806 frames a 89,8 fps, pico 395×204 dp; `BaselineProfileRule` bloqueado en build `user` → N19; 90/120 Hz → N18 | **Parcial** |
+| 10 | P6 | Pedido directo: ajuste de la "bolita" (ancho × alto) encajada al marco de la cámara frontal para mostrar info a los lados sin tapar la cámara | `IslandSettings` + DataStore (`cameraHoleEnabled/WidthDp/HeightDp`), geometría en `IslandDimens`, `IslandHolePill.kt` (alas por tarjeta + alerta + `CameraHoleLens`), `IslandStage` (hueco, corona, offset de tarjeta), Demo con lente simulada, `IdleItem.batteryPercent` + batería real en overlay, overlay re-anclado/ventana Tight, sección CAMERA HOLE en el sheet (preview + 2 sliders + Reset), 4 tests core + 1 app, 6 goldens nuevos | 77 tests unitarios OK; 20 goldens OK en emulador API 34 y Nothing A065 API 36 (diff 0.000); debug/release/benchmark OK; emulador: default 22×22 (cápsula 132 dp) y calibrado 36×28 (cápsula 146 dp, corona 37 dp), alerta "Charger connected", Carga 97 %, persistencia tras force-stop; teléfono: cápsula alrededor del hueco; capturas 36–43 | **Hecho** |
+| 11 | P6.1 | Pedido directo: línea verde animada alrededor de la píldora mientras carga, completa al 100 %, sólo mientras exista la píldora de carga | `IslandChargingRing.kt` (`ChargingRing` + `drawChargingRing`: path redondeado desde abajo, segmentos simétricos por `PathMeasure`, 3 capas glow + núcleo verde 2,2 dp, brillo viajante 1.700 ms), integración en `IslandStage` (`chargingRingProgress` sólo con `ChargingItem.isCharging` en Compact/Expanded/Alert/Dismissing; `radiusTravel` del controller; lectura en draw), 2 goldens nuevos (`ring_76`, `ring_100`) | Demo Charging 76 % y expandido 82 % con anillo parcial; overlay con batería forzada a 100 % y AC → anillo completo alrededor de «Charging · 100%»; overlay Idle sin anillo; goldens 22/22 OK; sin recomposiciones por frame; capturas 44–47 | **Hecho** |
+| 12 | P6.2 | Pedido directo: píldora por encima de la barra de estado; deslizar la píldora lateralmente entre píldoras activas; al pulsar ver todas las activas hacia abajo; línea verde desde arriba-centro hacia la derecha hasta cerrar por la izquierda; sin franja negra al expandir | Overlay Auto → accesibilidad (abre Ajustes de accesibilidad, probado en teléfono Android 16: por encima de la barra; System opt-in con aviso); gesto con `onDrag` + desplazamiento ±18 dp con spring + `Cycle`; sin tope de pila (3 mini-tarjetas en `stackDemo`); anillo horario desde arriba-centro (`addArc` con wrap); tarjeta full-bleed con `LocalCardTopInset` en los 14 cards (21 dp con hueco 22) y sin corona; goldens nuevos de tarjeta inset | 78 tests unitarios OK (57 + 21); 24 goldens OK; debug/release OK (release 1 292 535 B); emulador: flujo Auto abre AccessibilitySettings, overlay 2032 sobre la barra, stack 3/3, anillo 77/78 % y 100 %, tarjeta sin franja; teléfono: overlay sobre la barra (`50`), pila de 3 (`49`), ciclo verificado; capturas 36/41/42/44/45/49/50 actualizadas | **Hecho** |
+| 13 | N1 | «Adelante» (siguiente propuesto: reply inline real con `RemoteInput`) | `ReplyKit` (plan de acciones RemoteInput + directas, resultados, sanitize), `AppGraph.sendReply` con `RemoteInput.addResultsToIntent` + PendingIntent, `IslandEvent.ReplyFinished` + pulso; `NotificationCard` Reply primario; `ReplyActivity` translúcida en tarea propia con campo + IME + choices; ocultar overlay con `OverlayState.replySurface`; `ReplyTest` (notificación de prueba con RemoteInput) + `ReplyTestReceiver` + Live «Inline reply test» y permiso POST_NOTIFICATIONS; 7 tests nuevos | 85 tests unitarios OK (57 + 28); 24 goldens OK; debug/release OK (release 1 448 731 B); PASS emulador API 34: Post → Home «C \| 1 msg» → tarjeta Reply/Dismiss → hoja «Reply to Cat» con IME → Send → logcat `IslandReply: RemoteInput reply received: "On my way" (results=true)`, notificación eliminada, foco vuelve al launcher y overlay con pulso «Reply sent», Live «Reply received: "On my way"»; capturas 51–54; fix del bucle: tarea propia para no resumir MainActivity | **Hecho** |
+| 14 | N12 | «Adelante» (siguiente propuesto: volumen real con AudioManager) | `VolumeKit` (mapeo índice↔nivel, mute/restaurar, `VolumeEchoGuard`), `VolumeSource` (AudioManager STREAM_MUSIC, broadcasts ocultos + ContentObserver, `setStreamVolume`/`setLevel`/`toggleMute`, etiqueta de salida), `AppGraph.volume` + `VolumeChanged` + `setVolumeLevel`/`toggleVolumeMute`, `MODIFY_AUDIO_SETTINGS`; overlay: HUD con `scheduleVolumeHide` (4,2 s; expandido permanece), callbacks reales; Demo chip/tarjeta y Live «Media volume» reales; 5 tests nuevos | 90 tests unitarios OK (57 + 33); 24 goldens OK; debug/release OK (release 1 448 771 B); PASS emulador: Live 33% = 5/15 real; slider 33→80% = 12/15; mute→0 y unmute→5; 2× VOLUME_DOWN → 12→10 y tarjeta Demo 67%; overlay HUD «60%» + tarjeta expandida + mute→0/unmute→9 + auto-ocultado → Idle; capturas 55–59 | **Hecho** |
+| 15 | N6 | Propuesta (siguiente en emulador) | Onboarding guiado de permisos: checklist con estado real (accesibilidad, acceso a notificaciones, POST_NOTIFICATIONS), accesos directos y flujo de primera apertura | — | Pendiente (esperando «Adelante») |
+| 16 | Ajuste UI (píldoras) | Pedido directo: píldora normal sin icono de batería (sólo %), píldoras pequeñas más compactas, sin punto negro de cámara, fondo negro oscuro sin reflejo, música icono izquierda + ecualizador derecha sin tiempo | `IslandDimens`: `EDGE_PAD 8`, `WING 34`, `CLEARANCE 3`, `EXTRA 90`, `compactWidthWithHole = hueco + 90` (112 dp con 22, uniforme); `IslandHolePill`: Idle sólo `"$battery%"`, Music `ArtworkThumb` izquierda / `EqualizerBars` derecha, eliminado tiempo; `IslandPillContent.MusicPill` igual; `IslandColors.CapsulePill = #000000` y `IslandStage` pinta la píldora negra plana sin sheen/borde (se conservan al expandir); eliminado `CameraHoleLens` de Demo, preview y goldens; `CameraHoleGeometryTest` actualizado; 24 goldens grabados de nuevo | 90 tests unitarios OK (57 + 33); 24 goldens OK (`connectedDebugAndroidTest`); debug 21 256 055 B / release 1 448 771 B; PASS emulador API 34: Demo Music 112 dp portada+ecualizador (`60`), overlay Idle real «1:09 \| 100%» sin icono ni punto (`61`), preview ajustes 112 dp sin lente (`62`) | **Hecho** |
+| 17 | R16 (tiempo + menú) | Pedido directo: mejorar la tarjeta del tiempo y que funcione con la app del tiempo del teléfono; modificar el primer menú al entrar para parecerse al segundo y poder activar/desactivar opciones | `IdleItem` ampliado (saludo, sensación, H/L, humedad, viento, UV, fuente); `WeatherKit` (parseo multilingüe temp/°F/condición/H-L/feels/humedad/viento/UV/ubicación + tonos + saludo) y `WeatherSource` (lectura de notificaciones del tiempo, incl. ongoing/activas, dedupe, `openWeatherApp` con paquetes conocidos + escaneo launcher + `<queries>`); `AppGraph.weather`/`WeatherChanged`/LiveStatus; overlay y Demo sincronizados; `IdleCard` rediseñada con paletas/glifos por condición, H/L, estadísticas reales, chip clicable para abrir app y estilos Both/Clock/Weather; Live filas Weather + Weather test (3 presets); `DemoControls`: FlowRow de 14 `ToggleChip` multiactivos con cola/prioridades (`presentOptionKeys`, `toggleOption`, Idle exclusivo) y `LiveControls` con scroll limitado; `WeatherKitTest` (9 tests) | 99 tests unitarios OK (57 + 42); 24 goldens regenerados/OK; debug 21 256 055 B / release R8 1 465 603 B; PASS emulador API 34: menú toggles 4 filas y multiactivo (`63`,`64`), notificación externa `com.android.shell` 18°/24° → logcat `IslandWeather` y tarjeta Demo/overlay con Madrid, H/L, UV/viento/humedad reales (`65`,`66`), tap abre app del tiempo del emulador, Live Weather/Weather test (`67`) | **Hecho** |
+| 18 | R17 (carga persistente) | Reporte: «Estoy cargando el móvil y no aparece la píldora de cargando» | Eliminado el borrado de Carga a los ~3 s (`chargingStageUntil`/`clearChargingIfDue`): tras el pulso de enchufado queda la píldora de Carga persistente con anillo creciente; `showLive` cambia a `Focus` sobre carga para media/notificación/torch/volumen y el colector restaura `Show(charging)` al volver a `Compact(Idle)` (cola vacía); porcentaje de Carga a 12 sp para que quepa «100%»; goldens regenerados (24) | 99 tests OK (57 + 42); 24 goldens OK (`connectedDebugAndroidTest`); debug 21 256 055 B / release 1 465 603 B; PASS emulador API 34: Idle sin enchufar → pulso + píldora persistente «100%» con anillo (`68`), notificación encima y vuelta a Carga al desaparecer; teléfono Nothing A065 `215e4698` enchufado al 56 % muestra píldora de Carga persistente «⚡ 56%» con arco verde parcial | **Hecho** |
+| 19 | R18 (acciones + swipe + flicker + Home) | Pedido directo: acciones de widget/música/linterna reales, deslizar entre píldoras, corregir parpadeo en barra izquierda, ventana principal tipo página normal con sección de pruebas y switches de píldoras/avisos (carga, carga completa, batería, linterna, navegador, reproductor…) | `MediaSessionSource` con `MediaController` real (play/pause, prev/next, seek, shuffle/repeat local) + `MediaTest` + Live; `TorchSource` brillo API33 + `TorchKit` + `AppGraph.toggleTorch/setTorchBrightness`; `QuickActions` (paneles/torch/shortcuts reales) compartido; todos los callbacks de overlay cableados; `COMPACT_SWIPE_DP 30`; fix flicker en `applyWindowMode` (INVISIBLE en frame de cambio Tight↔Fullscreen); `HomeScreen` página Material con estado overlay, 10 switches DataStore y tarjeta Pruebas → `DemoScreen(onBack)` + `BackHandler`; `PillPolicy`/`BatteryAlertTracker` gating y avisos Full/Low; `MediaChangeDetector` + shuffle/repeat; 12 tests nuevos | 111 tests OK (57 + 54); 24 goldens OK; debug 21 256 114 B / release R8 1 482 139 B; PASS emulador API 34: Home + switches persistentes (`69`,`70`), ida/vuelta a Demo (`71`), MediaTest log `onPause/onSkipToNext/onSkipToPrevious/onSeekTo/onPlay` + tarjetas (`72`,`73`), swipe overlay entre notificaciones (`74`,`75`), Full/Low alerts (`76`,`77`), gating carga/notificaciones, vídeo 10 ciclos sin frame a la izquierda; teléfono físico no conectado y emulador sin flash | **Hecho** |
+| 20 | R19 (correcciones reales R18) | Reporte: «Las acciones del widget no funcionan (parar/adelantar/retroceder, linterna), no me deja deslizar entre píldoras activas, parpadeo en la parte izquierda de la barra, la ventana principal debe ser una página normal con sección de pruebas y switches de píldoras/avisos (carga, carga completa, batería, linterna, navegador, reproductor…), y todas las funciones de los botones deben funcionar» | **Bugs reales encontrados y corregidos:** (1) `IslandCoordinator.scheduleTimers` reiniciaba el temporizador en cada refresco de payload → con música sonando (snapshot cada 1 s) los pulsos `Alert` y el auto-colapso nunca caducaban; ahora el timer se identifica por clave (`alert:…` / `collapse:key:ms`) y los refrescos no lo reinician. (2) `showLive` borraba `charging` durante un pulso/`Alert` → con el tick de música desaparecía la píldora de carga; ahora nunca se borra y el traspaso al frente usa el nuevo `IslandIntent.FocusKeeping` (deja el anterior en la cola ordenada). (3) `MediaChanged` secuestraba el foco cada segundo (`Focus` continuo) → al deslizar a carga/notificación volvía a música; ahora un ítem ya presente en escena sólo se actualiza con `Update`. (4) `Show` al promover un ítem que estaba en cola lo duplicaba en la cola; filtrado en reducer (Compact/Expanded) + test. (5) Anti-parpadeo: `applyWindowMode` cambia geometría con `WindowManager.LayoutParams.alpha=0` en la misma transacción y revela tras dos frames (el `View.INVISIBLE`+`post` de R18 no bastaba); log estructural `state …` sólo al cambiar de escena. (6) `MainActivity`: Home vuelve a mostrar barras de sistema (página normal); sólo Demo/tests es inmersivo. (7) Linterna: Live gana botón real `Turn on/Turn off` (`graph.toggleTorch()`), el overlay pulsa «Flashlight unavailable» si no hay flash y los botones de la tarjeta (power + slider de brillo) actúan sobre `CameraManager`. | **115 tests unitarios** (61 core: 57 + 3 `FocusKeeping` + 1 duplicado; 54 app) OK; **24 goldens OK** (`connectedDebugAndroidTest`, 1 test); debug 21 256 114 B (contiene `FocusKeeping`/`lastVisualState`). PASS emulador API 34 con apk final: alerta «Fully charged»/«Charging · 55%»/«GateApp · Shell» vuelve a la píldora a ~2,2-2,8 s aunque la música siga sonando; `Compact(charging,[notification])` + MediaTest → `Compact(music,[charging,notification])`; pulso «Charging · 55%» termina en `Compact(charging,[music,notification])`; swipes charging→music→notification→charging estables 3-4 s sin volver a música ni duplicados; tarjeta Música: logcat `IslandMedia onPause at 129867ms`, `onPlay`, `onSkipToNext -> Skyline`, `onSkipToPrevious -> Midnight Drive`, slider `onSeekTo 111428 ms`; colapsar deja ventana Tight 420×192; switches en vivo: Notificaciones off → `Compact(charging,[music])`, on → `Compact(notification,[charging,music])`; linterna real en cámara virtual: `Turn on` → `CameraService … AVAILABLE_ON / strength 10` → `Compact(active=flashlight, queue=[charging,music,notification])`, tarjeta → power → `Torch … turned off`, slider 76 % → `turnOnTorchWithStrengthLevel … changed to 8`; `screenrecord` de 5 ciclos abrir/cerrar (240 frames @14 fps): **0 frames** con oscuro a la izquierda y centro vacío | **Hecho** |
+| 21 | R20 (prioridades + llamadas + pila + Maps) | Pedido: orden de prioridad y gestión de eventos (volumen vuelve al principal; música y carga principales permanentes; notificaciones se avisan y dan paso; linterna se queda hasta apagarse), perfeccionar preferencias/aparición de píldoras en bucle, píldora de llamadas con tiempo/telefonillo y colgar al ampliar, conectar navegador con Google Maps, y que la pila no vaya toda junta sino en widgets separados con espacio y totalmente manejables | `PresencePolicy` (principales: Call/Music/Charging/Flashlight; transitorios: Notification 6,5 s y Volume 4,2 s; tests) + `scheduleNotificationHide` (pausa si la tarjeta está expandida; `Remove` al caducar); `showLive`: los avisos no desplazan a los principales (pulso + cola + auto-retirada) y volumen/linterna toman el frente sobre carga solo con `FocusKeeping`; `CallItem` (rank 0, CallState, AlertIcon.Phone) en core + `CallSource` (TelephonyCallback/PhoneStateListener, call-log reciente) + `AppGraph` (snapshot, ticker 1 s, `answerCall`/`endCall`/`toggleCallMute`) + tarjeta `CallCard` (Answer/Decline, Mute/Hang up, tiempo) + píldora con telefonillo/tiempo; switch «Llamadas» en Home, fila Calls con Grant en Live, permisos READ_PHONE_STATE/ANSWER_PHONE_CALLS/READ_CALL_LOG; pila: el shell solo envuelve la tarjeta activa (`shellSize` sin `stackExtra`) y cada píldora encolada es un widget propio con 8 dp de aire (`stackBelowCard`, fade/slide), promover al tocar y X para retirar los transitorios (los principales no se descartan); `NavigationCard` con botón «Google Maps» (`QuickActions.launchShortcut("maps")`: google.navigation + geo en Google Maps, fallback web) y `IslandAccessibilityService` reconstruye la sesión en cada `onServiceConnected` (fix BadToken tras re-bind) | **120 tests unitarios** (61 core + 59 app, incl. `PresencePolicyTest` 5) OK; **24 goldens OK** (`connectedDebugAndroidTest`); emulador API 34: enchufado 55 % + MediaTest + notificación shell → `Compact(charging, queue=[music,notification])` → `Alert(GateApp · Shell, previous=charging)` → `Compact(charging, queue=[music,notification])` → a los ~6,5 s `Compact(charging, queue=[music])` (aviso retirado, principales intactos); volumen con teclas → `Compact(volume, queue=[charging,music])` → `Compact(charging, queue=[music])` tras 4,2 s; `adb emu gsm call 5551234` → `Alert(Call · Incoming call, previous=call)` → `Compact(active=call, queue=[charging])` → tarjeta `Expanded(active=call, queue=[charging])` → Answer → `mCallState=2` (OFFHOOK), Hang up → `mCallState=0` y `Expanded(active=charging, queue=[])`, segunda llamada + Decline → `mCallState=0`; pila: captura `stack2.png` con corte oscuro en 698, hueco claro 699–722 y widget 723–860 (8 dp de aire, cápsula propia), tap en widget → `Expanded(active=charging, queue=[music])`, X → `Expanded(charging, queue=[])`; Google Maps: chip en tarjeta Navegación (código + build) | **Hecho** |
+| 22 | R21 (píldora 90 dp + anti-temblor) | Reporte: al cerrar la tarjeta grande la píldora se agita de izquierda a derecha; píldora demasiado grande, más compacta y pegada a la cámara | **Causa del temblor:** en Android 16 el sistema anima los cambios de bounds de la ventana de overlay; al pasar de Fullscreen a Tight (y al revés) la ventana se deslizaba desde/hacia los lados (medido en vídeo del Nothing A065: píldora en cx≈109→269 tras cerrar y reapareciendo en cx≈448 al expandir). **Fix:** overlay a dos ventanas de bounds FIJOS (`applyOverlayWindows`): ventana compacta Tight fija (124 dp) solo para la píldora en reposo y ventana principal fullscreen fija que dibuja tarjeta/aviso/morph (se oculta con `FLAG_NOT_TOUCHABLE` + alpha 0 mientras la píldora está en reposo; nunca se redimensiona ni reposiciona). Se conserva el morph al expandir/colapsar. **Tamaño:** `CAMERA_HOLE_EDGE_PAD 3`, `WING 29`, `CLEARANCE 2` → extra 68 dp → cápsula **90 dp** con hueco 22 (antes 112); ventana Tight 124 dp; fuentes de las alas reducidas (11-12.5 sp) y `CameraHoleGeometryTest` actualizado. **Verificación:** 120 tests unitarios OK; 24 goldens regrabados (`hole_pill_*` 270 px = 90 dp) y `connectedDebugAndroidTest` OK; vídeo en Nothing A065 de 2 ciclos abrir/cerrar: 1198 frames tipo píldora, **0 descentrados** (cx 269.5-270 siempre), ancho 117 px (vídeo mitad) = 90 dp; notificación encolada + swipe + expandir + promover widget + auto-retirada TTL verificados en el teléfono con las dos ventanas | **Hecho** |
+| 23 | R22 (fuentes activas + alertas + idle oculto + lockscreen) | Pedido: música/linterna/llamadas solo cuando su fuente está activa (pausa o reproduciendo cuenta), alertas que se desbordan por los lados, elegir entre Idle por defecto o isla oculta sin eventos, y efecto + píldora de bloqueo/desbloqueo | **Alertas:** `alertWidthWithHole(title, hole, maxWidthDp)` con tope `screenWidthDp − 16 dp` (también en `computeTouchableRect`) y elipsis en el ala; test de clamp en `CameraHoleGeometryTest`. **Idle:** `idlePillEnabled` (DataStore `idle_pill_enabled`, switch «Píldora en reposo (Idle)») — desactivado, al quedarse solo Idle se envía `Hide` (Dismissing→Hidden) y `applyOverlayWindows` desadjunta ambas ventanas; cualquier evento real (`Show`) la vuelve a mostrar; la carga sigue teniendo prioridad mientras está enchufado. **Lockscreen:** `lockPillsEnabled` (switch «Bloqueo / desbloqueo»), receptor `SCREEN_OFF`/`SCREEN_ON` (si `KeyguardManager.isKeyguardLocked`)/`USER_PRESENT` → `Pulse(«Locked»/«Unlocked», AlertIcon.Lock/Unlock)` y efecto `LockAlertShimmer` (barrido de luz en fase de dibujo) en `IslandStage`; iconos `Lock`/`LockOpen` en `AlertIcon.vector()`. **Música:** solo con sesión de medios activa (suena o pausada); al liberar la sesión (`MediaGone`) desaparece. | **120 tests unitarios OK** (61 core + 59 app) y 24 goldens OK; emulador API 34: alerta de 30 caracteres `Alert(AvisoImportantisimoDePruebaMuy)` ocupa x=20..1059 (sin píxeles oscuros en los bordes); idle-off: `Compact(idle)→Dismissing(Hidden)→Hidden` y sin ventanas de overlay, notificación → `Compact(notification)`+`Alert` → TTL → `Idle→Hidden`, enchufar → `Compact(charging)`+`Alert(Charging · 62%)`; MediaTest con idle-off/carga-off → `Compact(music,[notification])`, Stop → sin sesión (`dumpsys media_session` vacío) y estados hasta `Hidden`; `KEYCODE_SLEEP` + `KEYCODE_WAKEUP` → `Alert(Locked, previous=charging)` → `Compact(charging)`. **Nothing A065 (Android 16, real):** alerta larga x=19..1048 (1030 px en pantalla de 1080, 19 px de margen, 0 píxeles oscuros en los bordes) → captura `87_phone_long_alert_clamped.png`; con bloqueo seguro activo, despertar en lockscreen (`isKeyguardShowing=true`) muestra `Alert(Locked, previous=charging)` sobre la pantalla de bloqueo y luego vuelve a `Compact(charging)`; el pulso «Unlocked» queda pendiente de desbloqueo manual con huella/PIN (USER_PRESENT) | **Hecho** |
+| 24 | R23 (anti-parpadeo al colapsar + rayo verde) | Reporte: al colapsar el widget sigue habiendo un parpadeo en la píldora; además quitar el icono redondo naranja del rayo y mostrar un rayo verde limpio sin círculo al cargar | **Parpadeo:** el hand-off anterior desadjuntaba la ventana compacta al expandir (se destruía su composición) y al colapsar la añadía de nuevo antes de que hubiera dibujado → 1-2 frames sin píldora; además ocultaba la ventana principal antes de que la compacta estuviera lista. **Fix (`applyOverlayWindows`/`revealCompactThenHideMain`):** ambas ventanas permanecen adjuntas durante todo el ciclo visible (compacta debajo, principal encima); en estado Compact se hace VISIBLE la compacta y se espera a su `OnDrawListener` para recién entonces ocultar la principal (mientras tanto la principal arriba ya dibuja la misma píldora) → hand-off continuo a nivel de píxel; al expandir/alert se muestra la principal (su último buffer es la píldora compacta) y la compacta solo pasa a INVISIBLE (sin desadjuntar). **Rayo verde:** en `IslandHolePill` (ala izquierda de carga), `IslandHoleAlertPillContent` y `IslandPillContent.IslandAlertPillContent` (alertas `AlertIcon.Bolt`) y `ChargingPill` se sustituye el `IconBubble` naranja por un `Icon(Icons.Rounded.Bolt)` plano `#5BE38F` de 17-18 dp, sin círculo ni fondo. **Verificación:** 120 tests unitarios OK; 24 goldens regrabados (`hole_pill_charging*` y `pill_charging` con el rayo verde) y `connectedDebugAndroidTest` OK; vídeo en Nothing A065 de 2 ciclos abrir/cerrar (1352 frames): **0 frames vacíos** en la zona de la isla (umbral de luminancia 60 sobre el centro superior) y **0 píldoras descentradas** (cx 268.5-270); captura `88_phone_charging_green_bolt.png`: ala izquierda de la píldora de carga con 244 píxeles verdes y **0 píxeles naranja/ámbar** | **Hecho** |
+| 25 | R24 (píldora Tailscale) | Pedido: tener una píldora disponible para conectar y desconectar Tailscale cuando se quiera | `TailscaleItem` (kind `Tailscale` rank 19, principal fijado; compacta 96 dp / tarjeta 160 dp) + `PresencePolicy.isPrincipal` + switch Home `tailscalePillEnabled` (DataStore `pill_tailscale_enabled`); `AppGraph`: `TailscaleState`, `initTailscale` (paquete instalado, `registerDefaultNetworkCallback` + refresco periódico 2,5 s), detección `isTailscaleVpn` = `TRANSPORT_VPN` + (ownerUid si existe | MagicDNS LinkProperties `100.100.100.100`/`*.ts.net` | notificación ongoing de Tailscale con título «Connected» leída por el NLS), acciones `connectTailscale`/`disconnectTailscale` (broadcast explícito a `com.tailscale.ipn/.IPNReceiver` con `CONNECT_VPN`/`DISCONNECT_VPN`) y `openTailscale`; overlay `TailscaleChanged` (Update si ya presente), callbacks `onTailscaleToggle`/`onTailscaleOpen`, píldora con candado verde/gris + On/Off, tarjeta `TailscaleCard` (estado, Connect/Disconnect, Open app), `TailscalePill`, resumen en pila, fila Tailscale en Live con Connect/Disconnect/Open y switch en Home; Manifest `ACCESS_NETWORK_STATE` + `<queries>` `com.tailscale.ipn`; tests `PresencePolicyTest` +1 (121 unitarios) | **121 tests unitarios OK** (61 core + 60 app) y 24 goldens OK (`connectedDebugAndroidTest`); Nothing A065 (Android 16, Tailscale 1.106.7): píldora `Tailscale Off` fija al frente con carga/música en cola; pulsar **Connect** en la tarjeta → logcat `IslandTailscale: state … vpnTransport=true notif=true connected=true`, `dumpsys connectivity` `ni{VPN CONNECTED extra: VPN:com.tailscale.ipn}` (red 104) y estado `Expanded(active=tailscale(on), queue=[charging])`; colapsar → `Compact(active=tailscale(on), queue=[charging])`; **Disconnect** → sin VPN activa, `state … connected=false` y `Expanded(active=tailscale(off), …)`; se restauró el estado original (Tailscale desconectada). Capturas `89_phone_tailscale_pill_on.png` y `90_phone_tailscale_card.png`; debug 21 256 114 B · release 1 498 671 B | **Hecho** |
+| 26 | R25 (cards compactas + sliders + flash) | Pedido: contenido de todas las cards desde arriba (sin inset de píldora) y menos altas; barras onduladas: rectas al ajustar, parte derecha (lo que falta) siempre recta y parte izquierda (lo ya aumentado) ondulada en reposo; revisar los lúmenes del flash al mover la barra | **Cards:** `IslandStage.cardTopInsetDp = 0` (se elimina el inset de hueco de 21 dp): el contenido arranca en el borde superior con el padding propio de cada tarjeta y todas las cards miden 21 dp menos (Music 225→204, Call 193→172, Tailscale 181→160, Charging 197→176, Flashlight 169→148, Notification 163→142…); el área de contenido interior queda igual. **WaveSlider:** gesto unificado `awaitEachGesture/awaitFirstDown/drag` con valor local de arrastre; en reposo la parte izquierda (ya ajustada) es una onda animada con brillo y la parte derecha (lo que se puede seguir aumentando) es una línea recta; mientras se pulsa/arrastra **todo** es recto (tramo activo recto con brush, knob sobre la línea). Aplica a Music seek, Flashlight brillo y Volume. **Flash:** en Nothing A065 el HAL declara `android.flash.info.strengthMaximumLevel = 1` en todas las cámaras con flash → la API pública `turnOnTorchWithStrengthLevel` no puede cambiar lúmenes (por eso la barra no los modificaba); en emulador (maxStrength=10) sí cambiaba el nivel (10→8). Mejoras: `TorchSource.supportsBrightness()`, reintento de `turnOnTorchWithStrengthLevel` tras apagar si el primer intento falla, callback `onTorchStrengthLevelChanged` para sincronizar la UI cuando el sistema cambia el nivel, logs `IslandTorch`, `FlashlightItem.brightnessAdjustable` + `TorchChanged.brightnessSupported` + `LiveStatus.torchBrightnessSupported`; si el HAL no soporta niveles, la tarjeta Linterna muestra «Brightness fixed on this phone» en lugar de un slider que no haría nada y Live explica el motivo (`fixed brightness (no strength levels in this flash HAL)`) | **121 tests unitarios OK** y 24 goldens regrabados/OK (`connectedDebugAndroidTest`); Nothing A065: log `IslandTorch: setTorchMode(true) (strength unsupported: maxStrength=1)` y dumpsys `android.flash.info.strengthMaximumLevel [1]`; captura `91_phone_card_top_aligned_tailscale.png`; emulador API 34: slider de linterna → `turnOnTorchWithStrengthLevel … changed to 8`; debug 21 256 114 B · release 1 498 671 B | **Hecho** |
+| 27 | R26 (transición card→píldora + candados animados) | Pedido: en la transición de card a píldora se queda un cuadrado negro muy grande y feo; mejorarlo. Los candados (lock screen y VPN) deben tener efecto de cerrarse y abrirse; dejarlo pulido | **Transición:** dos causas corregidas — (1) los dos `IslandStage` (ventana fullscreen y ventana compacta) compartían el mismo `IslandMotionController` y ambos `LaunchedEffect` animaban ancho/alto a la vez durante el colapso; ahora `IslandStage(drivesMotion=…)`: la ventana fullscreen anima card/alert/morph y la compacta solo la píldora en reposo (`buildStageView(compactStage)` en `IslandOverlaySession`). (2) clamp de seguridad `effectiveWidthTravel = min(effectiveWidthTravel, effectiveTravel)` para que el ancho nunca se quede atrás del alto (el `expandedH` se encoge antes que el ancho → antes salía un bloque alto/cuadrado); ahora el shell se mantiene ancho>alto en todo el morph. Grabación en emulador `col2.mp4`: bbox del shell 606×364 → 706×440 → 1072×702 → 1048×682 → 670×468 → píldora (ratio 1.54→1.43, sin bloque cuadrado). **Candados:** nuevo `AnimatedPadlock` (Canvas + `Animatable` en fase de dibujo: el arco se levanta y gira sobre la pata izquierda al abrir y baja hasta encajar al cerrar; interpola color gris→verde/azul). Se usa en: alertas de lock screen `Locked`/`Unlocked` (`IslandHoleAlertPillContent` e `IslandAlertPillContent`), píldora Tailscale con hueco y sin hueco (`IslandHolePillContent`/`IslandPillContent`) y tarjeta Tailscale (candado grande de la cabecera, negro sobre verde al conectar). **8 goldens nuevos** (card_tailscale_connected/disconnected, hole_pill_tailscale_connected/disconnected, hole_alert_locked/unlocked, alert_locked/unlocked) → **32 goldens** OK; 121 tests OK; release R8 1 515 055 B · debug 21 256 114 B. Verificado Locked alert en emulador (`Alert(Locked, previous=idle)` + frames); Tailscale real no probado en esta ronda (teléfono no conectado) | **Hecho** |
+| 28 | R27 (tic + avisos de estado + animaciones de entrada) | Pedido: tic bonito y elegante a la derecha de los iconos con el color del tema; para bloquear/desbloquear (sin texto) el tic y la animación con su icono, cada uno a un lado; lo mismo para Wi‑Fi conectado/desconectado, auriculares, Bluetooth, modo avión, No molestar, ubicación y dispositivo USB; añadir los que falten; y animaciones de entrada: ninguna, chispas, radar, ondulado, halo, pixels, Vice City y halftone | **Tic:** `AnimatedTick` (Canvas + `Animatable`, trazo con recorte progresivo, pop con rebote, halo y chip) en el lado derecho de TODOS los avisos; color = `LocalIslandPalette.primary` (tema Material You o paleta elegida; el overlay ahora provee `LocalIslandPalette` con `islandPaletteFor(settings)`), atenuado si el estado está apagado; se re-anima con `key(alert.contentKey)` en cada aviso. **Avisos de estado sin texto:** `IslandAlert.status/active/contentKey`; `IslandHoleAlertPillContent` deja el icono en el ala izquierda y el tic en la derecha (con hueco) y `IslandAlertPillContent` hace lo mismo sin hueco; los avisos con texto llevan tic tras el título; nuevas anchuras (`ALERT_TICK_ZONE`). `pulseLock` ahora es pulso de estado (candado animado + tic, sin texto). Nuevo `SystemStatusSource` (+ `IslandEvent.SystemStatusChanged`): Wi‑Fi (NetworkCallback), auriculares (AudioDeviceCallback), Bluetooth, modo avión, ubicación, USB (USB_STATE/dispositivos), hotspot (TETHER_STATE_CHANGED), NFC, ahorro de batería, silencio/vibración (ringer), datos móviles (Settings.Global), No molestar (por el listener de notificaciones, `onInterruptionFilterChanged`); línea base silenciosa para no pulsar al arrancar; los cambios de timbre provocados por DND no pisan el pulso de DND. Switch «Avisos de estado del sistema» (`statusPulsesEnabled`, por defecto ON). **Animaciones de entrada:** `EntranceEffect` (Ninguna por defecto, Chispas, Radar, Ondulado, Halo, Pixels, Vice City, Halftone) en `IslandSettings.entranceEffect` + chips en Home (sección «Animación de entrada») y en la hoja de ajustes; `IslandEntranceEffect` dibuja en Canvas detrás del shell (fase de dibujo, coste 0 al terminar, 1150 ms) siguiendo la geometría real del morph, y se dispara al entrar un aviso o abrir una tarjeta. **Verificado en emulador API 34:** pulso Wi‑Fi on/off, modo avión (arrastra Wi‑Fi/Bluetooth), ubicación, DND (con silencio), datos móviles y Bluetooth reales por `IslandStatus`/`IslandOverlay: state Alert(…)` + captura `92`; candado+Tic en pulso Locked/Unlocked (`pulseLock locked=true`, frames `100`); los 7 efectos grabados en el overlay real (frames 93–99 + `98_emulator_entrance_vice.mp4`). **55 goldens** (24 nuevos de estados, tic y textos) OK; 62 tests core + 60 app OK; debug 21 256 114 B · release R8 1 531 439 B. USB/hotspot/NFC/ahorro/silencio/datos solo con golden o log parcial; verificado después en **Nothing A065** con el móvil conectado (ver «Verificación en Nothing A065» al final de la ronda) | **Hecho** |
+| 29 | R29 (Telegram + persiana/inmersiva + avisos que no cortan el flujo + píldora compacta + traducciones) | Pedido: hacer lo mismo que WhatsApp para Telegram; si se abre la persiana de notificaciones las píldoras se quitan hasta cerrarla; si la barra de notificaciones se esconde (juegos/pantalla completa) la isla también se oculta y vuelve al reaparecer; los popups/avisos no deben cortar el flujo (escribir en un chat); las píldoras de notificación son demasiado grandes; traducir Apariencia/Cámara/Overlay y la tarjeta del tiempo; el resto de la pantalla debe seguir usable con notificaciones/eventos | **Telegram:** `VoipKit` (interfaz pura compartida) + `WhatsAppKit` y nuevo `TelegramKit` (org.telegram.messenger/.beta/.web, Telegram X, Plus Messenger; azul #2AABEE; `call:telegram`); `VoipKits` registro; `AppGraph` con llamadas VoIP genéricas por `callKey` (mapa + tickers), mapeo de mensajes genérico (MessagingStyle → remitente/texto), switches `telegramMessagesEnabled`/`telegramCallsEnabled` (DataStore, Home, PillPolicy, overlay), `CallOrigin.Telegram` con acento/etiqueta corta y UI de llamada generalizada (tarjeta azul, píldora “Telegram”/“TG”, pila); `VoipTestSupport` + `TelegramTest`/`TelegramTestReceiver` y Live “Telegram message test”/“Telegram call test”; 11 tests `TelegramKitTest` + PillPolicy. **Persiana/inmersiva:** `SystemUiState`/`OverlayState.systemUi` + `SystemUiRules` (puro, 7 tests) alimentado por `IslandAccessibilityService` (XML con `canRetrieveWindowContent=true` y `typeWindowsChanged`): ventana de sistema que cubre ≥35% de la pantalla → persiana abierta → isla oculta; sin ventana de barra de estado (cámara/juegos/pantalla completa) → `statusBarVisible=false` → isla oculta; al volver, reaparece (`isEffectivelyHidden()` incluye `hideIsland` y el servicio emite `refreshVisibility`); salvaguarda `sawSystemWindow` para no ocultar nunca antes de haber visto una ventana de sistema. **Avisos que no cortan el flujo:** la ventana fullscreen tiene 3 modos (`Hidden`, `Passthrough`, `Touchable`): en `Alert`/`Dismissing` es visible pero `NOT_TOUCHABLE` (todas las pulsaciones pasan a la app de abajo); solo la tarjeta expandida es táctil. **Píldora de notificación compacta:** el pulso de notificación muestra solo el remitente (máx. 12 caracteres, sin “· App”) y `ALERT_TICK_ZONE` 22 dp / `titleW = len*6.9+10`. **Traducciones:** `IslandSettingsSheet` completa en español (Apariencia, Isla, Hueco de cámara, Comportamiento, Avisos y entrada, Overlay), etiquetas de paletas/estilo idle/motor overlay/velocidad; `WeatherKit` y tarjeta del tiempo en español (Despejado, Soleado, Parcialmente nublado, Lluvia, Llovizna, Tormenta, Nieve, Niebla, Nublado, Cubierto; Sensación, Índice UV, Viento, Humedad; Buenos días/tardes/noches; Bajo/Moderado/Alto/Muy alto/Extremo; vía) y valores por defecto de `IdleItem`. **Verificado en emulador API 34:** Telegram mensaje (pulso “Marta”, píldora azul “M”, tarjeta, ReplyActivity, log `IslandTelegram: RemoteInput reply received: "Voy llegando" (results=true)`, pulso “Reply sent”), llamada de voz (Answer → Ongoing 00:01, Mute → Unmute 00:03, Hang up) y vídeo (Javier, Decline); persiana abierta → 0 ventanas FloatingIsland, cerrada → 2; Cámara (inmersiva) → 0 ventanas/hide=true, Home → 2/hide=false; alerta con `fl=NOT_TOUCHABLE` y 3 letras escritas con el teclado en pantalla durante el aviso; hoja de ajustes y tarjeta del tiempo en español (`card_idle_weather` regrabado); 55 goldens OK; 63 core + 90 app = 153 tests OK; release R8 1 547 919 B. Móvil físico no conectado al cierre: pendiente instalar en Nothing A065 y reactivar accesibilidad (cambió el XML) | **Hecho** |
+| 30 | R30 (traducciones de lo nuevo + consumo de batería) | Pedido: no olvidar las traducciones a español de lo nuevo; cuando estén, comprobar y hacer un análisis del consumo de la app (% de batería por hora) | **Traducciones:** `CallOrigin.Phone.label` “Teléfono” y shortLabel “Tlf”; `CallItem.displayName` (“Llamada entrante de WhatsApp/Telegram”, “Llamada de…”, “Llamada entrante”, “Llamada telefónica”); `CallCard` (“Llamada/Videollamada entrante de <app>”, “Llamada/Videollamada en curso de <app>”, “Llamada entrante/en curso”, “Sonando”, “Rechazar”, “Responder”, “Silenciar”, “Quitar silencio”, “Colgar”); `CallPill` “Llamada”; `IslandStack` (“Videollamada entrante de…”, “En llamada”, “silenciado”); tarjeta de notificación (“Responder”, “Marcar como leída”, “Respuesta enviada”, `timeLabel` “ahora”, fallback “Nuevo mensaje”/“Nueva notificación”); avisos (“Respuesta enviada”, “Error al responder”, “Llamada entrante”, “Llamada · X”, “Llamada de <app> · X”, “Linterna no disponible”, “App no encontrada”, “No hay app del tiempo”, “No se pudo responder/colgar”, “Tailscale no disponible/encontrada”, “Floating Island · sobre apps”, “Desenchufado”, “Carga completa”, “Batería baja · X%”); Live: filas “Prueba de mensaje/llamada de WhatsApp/Telegram” con “Publicar/Otra vez/Voz/Vídeo” y subtítulos en español; fallbacks de `LiveStatus.callCaller` en `AppGraph`. Tests y golden `card_notification` (“ahora · Responder · Marcar como leída”) actualizados. **Consumo (Nothing A065, `dumpsys batterystats`, periodo “desde la última carga” 19:24:40→00:05: 4h07m en batería, 2h09m pantalla encendida, capacidad 4700 mAh, descarga real 786 mAh = 16,7 %, calculada 699 mAh):** UID de la app u0a385 = 37,9 mAh estimados (todo CPU; 0 radio/Wi‑Fi/wakelock/sensores); **en batería 19,83 mAh** (16,0 pantalla encendida + 3,83 pantalla apagada/doze) = 0,42 % de la batería en 4h07m → **≈0,10 %/h** (≈4,8 mAh/h, ≈2,4 %/día), 2,5 % de la descarga del móvil; servicio en primer plano (accesibilidad, siempre activo) 19,43 mAh en batería → ≈0,10 %/h; con pantalla encendida 15,6 mAh/2h09m → **≈0,15 %/h**; con pantalla apagada/doze 3,83 mAh/1h58m → **≈0,04 %/h** (≈1 %/día en reposo); en primer plano (pruebas de UI) 0,41 mAh en batería (+17,9 mAh mientras estaba enchufado, que no salen de la batería). Contexto: top UIDs u0a374 147 mAh, sistema 1000 74,5, isla 37,9 total (3.º), pantalla 282, CPU 334, descarga del móvil 4,06 %/h con 52 % de pantalla encendida. 63 core + 90 app = 153 tests OK; 55 goldens regrabados/OK; APK debug 21 256 114 B / release 1 547 919 B; capturas 148–149 (tarjeta de llamada de Telegram en español en el móvil) | **Hecho** |
+| 31 | R31 (rebrand Luma + icono) | Pedido: rebrand de la aplicación y mejorar el icono | **Marca:** “Luma” (nombre corto, luminoso, coherente con los efectos halo/aura) con el lema “Tu isla dinámica sobre cualquier app”; `app_name` = Luma (etiqueta del launcher) y textos del sistema en español (`overlay_channel_name/description`, `overlay_notification_title/text`, `accessibility_service_label` “Luma (isla flotante)” y descripción); subtipo FGS del manifest, descripciones de las notificaciones de prueba, título de ventana del overlay (`Luma`) y pulso de pulsación larga (“Luma · sobre apps”). El paquete (`com.floatingisland.app`) y los nombres internos se mantienen para no romper actualizaciones. **Icono nuevo:** fondo vectorial `ic_launcher_background` (aurora medianoche: indigo #171E46 → #0C0F26 → ciruela #1C0F36 con brillos menta, violeta y celeste), `ic_launcher_foreground` (cápsula negra brillante con borde fino, destello de 4 puntas con degradado menta→celeste→violeta + núcleo, punto faro menta #5BE38F con halo, destello compañero y punto celeste; todo dentro de la zona segura 66×66), `ic_launcher_monochrome` (silueta de un solo color: contorno de cápsula + destello + punto, para iconos temáticos de Android 13+; antes el monochrome era el icono a color y se convertía en una mancha), `ic_stat_island` rediseñado (contorno de cápsula + destello + punto, solo alfa blanca; antes llevaba barras negras que se volvían un blob sólido en la barra de estado), paleta de marca en `colors.xml`; `LumaMark` (Canvas) sustituye al icono genérico en la cabecera de Home junto al wordmark “Luma”. README con el nuevo título/intro y nota de rebrand. **Verificado:** emulador (cajón de apps con “Luma” y el icono nuevo, cabecera de Home; capturas 150–152) y Nothing A065 (APK final 00:11:02, icono en el cajón de apps `153`, cabecera `154`, cajón `155`, overlay con título de ventana `Luma`, accesibilidad activa); 63 core + 90 app = 153 tests OK; 55 goldens OK; debug 21 257 055 B / release 1 553 527 B | **Hecho** |
+
+---
+
+## Ronda 19 — Correcciones reales del overlay (acciones, deslizar píldoras, anti-parpadeo, Home normal y linterna)
+
+### Pedido del usuario
+> «¿Terminaste esto que te pedí? Las acciones del widget no funcionan, ni parar canción adelantar retardar, etc., lo mismo pasa con
+> la linterna. También si hay varias píldoras activadas al mismo tiempo debo poder desplazarme entre ellas deslizándome lateralmente.
+> Al abrir y cerrar muchas veces los widgets en las píldoras, la píldora tiene un parpadeo que se ve en la barra de notificación parte
+> izquierda que se ve mal. Corrígelo, haz pruebas exhaustivas y déjalo fino. También quiero que modifiques la ventana principal y la hagas
+> una página normal, con su sección de prueba donde nos llevará a la que abre actualmente para hacer las demos. En la MainActivity quiero
+> que podamos elegir qué píldoras queremos usar (carga y aviso de carga completa, batería, linterna, navegador, reproductor, etc.). Si hay
+> varios activos podemos deslizar entre ellos. También deben funcionar todas las funciones de los botones de las píldoras, compruébalo.»
+
+### Diagnóstico (bugs reales reproducidos en emulador API 34)
+La ronda 18 había dejado la estructura, pero las pruebas reales con música sonando y sobre el overlay revelaron fallos de fondo:
+
+1. **Los pulsos `Alert` y el auto-colapso nunca caducaban con música sonando.** `IslandCoordinator.scheduleTimers` cancelaba y
+   reiniciaba el temporizador en *cada* cambio de estado. Con música en reproducción `MediaSessionSource` emite un snapshot cada
+   segundo; `Show`/`Update` del ítem en cola provoca un estado nuevo (contenido distinto) → el `delay(holdMs)` volvía a empezar una y otra
+   vez. Resultado: «Charging · 55 %» / «Fully charged» / alertas de notificación se quedaban pegadas en pantalla (ventana fullscreen).
+   **Fix:** el temporizador tiene identidad (`alert:title|icon|holdMs` / `collapse:key:ms`); si el refresco no cambia la identidad, no se
+   toca. Además el auto-colapso de una tarjeta expandida deja de posponerse por el tick de posición de la música.
+2. **La píldora de carga desaparecía definitivamente.** En `IslandOverlaySession.showLive`, cuando el estado era `Alert` y el anterior era
+   `ChargingItem`, se enviaba `Remove(charging)` + `Show(item)`. Con música sonando, su tick llegaba durante el pulso «Charging · 55 %»,
+   borraba `charging` y, como `wasCharging` seguía siendo true, no volvía a mostrarse hasta desenchufar/enchufar o caer a Idle.
+   **Fix:** `showLive` ya nunca elimina la carga; si la píldora de carga está al frente y llega otro evento real se usa el nuevo
+   `IslandIntent.FocusKeeping(item)` (el ítem nuevo pasa al frente y el anterior —la carga— queda en la cola ordenada por prioridad).
+3. **La música secuestraba el foco cada segundo (el swipe no “se quedaba”).** Cada `MediaChanged` (1/s mientras suena) llamaba a
+   `showLive(MusicItem)` → `Focus`/`Show` con prioridad → al deslizar a carga o notificación, en menos de 1 s volvía la música al frente.
+   **Fix:** si el ítem ya está en escena (activo, `previous` de un `Alert`, en cola o en `Dismissing`) `showLive` envía `Update`
+   (sólo refresca payload); el foco sólo cambia cuando el ítem no estaba presente.
+4. **Duplicado en la cola al promover.** `Show(item)` en `Compact`/`Expanded` cuando el ítem estaba en la cola y ganaba prioridad lo dejaba
+   como activo *y* también en la cola (`active=music, queue=[…,music,…]`), permitiendo ciclos con una píldora repetida. **Fix:** al promover
+   se elimina su snapshot antiguo de la cola (`filterNot { it.key == item.key }`).
+5. **Parpadeo en la parte izquierda de la barra de estado.** El `View.INVISIBLE` + `view.post` de la ronda 18 no siempre surte efecto: la
+   superficie conserva el último buffer Tight hasta el siguiente draw y puede componerse un frame en el nuevo origen (0,0). Ahora
+   `applyWindowMode` hace el relayout al nuevo modo con **`WindowManager.LayoutParams.alpha = 0`** en la misma transacción (el buffer viejo
+   es transparente aunque se mueva) y restaura `alpha = 1` tras dos `postOnAnimation` (con guardas si el modo cambia otra vez). Se añadió un
+   log estructural `IslandOverlay: state Compact/Expanded/Alert/…` sólo cuando cambia la escena (no en cada tick) para verificar por logcat.
+6. **Home no era una página normal.** `MainActivity` ocultaba las barras del sistema siempre. Ahora Home (edge-to-edge con
+   `statusBarsPadding`/`navigationBarsPadding`) muestra la barra de estado y navegación; sólo la pantalla de pruebas/Demo es inmersiva
+   (`AppRoot` avisa con `LaunchedEffect(showDemo)` y `onPause` restaura las barras).
+7. **La linterna no se podía encender desde la app/overlay real.** El overlay sólo muestra la píldora `flashlight` cuando
+   `CameraManager` notifica que ya está encendida (p. ej. desde el panel del sistema) y Live sólo pintaba el estado. Ahora la fila
+   **Flashlight** de Live tiene botón real `Turn on/Turn off` (`graph.toggleTorch()`); el botón de encendido de la tarjeta emite un pulso
+   «Flashlight unavailable» si el dispositivo no tiene flash; el botón de apagado y el slider de brillo de la tarjeta (`onPowerToggle`,
+   `onBrightness`) actúan sobre `CameraManager` (`turnOnTorchWithStrengthLevel`/`setTorchMode`).
+
+### Evidencia y verificación (emulador API 34, apk final)
+- **Tests:** `:island-core:test` **61** (38 `IslandReducerTest` —incluye 3 de `FocusKeeping` y 1 de promoción sin duplicados—, 5, 8, 5, 5)
+  + `:app:testDebugUnitTest` **54** = **115 unitarios, 0 fallos**; `:app:connectedDebugAndroidTest` **OK** (1 test, **24 goldens**, diff 0.000);
+  `:app:assembleDebug` OK (21 256 114 B; se verificó en el dex la presencia de `FocusKeeping` y `lastVisualState`).
+- **Alertas con música (fix 1):** `cmd notification post` con MediaTest sonando → `Alert(GateApp · Shell, previous=notification:com.android.shell)`
+  y a los ~2,2 s `Compact(active=notification:com.android.shell, queue=[charging,music])`; «Fully charged» y «Charging · 55%» también vuelven a
+  `Compact` a los ~2,8 s (antes quedaban colgadas en fullscreen).
+- **Carga persistente y cola (fix 2):** enchufado al 55 % → `Compact(charging, queue=[notification:com.android.shell])`; al arrancar MediaTest:
+  `Compact(active=music, queue=[charging,notification:com.android.shell])`; el pulso «Charging · 55%» termina en
+  `Compact(active=charging, queue=[music,notification:com.android.shell])`.
+- **Swipe real entre 3 píldoras (fix 3 y 4), con música sonando y esperas de 3-4 s entre gestos:**
+  `Compact(music,[charging,notification])` → izq → `Compact(charging,[notification,music])` → izq → `Compact(notification,[charging,music])`
+  → izq → `Compact(charging,[music,notification])` → der → `Compact(notification,[charging,music])`; sin volver a música ni duplicados.
+- **Botones de la tarjeta Música (overlay real, MediaTest):** play/pausa `IslandMedia: onPause at 129867ms` / `onPlay at 129867ms`;
+  siguiente `onSkipToNext -> Skyline`; anterior `onSkipToPrevious -> Midnight Drive`; tap en el slider `onSeekTo 111428 ms` (≈62 % de 180 s);
+  collapse tocando fuera → `Dismissing(target=Compact)` → `Compact(active=music…)` y ventana `Tight` 420×192 de nuevo; expandir → fullscreen.
+- **Linterna real (flash de cámara virtual del emulador):** Live → `Turn on` → logcat `CameraService: turnOnTorchWithStrengthLevel … changed to 10`,
+  overlay `Compact(active=flashlight, queue=[charging,music,notification:com.android.shell])`; tras Home y tap, tarjeta `Flashlight`;
+  power de la tarjeta → `CameraService: Torch for camera id 1 turned off` y estado sin `flashlight` (`Expanded(active=charging,…)`);
+  de nuevo encendida y tap en el slider al 76 % → `CameraService: … changed to 8`; estado final sin linterna.
+- **Anti-parpadeo (fix 5):** `screenrecord` de 5 ciclos abrir/cerrar con la versión final del código (240 frames, 14 fps en el emulador):
+  **0 frames** con zona izquierda oscura y centro vacío (el patrón del buffer Tight viejo en (0,0)); la transición usa alpha 0 durante
+  el relayout y el contenido reaparece en el frame siguiente.
+- **Home normal y switches (fix 6 y switches R18):** Home muestra ahora barra de estado (captura nueva `78_home_normal_bars.png`);
+  en vivo: apagar **Notificaciones** → `Compact(active=charging, queue=[music])`; volver a encenderla y volver a Home →
+  `Compact(active=notification:com.android.shell, queue=[charging,music])`; desde Live el overlay vuelve a mostrarse al salir de la app.
+- **Limitación de entorno:** el teléfono físico Nothing A065 no estaba conectado en esta ronda; toda la verificación se hizo en el
+  emulador API 34 (que sí tiene cámara virtual con flash y nivel de intensidad). Queda pendiente repetir la pasada en hardware real.
+
+### Definición de Done (R19) — todas las casillas cumplidas
+- [x] Acciones reales de música (play/pausa, anterior, siguiente, seek) y linterna (encender/apagar y brillo) verificadas sobre el overlay.
+- [x] Deslizamiento lateral entre varias píldoras activas estable y sin duplicados, con la píldora de carga persistente.
+- [x] Parpadeo en la parte izquierda de la barra eliminado (alpha de ventana) y comprobado por vídeo.
+- [x] Página principal normal (con barras de sistema), sección de pruebas y switches de píldoras/avisos aplicados en vivo.
+- [x] Tests (115) + goldens (24) + build debug + docs actualizados.
+
+---
+
+## Ronda 20 — Prioridades, llamadas reales, widgets apilados y Google Maps
+
+### Pedido del usuario
+> «Orden de prioridad y gestión de eventos: si modificamos el volumen volverá a la píldora principal; la música es principal permanente; el
+> cargador también es principal; los mensajes aparecerán pero no se quedarán fijos, una vez se avisa deja paso a los prioritarios; la linterna
+> es importante, si se usa se queda hasta que se apague para poder controlarla. Perfecciona el sistema de preferencias y aparición de píldoras.
+> Trabaja en bucle puliendo la experiencia y la UI. Incorpora píldora para las llamadas: se conectará a las llamadas del móvil mostrando el
+> tiempo y un telefonillo; si se amplía se podrá colgar etc. Conectar navegador con Maps de Google. Para la pila de widgets, las píldoras no
+> van a estar todas juntas, sino que aparecerán en sus propios widgets con espacio entre ellos y siendo totalmente manejables.»
+
+### Política de presencia y prioridades (`PresencePolicy`)
+- **Principales permanentes** (nunca caducan solas mientras su fuente siga activa): **llamada** (rank 0), **carga** (20), **linterna** (21),
+  **música** (30/31). Si coinciden, el orden lo fija la prioridad (carga por delante de música; llamada por delante de todo) y las demás quedan
+  en cola para deslizar/ver en la pila.
+- **Transitorias**: **notificaciones/mensajes** (`NOTIFICATION_STAY_MS = 6.500 ms`; el contador se pausa mientras la tarjeta está expandida
+  leyéndola) y **volumen** (`VOLUME_HUD_MS = 4.200 ms`). Se anuncia el mensaje con su pulso, la píldora se coloca sin desplazar a los
+  principales y al caducar se retira volviendo a la principal o a la siguiente en cola.
+- `showLive` (overlay): un ítem ya presente sólo se actualiza (`Update`); los avisos usan `Show` (cola por prioridad, nunca roban el frente a
+  carga/música); volumen y linterna usan `FocusKeeping` sobre carga para mostrarse al instante dejando la carga en la cola (el volumen vuelve
+  solo al caducar; la linterna permanece hasta apagarla). `PresencePolicyTest` (5 tests) cubre principiantes/transitorios, prioridades,
+  pausa al leer y el switch de llamadas.
+- Ajustes: nuevo switch **Llamadas** (`pillCallsEnabled`, DataStore `pill_calls_enabled`) en Home; `PillPolicy` y `pruneDisabled` lo aplican en
+  vivo y `featureFlagsChanged` lo vigila.
+
+### Píldora de llamadas real
+- **Core**: `CallItem` (CallState Ringing/Active, callerName, phoneNumber, durationMs, muted; `displayName`), rank 0, `AlertIcon.Phone`;
+  `IslandDimens`: compacta 96 dp, tarjeta 172 dp.
+- **Fuente real (`CallSource`)**: `TelephonyCallback.CallStateListener` (API 31+) / `PhoneStateListener` (antiguo); requiere
+  `READ_PHONE_STATE`. Nombre/número best-effort desde CallLog sólo si la entrada es reciente (<20 s, `READ_CALL_LOG`), si no «Incoming call» /
+  «Phone call». `AppGraph`: snapshot + ticker de 1 s mientras está descolgada, `answerCall()` (`TelecomManager.acceptRingingCall`),
+  `endCall()` (`endCall` API 28+), `toggleCallMute()` (`AudioManager.isMicrophoneMute`), `CallChanged` + `resync`.
+- **Píldora**: alas con `Call` en la izquierda y `Call`/`mm:ss` en la derecha (hueco) o `CallPill` clásica; alerta `AlertIcon.Phone` con pulso
+  al entrar en Ringing (2,2 s).
+- **Tarjeta `CallCard`** (ampliada): avatar telefónico, nombre/número, estado, tiempo grande; en Ringing botones **Decline** / **Answer**; en
+  Active **Mute/Unmute** y **Hang up**. Callbacks `onCallAnswer/onCallHangUp/onCallMuteToggle` cableados en el overlay (pulsos de error si el
+  sistema rechaza la acción).
+- **Manifest**: `READ_PHONE_STATE`, `ANSWER_PHONE_CALLS`, `READ_CALL_LOG`. Live: fila **Calls** con estado real y botón Grant (pide los tres
+  permisos y llama a `graph.refreshCallAccess()`).
+
+### Pila de widgets separados y manejables
+- El shell redondeado de la isla ahora envuelve **sólo la tarjeta activa** (`shellSize` ya no suma `stackExtra`).
+- Cada píldora encolada se dibuja como **widget independiente** debajo con su propia cápsula oscura y **8 dp de aire** (`STACK_GAP/TOP/BOTTOM
+  = 8`), colocada por `stackBelowCard` (fade + slide con el travel; `placeWithLayer`), no dentro del fondo de la tarjeta.
+- **Manejables**: tocar un widget lo promueve al frente (`PromoteQueued`); los transitorios muestran **✕** para retirarlos al momento; los
+  principales (llamada, carga, linterna, música) no muestran ✕ porque son permanentes mientras su fuente siga activa.
+
+### Google Maps
+- `NavigationCard` añade el botón **Google Maps** (chip azul) que llama a `callbacks.onAppLaunch("maps")`.
+- `QuickActions.launchShortcut("maps")`: primero `google.navigation:q=0,0&mode=d` en `com.google.android.apps.maps`, luego `geo:` en Maps,
+  después `https://www.google.com/maps/search/?api=1&query=map` (navegador) y por último el selector `CATEGORY_APP_MAPS`.
+
+### Otros arreglos de la ronda
+- `IslandAccessibilityService.onServiceConnected` reconstruye siempre la sesión (teardown + nueva): evita sesiones con token viejo que
+  fallaban con `BadTokenException` al re-vincular el servicio (reproducido tras `pm clear` + re-activar accesibilidad).
+
+### Verificación en emulador API 34 (apk final)
+- **Presencia/avisos**: enchufado 55 % + MediaTest sonando + notificación `com.android.shell`:
+  `Compact(charging, queue=[music,notification:com.android.shell])` → `Alert(GateApp · Shell, previous=charging)` →
+  `Compact(charging, queue=[music,notification])` → a los ~6,5 s `Compact(charging, queue=[music])` (aviso retirado; carga y música siguen).
+- **Volumen**: `KEYCODE_VOLUME_DOWN` ×2 y Home → `Compact(active=volume, queue=[charging,music])` → tras 4,2 s
+  `Compact(active=charging, queue=[music])` (vuelve a la principal).
+- **Llamadas**: `adb emu gsm call 5551234` → `Alert(Call · Incoming call, previous=call)` → `Compact(active=call, queue=[charging])` → tap →
+  `Expanded(active=call, queue=[charging])`; **Answer** → `dumpsys telephony.registry mCallState=2` (OFFHOOK); **Hang up** → `mCallState=0` y
+  `Expanded(active=charging, queue=[])`; segunda llamada (666777) + **Decline** → `mCallState=0` y vuelta a `Expanded(charging, queue=[])`.
+- **Pila/widgets**: captura con tarjeta Música activa y Carga en cola: corte oscuro de tarjeta hasta y=698, **hueco claro 699–722** (launcher
+  visible) y widget de Carga 723–860 (46 dp, cápsula propia); tap en el widget → `Expanded(active=charging, queue=[music])`; **✕** sobre un
+  widget transitorio → `Expanded(charging, queue=[])`.
+- **Tests**: 61 core + 59 app = **120 unitarios OK** (`PresencePolicyTest` 5 nuevos); **24 goldens OK**; builds debug/release OK.
+
+### Verificación en teléfono físico — Nothing A065 (Android 16, API 36, 1080×2412 @ 420 dpi, USB)
+- APK debug instalado con permisos concedidos por adb (`READ_PHONE_STATE`, `ANSWER_PHONE_CALLS`, `READ_CALL_LOG`,
+  `POST_NOTIFICATIONS`), listener de notificaciones y accesibilidad activos.
+- **Home**: captura `81_phone_home_priority.png` con la leyenda de prioridad y el switch **Llamadas** el primero de la lista.
+- **Carga principal + avisos transitorios reales**: con el móvil enchufado por USB, notificaciones reales de Gmail,
+  SystemUI y Nextcloud se encolaron detrás de la carga (`Compact(active=charging, queue=[…gmail, …systemui])`,
+  `…nextcloud`) y se retiraron solas tras el TTL (`Compact(active=charging, queue=[])`); los pulsos «Charging · 24 %» y
+  «Error en la subida · Nextcloud» volvieron siempre a `Compact(charging…)`.
+- **Volumen con teclas físicas**: `KEYCODE_VOLUME_DOWN/UP` → `Compact(active=volume, queue=[charging, …nextcloud])`
+  (captura `83_phone_volume_hud.png`) → a los ~4,2 s `Compact(active=charging, queue=[])` (píldora principal).
+- **Linterna real (flash físico de la cámara trasera)**: Live → **Turn on** → `CameraService: Torch for camera id 0
+  turned on for client PID …` y estado `Compact(active=flashlight, queue=[charging, …])` (captura
+  `83_phone_flashlight_pill.png`); tap → `Expanded(active=flashlight, queue=[charging, …])` (captura
+  `84_phone_flashlight_card.png`); slider → `CameraService: Torch … turned on` de nuevo con el nuevo nivel; botón de
+  apagado → `CameraService: Torch for camera id 0 turned off` / `AVAILABLE_OFF` y estado `Expanded(active=charging,
+  queue=[])`.
+- **Música (MediaTest) y botones**: `Compact(active=music, queue=[charging])` tras deslizar; tarjeta expandida
+  `Expanded(active=music, queue=[charging])` (captura `85_phone_stack_music.png`); botón central → logcat
+  `onPause at 129688ms`, de nuevo → `onPlay at 129688ms`; siguiente → `onSkipToNext -> Skyline`.
+- **Pila como widgets separados (medido en la captura del teléfono)**: a x=160 la tarjeta oscura llega hasta y=608,
+  **hueco 610–625 con el wallpaper visible** y widget de Carga 630–750 (46 dp); tap en el widget →
+  `Expanded(active=charging, queue=[music])`; tap fuera → `Compact(charging, [music])`; swipe → `Compact(music,
+  [charging])`.
+- **No probado en el teléfono físico**: llamada GSM real (no se han hecho llamadas; la píldora/tarjeta de llamadas,
+  Answer/Decline/Hang up y Mute están verificadas en el emulador con `adb emu gsm call`) y el salto del chip Google
+  Maps (no se ha abierto Maps en el teléfono para no lanzar una navegación real).
+
+- **Nota de llamadas**: el nombre del contacto depende de una entrada reciente en CallLog; en Android moderno la entrada se escribe al colgar, por lo que en llamadas nuevas se muestra «Incoming call»/«Phone call».
+
+---
+
+## Ronda 21 — Píldora compacta (90 dp) y fuera el temblor al cerrar la tarjeta
+
+### Pedido del usuario
+> «Cuando entramos en la tarjeta grande, al volver a cerrarla la píldora se agita de izquierda a derecha con un efecto muy feo. La píldora se debe
+> volver a su sitio sin efectos raros. Y tamaño de píldora más compacta: es muy grande para la información que muestra (icono a la izquierda, info a
+> la derecha); quiero que sea más compacta, pegada a la cámara.»
+
+### Causa del temblor (reproducida y medida)
+- Grabación `screenrecord` en el Nothing A065 (Android 16) de ciclos abrir/cerrar: tras cerrar, la píldora aparecía en `cx≈109` (vídeo 540 px) y se
+  deslizaba hasta `cx=269` en ~0,25 s; al expandir de nuevo aparecía en `cx≈448` (lado derecho) y se desplazaba. El sistema **anima los cambios de
+  bounds** de la ventana `ACCESSIBILITY_OVERLAY` al pasar de Fullscreen a Tight (y al revés); no era un spring de Compose.
+- Los parches anteriores (INVISIBLE / alpha de ventana durante 2 frames) solo tapaban el primer frame de esa animación del sistema.
+
+### Fix: dos ventanas de bounds fijos (`IslandOverlaySession.applyOverlayWindows`)
+- **Ventana principal (fullscreen, bounds fijos para siempre):** dibuja la tarjeta expandida, las alertas, la pila de widgets y el morph de apertura/
+  cierre. Mientras la píldora está en reposo queda adjunta pero `INVISIBLE` + `FLAG_NOT_TOUCHABLE` + `alpha = 0` (no recibe toques ni se ve).
+- **Ventana compacta (Tight fija, 124 dp de ancho):** solo la píldora en reposo, centrada sobre la cámara; nunca se redimensiona ni se mueve.
+- Al abrir: se muestra la principal (mismos bounds) y se suelta la compacta; el morph lo dibuja la principal desde travel 0 (sin salto). Al cerrar:
+  la principal anima hasta compacto y al terminar se muestra la compacta en la misma posición. Ninguna ventana cambia de bounds → el sistema no anima
+  nada → **cero temblor**.
+- La ruta con `touchableRegion` (si la API oculta estuviera disponible) se mantiene intacta.
+
+### Píldora más compacta y pegada a la cámara
+- `CAMERA_HOLE_EDGE_PAD 8 → 3`, `CAMERA_HOLE_WING_WIDTH 34 → 29`, `CAMERA_HOLE_CLEARANCE 3 → 2` ⇒
+  `CAMERA_HOLE_EXTRA_WIDTH = 2·(3+29+2) = 68 dp` ⇒ cápsula **90 dp** con hueco 22 dp (antes 112 dp, −22 dp / −20 %).
+- Ventana Tight `max(124, hueco + 68 + 20) dp` (antes 140).
+- Fuentes de las alas ajustadas para caber en 29 dp: hora 12.5, carga/linterna/volumen/transfer/barcode/navegación 11–11.5, notificación 10.5,
+  `CameraHoleGeometryTest` actualizado (68/29/90).
+
+### Verificación
+- **Nothing A065 (Android 16, teléfono real):** vídeo de 2 ciclos abrir/cerrar (`fix.mp4`, 540×1206): **1198 frames tipo píldora, 0 descentrados**
+  (cx 269.5–270 constantes); píldora compacta de 117 px en vídeo (= 234 px reales = 89–90 dp); el morph crece/decrece centrado; sin frame a la
+  izquierda ni a la derecha. Captura nueva `86_phone_compact_90dp.png`.
+- **Teléfono:** notificación real encolada tras la carga (`Compact(charging, queue=[notification:shell])`), swipe → `Compact(notification,
+  queue=[charging])`, expandir → `Expanded(notification, [charging])`, tap en el widget apilado → `Expanded(charging, [notification])` y retirada del
+  aviso por TTL (`queue=[]`), todo con las dos ventanas fijas.
+- **Emulador API 34:** 24 goldens regrabados (`hole_pill_*` ahora 270×102 px = 90 dp) y `connectedDebugAndroidTest` OK; 120 tests unitarios OK;
+  `app-debug.apk` 21 256 114 B y `app-release-unsigned.apk` 1 498 611 B.
+
+---
+
+## Ronda 22 — Píldoras solo con fuente activa, alertas contenidas, Idle opcional y bloqueo/desbloqueo
+
+### Pedido del usuario
+> «Cuando la música es prioritaria no podemos tenerla activa siempre si no estamos reproduciendo nada: aparecerá si hay algo en pausa o sonando. Lo
+> mismo para la linterna, las llamadas, etc. Cuando salta una notificación o carga completa, la píldora se desborda por los lados. Poder elegir si
+> cuando no hay eventos la píldora está oculta o se queda el Idle por defecto. Añadir un efecto y su píldora para cuando bloqueamos y desbloqueamos
+> el móvil.»
+
+### Píldoras ligadas a su fuente real
+- **Música:** `MediaSessionSource` solo emite con una sesión activa (reproduciendo o en pausa con metadatos); si la sesión se libera/para
+  (`MediaGone`) la píldora se retira. Verificado con MediaTest: con idle oculto y sin cargador, al iniciar aparece `Compact(active=music, …)`;
+  tras **Stop** `dumpsys media_session` queda vacío y la isla pasa por avisos → `Idle` → `Hidden` (la pausa sí mantiene la píldora, como se pidió).
+- **Linterna / llamada / carga:** ya solo existían con `TorchChanged(on=true)`, llamada en curso/entrante y enchufado; sin fuente no hay ítem.
+- **Volumen, mensajes:** transitorios con auto-retirada (4,2 s / 6,5 s) y vuelta a la principal.
+
+### Alertas que se desbordaban por los lados (corregido)
+- `IslandDimens.alertWidthWithHole(title, hole, maxWidthDp)` admite ancho máximo y `IslandStage` pasa `screenWidthDp − 16 dp` (8 dp de aire por lado);
+  `computeTouchableRect` usa el mismo tope. Los títulos largos se recortan con elipsis dentro del ala en vez de empujar la cápsula fuera de pantalla.
+- Test en `CameraHoleGeometryTest` (título enorme con `maxWidthDp = 395` → 395 exacto, nunca menor que la cápsula compacta).
+- Medido: emulador 1080 px → banda x=20..1059, 0 píxeles oscuros en los bordes; Nothing A065 1080 px → x=19..1048 (1030 px), margen real y 0 píxeles
+  oscuros en los bordes con el título de 30 caracteres `AvisoImportantisimoDePruebaMuy` (captura `87_phone_long_alert_clamped.png`).
+
+### Elegir Idle por defecto u oculta cuando no hay eventos
+- Nuevo ajuste persistido `idlePillEnabled` (DataStore `idle_pill_enabled`) con switch en Home **«Píldora en reposo (Idle)»**.
+  - ON (por defecto): comportamiento actual, reloj+batería cuando no hay nada.
+  - OFF: al quedarse solo `Idle` la sesión envía `Hide` (animación de salida → `Hidden`) y `applyOverlayWindows` desadjunta las dos ventanas
+    (sin overlay ni captura de toques). Cualquier evento real (`Show`) la vuelve a mostrar; si está enchufado, la carga sigue siendo prioritaria.
+    Cambiar el switch en caliente oculta o restaura el Idle al momento.
+- Verificado en emulador: switch OFF → `Compact(idle) → Dismissing(Hidden) → Hidden` y `dumpsys window` sin ventanas `FloatingIsland`; notificación →
+  `Compact(notification)` + alerta → TTL → `Idle → Hidden`; enchufar → `Compact(charging)` + alerta.
+
+### Píldora y efecto de bloqueo / desbloqueo (lockscreen)
+- `AlertIcon.Lock` / `AlertIcon.Unlock` (vectores `Lock`/`LockOpen`), ajuste `lockPillsEnabled` (switch Home **«Bloqueo / desbloqueo»**).
+- `IslandOverlaySession` registra un `BroadcastReceiver` para `ACTION_SCREEN_OFF`, `ACTION_SCREEN_ON` (solo si `KeyguardManager.isKeyguardLocked`)
+  y `ACTION_USER_PRESENT`: emite `Pulse(«Locked»/«Unlocked», hold 1,6 s)` con acento azul/menta.
+- **Efecto:** `LockAlertShimmer` en `IslandStage` dibuja un barrido de luz diagonal sobre la cápsula mientras la alerta de bloqueo/desbloqueo está
+  en escena (animación solo de fase de dibujo, sin recomposición por frame; solo se compone con esas alertas).
+- Verificado: emulador `KEYCODE_SLEEP` + `KEYCODE_WAKEUP` → `Alert(Locked, previous=charging)` → `Compact(charging)`; **Nothing A065** (con bloqueo
+  seguro): despertar en lockscreen (`isKeyguardShowing=true`) muestra `Alert(Locked, previous=charging)` por encima de la pantalla de bloqueo y
+  vuelve a `Compact(charging)`. El pulso **«Unlocked»** se dispara con `ACTION_USER_PRESENT` al desbloquear de verdad (huella/PIN); no se pudo
+  completar automáticamente en el teléfono por tener bloqueo seguro y el emulador no tener keyguard swype activo.
+
+### Verificación y artefactos
+- 120 tests unitarios OK (61 core + 59 app) y 24 goldens OK (`connectedDebugAndroidTest` en emulador); sin cambios visuales en los goldens.
+- `app-debug.apk` 21 256 114 B · `app-release-unsigned.apk` 1 498 611 B.
+- Captura nueva `87_phone_long_alert_clamped.png`. Teléfono actualizado con el APK final; tras las pruebas de lockscreen queda en la pantalla de
+  bloqueo (desbloquear con huella/PIN para ver el pulso «Unlocked»).
+
+---
+
+## Ronda 23 — Colapso sin parpadeo y rayo verde limpio en la carga
+
+### Pedido del usuario
+> «Sigue teniendo un parpadeo cuando colapsa el widget; quiero que sea totalmente limpio, sin parpadeo en la píldora, fluido. También quita el icono
+> redondo del rayo naranja; quiero que se vea un rayo verde limpio, sin círculo y elegante cuando está cargando el teléfono.»
+
+### Parpadeo al colapsar — causa y solución
+- El overlay de dos ventanas fijas (R21) eliminó el deslizamiento, pero el **hand-off** entre ventanas aún tenía un hueco: al expandir se
+  *desadjuntaba* la ventana compacta (se destruía su composición) y al colapsar se *añadía* de nuevo y se ocultaba la principal en el mismo
+  instante, antes de que la compacta hubiera dibujado → 1-2 frames sin píldora / con contenido viejo.
+- **Nuevo hand-off (`revealCompactThenHideMain`):**
+  1. Durante todo el ciclo visible ambas ventanas quedan **adjuntas** (compacta debajo, principal fullscreen encima); nunca se desadjunta la
+     compacta al expandir, así su composición sigue viva y se actualiza con el estado.
+  2. Al llegar a `Compact` (fin de `Dismissing`), la principal (arriba) ya está dibujando la píldora colapsada. Se hace `VISIBLE` la compacta y
+     se registra un `ViewTreeObserver.OnDrawListener`; **solo cuando la compacta ha dibujado su frame** se oculta la principal
+     (`INVISIBLE` + `FLAG_NOT_TOUCHABLE` + `alpha=0`). Durante ese solape ambas muestran exactamente la misma píldora centrada.
+  3. Al expandir / alerta: se muestra la principal arriba (su último buffer es la píldora compacta, punto de partida perfecto del morph) y la
+     compacta pasa a `INVISIBLE` sin desadjuntarse.
+- **Medición en Nothing A065 (Android 16, vídeo 540×1206, 2 ciclos abrir/cerrar, 1352 frames):**
+  - **0 frames vacíos** en la zona superior central de la isla (fracción de píxeles oscuros < 6 % con umbral 60 nunca ocurre; antes el
+    análisis con umbral 24 marcaba frames sin isla).
+  - **0 píldoras descentradas** (cx 268.5–270 en los 859 frames de píldora compacta).
+
+### Rayo verde limpio (sin círculo naranja)
+- `IslandHolePill.HoleLeftWing(ChargingItem)`: `Icon(Icons.Rounded.Bolt, tint = Color(0xFF5BE38F), size = 18.dp)` — sin `IconBubble`, sin
+  degradado ámbar, sin fondo circular.
+- Alertas de carga (`AlertIcon.Bolt`) en `IslandHoleAlertPillContent` y `IslandPillContent.IslandAlertPillContent`: mismo rayo verde plano de 17 dp
+  en lugar del círculo ámbar translúcido; `ChargingPill` (sin hueco) también usa el rayo verde limpio.
+- **Verificación en el teléfono** (`88_phone_charging_green_bolt.png`): en el ala izquierda de la píldora de carga hay **244 píxeles verdes y 0
+  naranjas/ámbar**. Goldens `hole_pill_charging*` y `pill_charging` regrabados con el rayo verde; 24 goldens OK y 120 tests unitarios OK.
+- `app-debug.apk` 21 256 114 B · `app-release-unsigned.apk` 1 498 611 B. Captura nueva `88_phone_charging_green_bolt.png`.
+
+---
+
+## Ronda 24 — Píldora de control de Tailscale (conectar / desconectar)
+
+### Pedido del usuario
+> «Tengo Tailscale; lo que me gustaría es poder tener una píldora cuando quiera para conectar y desconectarlo.» (opción elegida: siempre visible como control).
+
+### Cómo funciona
+- **Píldora fija `Tailscale` (principal, rank 19):** con el switch de Home activo está siempre disponible en la rotación de píldoras
+  (por encima de carga/linterna/música; solo llamada y navegación van antes). Compacta: candado verde + «On» cuando la VPN está conectada, candado
+  abierto gris + «Off» cuando no; sin burbuja circular. Tarjeta ampliada: estado real, botón **Connect / Disconnect** y **Open app**.
+- **Conectar / desconectar de verdad:** broadcast explícito a `com.tailscale.ipn/.IPNReceiver` con `com.tailscale.ipn.CONNECT_VPN` /
+  `com.tailscale.ipn.DISCONNECT_VPN` (el receptor de automatización de Tailscale, verificado en el paquete instalado 1.106.7).
+- **Detección del estado real:** `TRANSPORT_VPN` en la red por defecto (`registerDefaultNetworkCallback` + refresco de seguridad cada 2,5 s). En Android
+  el `ownerUid` de una VPN es `-1`, así que se identifica Tailscale por sus huellas públicas: MagicDNS en `LinkProperties`
+  (DNS `100.100.100.100` o dominio `*.ts.net`) y, como respaldo, su notificación ongoing leída por nuestro `NotificationListenerService` («Connected»).
+  Si hay otra VPN (p. ej. Proton) la píldora Tailscale muestra Off.
+- **Ajustes y UI:** switch **Tailscale** en Home (`tailscalePillEnabled`, DataStore), fila **Tailscale** en Live (Connect/Disconnect/Open), resumen en la
+  pila de widgets y `Manifest` con `ACCESS_NETWORK_STATE` y `<queries><package android:name="com.tailscale.ipn"/></queries>`.
+  Log de apoyo `IslandTailscale` solo cuando cambia el estado.
+
+### Verificado en Nothing A065 (Android 16, Tailscale 1.106.7)
+- Píldora `Compact(active=tailscale(off), queue=[charging, music, …])` al arrancar (VPN apagada originalmente).
+- **Connect** desde la tarjeta → `IslandTailscale: state installed=true vpnTransport=true notif=true connected=true`, `dumpsys connectivity`
+  `ni{VPN CONNECTED extra: VPN:com.tailscale.ipn}` (red 104) → `Expanded(active=tailscale(on), queue=[charging])` → al colapsar
+  `Compact(active=tailscale(on), queue=[charging])` (captura `89_phone_tailscale_pill_on.png`, tarjeta `90_phone_tailscale_card.png`).
+- **Disconnect** desde la tarjeta → sin VPN activa, `connected=false` → `Expanded(active=tailscale(off), …)` → `Compact(active=tailscale(off), …)`;
+  se restauró el estado original (Tailscale desconectada).
+- **121 tests unitarios OK** (61 core + 60 app; `PresencePolicyTest` +1 para Tailscale) y 24 goldens OK; `app-debug.apk` 21 256 114 B ·
+  `app-release-unsigned.apk` 1 498 671 B.
+
+---
+
+## Ronda 25 — Tarjetas desde arriba y más bajas, sliders rectos/ondulados y lúmenes del flash
+
+### Pedido del usuario
+> «El contenido de las cards no debe empezar por debajo de lo que sería la píldora: desde arriba para aprovechar el espacio en todos los widgets, y así
+> menos altos. Modificar las barras onduladas: mientras se están modificando, línea recta; la parte derecha (lo que se puede seguir aumentando), línea
+> recta; lo que ya se ha aumentado, ondulado. Revisar que los lúmenes del flash funcionen, porque al mover la barra no los modifica.»
+
+### 1. Tarjetas desde arriba y más bajas
+- `IslandStage`: `cardTopInsetDp = 0` (antes `cardHoleTopInset = 21 dp` con hueco 22). Se elimina el `LocalCardTopInset` de todas las tarjetas: cada una
+  usa solo su padding superior propio (12–18 dp) y el contenido empieza en el borde superior.
+- Todas las tarjetas miden **21 dp menos** (misma área interior): Música 225→204, Llamada 193→172, Tailscale 181→160, Carga 197→176,
+  Linterna 169→148, Notificación 163→142, etc. La pila de widgets y el morph usan `controller.expandedHeight` (ya sin inset).
+- Captura `91_phone_card_top_aligned_tailscale.png`; 24 goldens regrabados y `connectedDebugAndroidTest` OK.
+
+### 2. WaveSlider: recta mientras se ajusta, ondulada solo en lo ya aumentado
+- Nuevo gesto único (`awaitEachGesture` + `awaitFirstDown` + `drag`) con valor local de arrastre para que el knob siga al dedo al instante.
+- **En reposo:** la parte **izquierda** (lo que ya está ajustado) es la **onda animada** con glow y color; la parte **derecha** (lo que se puede seguir
+  aumentando) es una **línea recta** blanca translúcida; el knob va sobre la onda.
+- **Mientras se pulsa/arrastra:** todo es **recto** — la línea completa es recta y el tramo activo se resalta recto con el brush; el knob se coloca
+  sobre la línea (sin salto al soltar).
+- Aplica a todos los `WaveSlider`: seek de Música, brillo de Linterna y Volumen.
+
+### 3. Lúmenes del flash — diagnóstico y correcciones
+- **Hallazgo en Nothing A065:** el HAL declara `android.flash.info.strengthMaximumLevel (50002): [1]` en todas las cámaras con flash; con
+  `maxStrength = 1` Android no permite variar intensidad (`turnOnTorchWithStrengthLevel` no aplica) y `TorchSource` caía en `setTorchMode(true)` a
+  plena potencia en cada movimiento de la barra. En el emulador (cámara virtual con niveles, maxStrength=10) el slider sí cambia el nivel (`changed to 8`).
+- **Mejoras aunque el teléfono no lo soporte:** `TorchSource.supportsBrightness()`, reintento de `turnOnTorchWithStrengthLevel` (apaga y reintenta si el
+  primer intento falla), nuevo `TorchManager.TorchCallback.onTorchStrengthLevelChanged` para reflejar cambios de nivel hechos por el sistema/panel,
+  logs `IslandTorch` (`maxStrength`, nivel aplicado, error) y emisión inmediata del brillo aceptado.
+- **UI honesta:** `FlashlightItem.brightnessAdjustable` / `TorchChanged.brightnessSupported` / `LiveStatus.torchBrightnessSupported`: si el HAL no
+  soporta niveles, la tarjeta Linterna muestra «Brightness fixed on this phone» en vez de una barra que no haría nada y la fila Flashlight de Live indica
+  `fixed brightness (no strength levels in this flash HAL)`. En dispositivos con niveles (p. ej. el emulador) la barra ondulada sigue funcionando.
+- Verificado: `IslandTorch: setTorchMode(true) (strength unsupported: maxStrength=1)` en Nothing A065; logcat del emulador
+  `turnOnTorchWithStrengthLevel level=8/10` con el slider.
+
+---
+
+## Ronda 26 — Transición card→píldora sin cuadrado negro y candados animados
+
+### Pedido del usuario
+> «En la transición de card a píldora se queda un cuadrado negro muy grande y feo, esa transición no está bien, mejóralo. También los candados, tanto de
+> lock screen como de VPN, tendrán un efecto de que se cierra y se abre el candado. Déjalo pulido para que se vea perfecto. Cuídalo con detenimiento.»
+
+### 1. Transición card→píldora (colapso) limpia
+- **Causa 1 — dos motores sobre el mismo estado:** en overlay hay dos `IslandStage` (ventana fullscreen y ventana compacta) compartiendo el mismo
+  `IslandMotionController`. Durante `Dismissing/Compact` ambos `LaunchedEffect` animaban a la vez ancho y alto, peleándose por los mismos canales
+  (el alto colapsaba antes que el ancho → bloque alto/cuadrado oscuro). Solución: nuevo parámetro `drivesMotion` en `IslandStage`;
+  `IslandOverlaySession.buildStageView(compactStage)` lo pone a `true` solo en la ventana fullscreen para card/alert/morph y solo en la compacta
+  cuando el estado es `Compact`. Una sola ventana manda en cada momento.
+- **Causa 2 — el ancho se quedaba atrás:** el ancho viaja con un muelle más ligero que el alto. En el colapso se fuerza
+  `travelW = min(effectiveWidthTravel(), effectiveTravel())`: el shell nunca es más estrecho que alto mientras se encoge.
+- **Verificación (emulador, screenrecord `col2.mp4`, bbox del shell por frame):** `606×364 → 706×440 → 1072×702 (card) → 1048×682 → 670×468 → píldora`;
+  ratio ancho/alto 1.54 → 1.43 → píldora, sin ningún bloque cuadrado oscuro. La mano compacta (`revealCompactThenHideMain` + `OnDrawListener`)
+  sigue haciendo el relevo final sin parpadeo.
+
+### 2. Candados animados (cerrar / abrir)
+- Nuevo `app/.../ui/island/AnimatedPadlock.kt`: candado dibujado en `Canvas` con `Animatable` (0 = abierto, 1 = cerrado). Al cerrar, el arco baja
+  y encaja en el cuerpo (460 ms, `FastOutSlowInEasing`); al abrir, se levanta y gira 26° sobre la pata izquierda (380 ms); el color interpola
+  gris→verde/azul. Animación solo en fase de dibujo. En primera aparición arranca del estado contrario para que el gesto siempre se vea.
+- **Lock screen:** alertas `Locked` / `Unlocked` en píldora con hueco y sin hueco → `AnimatedPadlock` dentro de la burbuja (azul cerrado / verde abierto)
+  manteniendo `LockAlertShimmer`.
+- **VPN / Tailscale:** píldora con hueco, píldora clásica y tarjeta Tailscale usan `AnimatedPadlock` (conectado = cerrado en verde; desconectado = abierto).
+  En la tarjeta sustituye al icono de cabecera (negro sobre el círculo verde al conectar).
+- **Goldens nuevos (8):** `card_tailscale_connected`, `card_tailscale_disconnected`, `hole_pill_tailscale_connected`, `hole_pill_tailscale_disconnected`,
+  `hole_alert_locked`, `hole_alert_unlocked`, `alert_locked`, `alert_unlocked` → **32 goldens** verificados con `connectedDebugAndroidTest`.
+
+### Verificación
+- 121 tests unitarios OK; 32 goldens regrabados y OK; debug 21 256 114 B · release R8 1 515 055 B.
+- Emulador API 34: `Alert(Locked, previous=idle)` disparada con SLEEP/WAKEUP; goldens revisados a ojo (candado cerrado/abierto nítido).
+- **Pendiente de teléfono:** el Nothing A065 no estaba conectado durante esta ronda; falta ver el colapso y el candado real de Tailscale en el
+  dispositivo físico con el APK final.
+
+---
+
+## Ronda 27 — Tic animado, avisos de estado sin texto y animaciones de entrada
+
+### Pedido del usuario
+> «Ahora, a la derecha de los iconos quiero que aparezca un tic bonito y elegante que esté acorde el color con nuestro tema. Para las acciones de
+> bloquear y desbloquear (no aparecerá el texto) aparecerá el tic y la animación con su icono cada uno a un lado, lo mismo para wifi conectado /
+> desconectado, auriculares conectados/desconectados, bluetooth activo/desactivado, modo avión activo/desactivado, no molestar activo/desactivado,
+> ubicación activada/desactivada, dispositivo usb conectado/desconectado. Los que falten añádelos. Y también vas a añadir animaciones de entrada, que
+> pueden ser: ninguna (como está ahora), chispas, efecto radar, efecto ondulado, efecto halo, efecto pixels, efecto vice (con colores de vice city),
+> efecto halftone.»
+
+### 1. Tic animado (color del tema)
+- `AnimatedTick` (`ui/island/AnimatedTick.kt`): Canvas puro en fase de dibujo. Trazo del check con `PathMeasure` (se dibuja progresivamente), pop con
+  rebote (`easeOutBack`), chip circular + hairline, halo que se expande al asentar y gradiente `tint.lighten(0.42) → tint`. Un solo disparo (700 ms),
+  estado final determinista (válido para goldens).
+- Color: `LocalIslandPalette.current.primary` — el tema real (Material You dinámico o la paleta de acento elegida). El overlay ahora provee
+  `LocalIslandPalette` con `islandPaletteFor(settings)` (misma lógica que `FloatingIslandTheme`), así el tic coincide con el tema también sobre otras apps.
+  En estados «apagado/desconectado» el tic usa el primary atenuado (alpha 0.5).
+- Aparece en el lado derecho de **todos** los avisos (con texto: icono · título · tic; sin texto: icono a un lado, tic al otro). `key(alert.contentKey)`
+  reanima el tic en cada aviso nuevo.
+
+### 2. Avisos de estado sin texto (icono + tic, uno a cada lado)
+- Modelo: `IslandAlert(status = true, active = …)` con `title = ""` y `contentKey` propio; `AlertIcon` crece con todos los iconos de estado
+  (Wifi/WifiOff, Headphones/HeadphonesOff, Bluetooth/BluetoothOff, Airplane/AirplaneOff, Dnd/DndOff, Location/LocationOff, Usb/UsbOff, Hotspot/HotspotOff,
+  Nfc/NfcOff, PowerSave/PowerSaveOff, Silent, Vibrate, MobileData/MobileDataOff).
+- `IslandHoleAlertPillContent`: con hueco, icono en el ala izquierda y tic en el ala derecha (cápsula simétrica = ancho de la píldora compacta para los
+  estados, y título + tic en el ala derecha para los avisos con texto). `IslandAlertPillContent`: sin hueco, icono a la izquierda, spacer, tic a la derecha.
+  `IslandDimens.alertWidth` / `alertWidthWithHole` reservan `ALERT_TICK_ZONE = 25 dp`.
+- **Bloqueo/desbloqueo:** `pulseLock` ahora emite pulso de estado (candado animado que se cierra/abre + tic, sin texto) y conserva `LockAlertShimmer`.
+- **Detección real (`SystemStatusSource`, `IslandEvent.SystemStatusChanged` → `pulseStatus`):**
+  - Wi‑Fi conectado/desconectado (`NetworkCallback` TRANSPORT_WIFI + INTERNET).
+  - Auriculares conectados/desconectados (`AudioDeviceCallback`: cable, USB, A2DP/SCO, BLE).
+  - Bluetooth activado/desactivado (`ACTION_STATE_CHANGED`).
+  - Modo avión activado/desactivado (`ACTION_AIRPLANE_MODE_CHANGED` estricto).
+  - No molestar activado/desactivado (filtro de interrupción vía el listener de notificaciones, `onInterruptionFilterChanged`).
+  - Ubicación activada/desactivada (`MODE_CHANGED`/`PROVIDERS_CHANGED` + `isLocationEnabled`).
+  - USB conectado/desconectado (`USB_STATE` connected+configured, `UsbManager` devices/accessories).
+  - Añadidos («los que falten»): punto de acceso/tethering (`TETHER_STATE_CHANGED`), NFC, ahorro de batería, modo silencio, modo vibración y datos móviles
+    (`Settings.Global` `mobile_data`).
+  - Línea base silenciosa por estado (no se pulsa nada al arrancar por el estado que el móvil ya tenía). Los cambios de timbre que provoca DND no pisan
+    el pulso de DND (ventana de 900 ms).
+  - Interruptor en Home: «Avisos de estado del sistema» (`statusPulsesEnabled`, por defecto ON). Colores por estado (Sky/Violet/Blue/Amber/Pink/Mint…)
+    y gris pizarra `0xFF8E97A8` con tic atenuado cuando el estado se apaga.
+- **Demo:** el botón «Pulse» del dock recorre ahora 24 avisos: los 2 con texto + los 22 pulsos de estado (para previsualizar todos los iconos).
+
+### 3. Animaciones de entrada (8 opciones)
+- `EntranceEffect { None (Ninguna), Sparks (Chispas), Radar, Wave (Ondulado), Halo, Pixels, Vice (Vice City), Halftone }` en `IslandSettings`
+  (`entranceEffect`, por defecto `None` = comportamiento actual), persistido en DataStore. Selector con chips en Home («Animación de entrada», con
+  descripción de cada efecto) y en la hoja de ajustes («Alerts & entrance»), más el switch de avisos de estado.
+- `IslandEntranceEffect` (Canvas a pantalla completa, **detrás** del shell, fase de dibujo, 1150 ms, coste cero al terminar): sigue la geometría real del
+  morph (controlador compartido: ancho compacto→alerta→card, alto, radio), se dispara al entrar un aviso (`alert:<contentKey>`) o al abrir una tarjeta
+  (`expanded:<key>`); las actualizaciones de payload (timer, seek) no lo reinician. El acento es el color del aviso (o el primary del tema).
+  - **Chispas:** 46 chispas con cola y gravedad saltando del contorno.
+  - **Radar:** 3 anillos redondeados expandiéndose + haz giratorio con estela (sweep gradient) y línea brillante.
+  - **Ondulado:** 3 pares de ondas sinusoidales que se alejan por arriba/abajo con brillo suave.
+  - **Halo:** 3 halos radiales ovalados con anillo fino que respiran hacia fuera.
+  - **Pixels:** polvo de píxeles determinista empujado desde los bordes (paleta del tema).
+  - **Vice City:** neón rosa `#FF2E93` + cian `#22E4FF`, resplandor atardecer rosa→púrpura→cian, estelas de velocidad y toques naranja `#FF9A3D`.
+  - **Halftone:** trama de puntos tipo cómic (hexagonal), más grandes cerca de la cápsula y difuminados hacia fuera.
+
+### Verificación (emulador API 34 `opentv_phone`)
+- Logs reales `IslandStatus`: `Wifi -> false/true`, `Airplane -> true/false`, `Bluetooth -> false/true`, `Location -> false/true`,
+  `Dnd -> true/false`, `Silent -> true/false`, `MobileData -> false/true`; `IslandOverlay: state Alert(, previous=…)` + `pulseLock locked=true`
+  → `state Alert(, previous=idle)`.
+- Capturas: `92_emulator_status_pulse_location_off.png` (pulso de estado real en el overlay: icono ubicación apagada + tic atenuado);
+  `100_emulator_lock_pulse_padlock_tick_frames.png` (candado animado + tic en Locked); frames de los 7 efectos en el overlay real:
+  `93` chispas, `94` radar, `95` ondulado, `96` halo, `97` pixels, `98` Vice City (+ `98_emulator_entrance_vice.mp4`), `99` halftone.
+- **55 goldens** (24 nuevos: locked/unlocked de estado, 16 de los 8 estados on/off, 6 extras, 2 de texto con tic y 1 sin hueco) verificados con
+  `connectedDebugAndroidTest`; 62 tests core + 60 tests app OK.
+- Debug APK 21 256 114 B · release R8 1 531 439 B.
+- Pendiente/limitado: USB, hotspot, NFC, ahorro de batería y datos móviles solo tienen golden (o log parcial en el caso de datos); no se pudieron
+  provocar todos en el emulador. El Nothing A065 no estaba conectado en esta ronda: falta verlo en el móvil físico (en especial el hueco de cámara real
+  con el tic en el ala derecha y los efectos sobre el launcher).
+
+
+### Verificación en Nothing A065 (teléfono físico, Android 16) — tras conectar el móvil
+- **Instalado** el APK debug final (21 256 114 B, `lastUpdateTime 16:38:16`), accesibilidad + acceso a notificaciones activos, overlay sobre el
+  launcher con la píldora `Tailscale Off` al frente y la carga en cola.
+- **Pulsos de estado reales en el hueco de cámara real** (icono en el ala izquierda, tic en el ala derecha, hueco negro en el centro):
+  - Ubicación activada/desactivada (`Location -> true/false` → `pulseStatus Location on=…` → `state Alert(, previous=tailscale)`), captura
+    `101_phone_status_pulse_location_on.png` (icono verde + tic menta del tema).
+  - No molestar activado/desactivado (`Dnd -> true/false`, con silencio/vibración del timbre en medio; el pulso de DND es el que queda visible),
+    `102_phone_status_pulse_dnd_on_off.png` (rosa + tic; apagado en gris azulado + tic atenuado).
+  - Wi‑Fi desconectado/conectado (`cmd wifi set-wifi-enabled disabled/enabled` → `Wifi -> false/true`), captura
+    `104_phone_status_pulse_wifi_off.png` (WifiOff en gris + tic atenuado).
+  - Bluetooth activado/desactivado (`cmd bluetooth_manager enable/disable` → `Bluetooth -> true/false`), frames `103_phone_bt_pulse_frames.png`
+    (pulso Bluetooth con icono azul + tic y, al volver la píldora Tailscale, su candado abriéndose).
+  - Modo avión activado/desactivado (`cmd connectivity airplane-mode enable/disable` → `Wifi -> false`, `Airplane -> true/false`), frame del pulso
+    de avión apagado con el tic arrancando.
+- **Lock screen:** `KEYCODE_SLEEP` + `KEYCODE_WAKEUP` → `pulseLock locked=true` → `state Alert(, previous=tailscale)`; frames
+  `105_phone_lockscreen_pulse_padlock_tick_frames.png`: el candado se cierra en azul (con el barrido de luz) y el tic aparece en el ala derecha.
+- **Animación de entrada en el móvil:** efecto **Vice City** seleccionado en Home y pulso de ubicación sobre el launcher: anillos neón rosa/cian,
+  resplandor atardecer y estelas de velocidad alrededor de la cápsula (`106_phone_entrance_vice_frames.png` + `106_phone_entrance_vice.mp4`).
+  Después se restauró el efecto a **Ninguna**.
+- **Estados restaurados en el móvil:** Bluetooth off, ubicación off, Wi‑Fi on, modo avión off, No molestar off, Tailscale off; píldora
+  `Tailscale Off` al frente con la carga en cola. Accesibilidad y acceso a notificaciones activos.
+
+---
+
+## Ronda 29 — Telegram, isla que se aparta (persiana / pantalla completa), avisos que no cortan el flujo, píldora compacta y traducciones
+
+### Pedido del usuario
+> «Haz lo mismo para telegram. También: si abrimos la pestaña de notificaciones las píldoras se quitarán hasta que la cerremos. Importante, cuando la
+> barra de notificaciones se esconde porque estamos en juegos o pantalla completa, la isla flotante también se ocultará. Cuando vuelve a aparecer volverá.
+> Las notificaciones, cuando sale un popup de notificaciones aunque solo salga arriba me corta el flujo al estar haciendo en pantalla por ejemplo
+> escribir en un chat, eso hay que corregirlo. Las píldoras de notificaciones cuando muestra el mensaje son demasiado grandes, deberían ser más
+> compactas. Hay que traducir la parte de apariencia cámara y overlay, está solo en inglés. También hay que traducir la tarjeta del tiempo. Por último,
+> cuando hay notificaciones, eventos etc., el resto de la pantalla debe poder seguir utilizándose si estoy escribiendo, etc.»
+
+### 1. Telegram (lo mismo que WhatsApp)
+- **`VoipKit`** (`events/VoipKit.kt`): interfaz pura con toda la política de apps de chat/VoIP (paquetes, etiquetas de test, remitente/texto de
+  MessagingStyle, acciones de llamada Answer/Decline/HangUp/Mute/Unmute, heurística de llamada CallStyle/categoría/full-screen/acciones, nombres).
+  `WhatsAppKit` la implementa (API pública intacta, `WhatsAppCallAction`/`WhatsAppCallDraft` son typealias) y **`TelegramKit`** la implementa para
+  `org.telegram.messenger`, `.beta`, `.web`, `org.thunderdog.challegram` (Telegram X) y `org.telegram.plus` (Plus Messenger), etiquetas
+  “Telegram”/“Telegram X”/“Plus Messenger”, identidad azul `#2AABEE`, clave `call:telegram` y tags de test propios. Registro `VoipKits`.
+- **`AppGraph`**: las llamadas VoIP son genéricas por `callKey` (mapa `voipCalls` + tickers por clave; `handleVoipCall`, `publishVoipCall`,
+  `clearVoipCall`, `answerVoipCall`, `endVoipCall`, `toggleVoipCallMute`; `answerCall/endCall/toggleCallMute` enrutan por `VoipKits.forCallKey`).
+  El mapeo de notificaciones usa el kit (`VoipKits.forSource`) para etiqueta, acento y remitente/texto: mensajes de Telegram/Telegram X/Plus pasan por
+  el mismo camino MessagingStyle + RemoteInput Reply. `LiveStatus.lastTelegramReply` + `onTelegramTestPosted/onTelegramReplyReceived`.
+- **Modelo/UI:** `CallOrigin.Telegram` (label “Telegram”, acento azul, etiqueta corta “TG”); `CallItem.displayName` genérico por origen; `CallCard`
+  con fondo/glow/burbuja azul, subtítulo “Incoming/Ongoing Telegram [video] call”; `CallPill` “Telegram” y gradiente azul; hueco: “TG” en azul;
+  `IslandStack` usa origen y color del origen; `IslandOverlaySession` acepta llamadas según su switch y pulsa “Telegram call · …” con el acento del
+  origen.
+- **Ajustes:** `telegramMessagesEnabled` / `telegramCallsEnabled` (DataStore + `SettingsRepository`), switches en Home (“Mensajes de Telegram”,
+  “Llamadas de Telegram”), `PillPolicy` (mensajes por paquete y llamadas por origen) y `featureFlagsChanged` en el overlay.
+- **Helper de prueba:** `VoipTestSupport` (compartido con WhatsApp), `TelegramTest` + `TelegramTestReceiver` (manifest) con tags
+  `floating_island_telegram_message_test` / `..._call_test`; Live añade “Telegram message test” (Post/Again) y “Telegram call test” (Voice/Video).
+- **Tests:** `TelegramKitTest` (11) + `PillPolicyTest` (+1) + `IslandSettingsTest` (defaults).
+
+### 2. La isla se aparta: persiana de notificaciones y pantalla completa (inmersiva)
+- **`SystemUiState(shadeOpen, statusBarVisible)`** en `OverlayState.systemUi`; `SystemUiRules.classify(windows, w, h)` (puro, 7 tests):
+  - ventana de sistema (`TYPE_SYSTEM` o `com.android.systemui`) que cubre ≥35% de la pantalla (o panel titulado shade/notifications/quick con ≥18%) →
+    **persiana abierta** → la isla se oculta hasta cerrarla;
+  - barra de estado = ventana de sistema fina, arriba del todo, de ancho casi completo (≤12% de la pantalla) → `statusBarVisible=true`; si no hay
+    ninguna (cámara, juegos, vídeo a pantalla completa) → `statusBarVisible=false` → la isla se oculta igual que la barra, y vuelve al reaparecer.
+  - Las ventanas `TYPE_ACCESSIBILITY_OVERLAY` (la propia isla) y apps normales se ignoran.
+- **`IslandAccessibilityService`**: XML con `canRetrieveWindowContent=true` y eventos `typeWindowStateChanged|typeWindowsChanged`; en
+  `onAccessibilityEvent`/`onServiceConnected`/`onConfigurationChanged` lee `windows` (tipo, título, paquete, bounds), aplica `SystemUiRules`, registra
+  `IslandSystemUi: system windows …` / `systemUi shadeOpen=… statusBarVisible=… hide=…` y publica `OverlayState.setSystemUi`. Salvaguarda
+  `sawSystemWindow`: hasta haber visto una ventana de sistema real nunca se oculta la isla (si la API no devolviera nada, no se oculta a ciegas).
+- **`IslandOverlaySession`**: `isEffectivelyHidden()` incluye `OverlayState.systemUi.value.hideIsland` y un colector llama a `refreshVisibility()` →
+  se desmontan las ventanas (0 ventanas `FloatingIsland`) mientras la persiana está abierta o la barra oculta, y se vuelven a montar al volver.
+
+### 3. Los avisos ya no cortan el flujo (sin bloqueo táctil)
+- Causa: el pulso de aviso (Alert) se dibuja en la ventana fullscreen táctil (al no estar disponible la touchable-region) y durante su espera (~2 s)
+  se tragaba todas las pulsaciones (escribir en un chat, tocar el teclado…).
+- Solución: la ventana principal tiene 3 modos (`Hidden`, `Passthrough`, `Touchable`). En **Alert** (y en las salidas `Dismissing`) la ventana es
+  **visible pero `FLAG_NOT_TOUCHABLE`** (sin alpha 0): el pulso, el tic y los efectos se ven, pero cada toque pasa a la app de abajo. Solo la
+  **tarjeta expandida** (abierta por el usuario) sigue siendo táctil para que el toque fuera la pliegue. La píldora compacta vive en su ventana Tight
+  (124 dp centrada arriba).
+- Efecto secundario asumido: un aviso ya no se descarta tocándolo; desaparece solo al terminar su espera (los pulsos son pasivos).
+
+### 4. Pulso de notificación compacto
+- Al llegar una notificación nueva el pulso muestra **solo el remitente** (o la app si es genérico), recortado a 12 caracteres con “…”, sin el sufijo
+  “· App” (el color y el icono ya identifican la app); `holdMs` 1.9 s. `IslandDimens`: `ALERT_TICK_ZONE` 22 dp y `titleW = len*6.9+10` → cápsula de
+  estado igual y avisos con texto más estrechos (p. ej. “Charger connected” pasa de ~345 dp a ~305 dp; “Lucía” ~150 dp).
+
+### 5. Traducciones al español
+- **Hoja de ajustes (`IslandSettingsSheet`):** “Ajustes de la isla · Se aplica al instante · guardado con DataStore”; secciones **Apariencia** (Color
+  dinámico, Paleta de acento: Predeterminado/Menta/Ámbar/Cielo/Violeta/Coral), **Isla** (Widget en reposo: Reloj + tiempo/Reloj/Tiempo, Posición
+  vertical, Velocidad de animación Lenta/Normal/Rápida), **Hueco de cámara** (Ajuste a la cámara frontal, Rodear el hueco, Ancho/Alto del hueco,
+  “Cápsula de X dp de ancho · margen superior de tarjetas Y dp”, Restablecer), **Comportamiento** (Plegar tarjetas automáticamente, Tiempo para plegar,
+  Vibración táctil, Paneles del sistema desde Controles rápidos), **Avisos y entrada**, **Overlay (superposición)** (Motor del overlay: Auto / Overlay
+  del sistema / Accesibilidad; textos de estado y botón Activar; Listo). También `AccentPalette.label`, `IdleWidgetStyle.label`, `OverlayEngine.label`
+  y `animationSpeedLabel` (Home muestra “Motor Overlay del sistema”).
+- **Tarjeta del tiempo:** `WeatherKit.conditionLabel` → Tormenta, Nieve, Llovizna/Lluvia, Niebla, Parcialmente nublado, Cubierto/Nublado,
+  Despejado/Soleado; `uvLabel` → Bajo/Moderado/Alto/Muy alto/Extremo; `greetingForHour` → Buenos días / Buenas tardes / Buenas noches; tarjeta:
+  “Sensación X°”, “Índice UV”, “Viento”, “Humedad”, “vía <app>”, descripción “Abrir app del tiempo”; `IdleItem` por defecto: “Mar, 23 dic”,
+  “Despejado”, “Buenas noches”, “Moderado”; `IslandStack` “En reposo · hora”; Live “Tiempo… vía …”. `applyToIdle` normaliza la condición a español.
+- `WeatherKitTest` e `IslandSettingsTest` actualizados; golden `card_idle_weather` regrabado.
+
+### Verificación (emulador API 34 `opentv_phone`)
+- **Telegram mensaje:** Live “Post” → Live “Posted: Marta · open the island to reply”; `IslandOverlay: state Compact(active=notification:org.telegram.messenger)`
+  → pulso `Alert(Marta, previous=notification:org.telegram.messenger)` (título compacto, sin “· Telegram”); píldora en hueco con avatar azul “M” y
+  “1 msg” (`122`); tarjeta “Marta · Telegram”, “¿Vienes a la quedada? 🎉”, Reply / Mark as read (`123`); Reply abre `ReplyActivity` (“Reply to Marta ·
+  Telegram”, mensaje citado, `124`); enviar “Voy llegando” → `IslandTelegram: RemoteInput reply received: "Voy llegando" (results=true)` → pulso
+  `Alert(Reply sent, previous=notification:org.telegram.messenger)` y notificación cancelada.
+- **Telegram llamada de voz:** Voice → `Alert(Telegram call · Marta, previous=call:telegram)` → píldora con teléfono azul + “TG” (`125`) →
+  tarjeta “Marta · Incoming Telegram call · Ringing” con Decline/Answer (`126`) → Answer: `IslandTelegram: Call action: Answer`, “Ongoing Telegram call”,
+  00:01, Mute/Hang up (`127`) → Mute: `Call action: Mute toggle`, botón Unmute (`128`) → Hang up: `Call action: Hang up`, vuelta a idle.
+- **Telegram llamada de vídeo:** Video → `Alert(Telegram call · Javier)` → tarjeta “Javier · Incoming Telegram video call” con glifo de vídeo (`129`) →
+  Decline: `Call action: Decline`, vuelta a idle.
+- **Persiana:** `cmd statusbar expand-notifications` → `IslandSystemUi: system windows: [type=3 … bounds=0,0,1080,1920]`,
+  `systemUi shadeOpen=true statusBarVisible=false hide=true`, 0 ventanas `FloatingIsland`; `collapse` → `bounds=0,0,1080,72`,
+  `shadeOpen=false statusBarVisible=true hide=false`, 2 ventanas.
+- **Pantalla completa (inmersiva):** abrir Cámara (barra de estado oculta) → `system windows:` vacío → `statusBarVisible=false hide=true` → 0 ventanas
+  (`134`); Home → barra visible → `hide=false` → 2 ventanas, píldora de vuelta (`135`).
+- **Sin bloqueo táctil:** durante un pulso real de ubicación, `dumpsys window` muestra la ventana fullscreen `fillxfill` sin `alpha=0.0` y con
+  `fl=… NOT_TOUCHABLE …`; con el buscador de Ajustes enfocado y el teclado en pantalla, 3 toques en la tecla “x” durante el aviso escriben 3 letras más
+  (`axx` → `axxxxx`, `136`).
+- **Ajustes en español:** capturas `130` (Apariencia/Isla), `131` (Hueco de cámara/Comportamiento), `132` (Avisos/Overlay). **Tiempo:**
+  `133_emulator_weather_card_es.png` (golden `card_idle_weather`: “22° Despejado · Mar, 23 dic · Sensación 22° · Índice UV 3 · Moderado · Viento
+  8 km/h · Humedad 54%”).
+- **Builds/tests:** 63 core + 90 app = **153 unitarios OK**; **55 goldens** regrabados/OK (`connectedDebugAndroidTest`); debug 21 256 114 B; release
+  R8 1 547 919 B. Docs y capturas `122`–`136`.
+- **Nota para el móvil físico:** el XML del servicio de accesibilidad cambió (`canRetrieveWindowContent=true`, `typeWindowsChanged`), así que tras
+  instalar el APK en el Nothing A065 hay que desactivar y reactivar “Floating Island” en Accesibilidad (en el emulador se hizo por adb). El teléfono
+  no estaba conectado al cerrar esta ronda: la verificación es en emulador.
+
+
+### Verificación en Nothing A065 (teléfono físico, Android 16) — tras conectar el móvil
+- **APK:** el móvil tenía instalado el build anterior (`lastUpdateTime 16:38:16`, ronda 27); se instaló el **APK final** de la ronda 29
+  (`lastUpdateTime 23:35:15`) y se **desactivó/reactivó Accesibilidad** + acceso a notificaciones para cargar el XML nuevo del servicio.
+- **Detección de UI del sistema en Nothing OS:** barra de estado `system windows: [type=3 … pkg='com.android.systemui bounds=0,0,1080,126']` →
+  `statusBarVisible=true hide=false`. Persiana abierta (`cmd statusbar expand-notifications`): `bounds=0,0,1080,2412` →
+  `systemUi shadeOpen=true statusBarVisible=false hide=true` → **0 ventanas** `FloatingIsland`; persiana cerrada → `bounds=0,0,1080,126` →
+  `hide=false` → **2 ventanas**.
+- **Juego a pantalla completa (GTA: Chinatown Wars, horizontal):** `system windows:` vacío → `statusBarVisible=false hide=true` → **0 ventanas** de la
+  isla mientras el juego está en primer plano (`146`); al salir y volver al launcher → `hide=false` → **2 ventanas**, píldora de vuelta.
+- **Telegram en el móvil (estando enchufado, con la carga de 80 % como principal):**
+  - Mensaje: Post → `state Compact(active=charging, queue=[notification:org.telegram.messenger])` → pulso `Alert(Marta, previous=charging)`
+    (título compacto, solo “Marta”); píldora en el hueco con avatar azul “M” + “1 msg” (`137`); swipe izquierda → Telegram al frente; tocar →
+    tarjeta “Marta · Telegram · ¿Vienes a la quedada? 🎉” con Reply / Mark as read y la mini-tarjeta “Charging · 80%” debajo (`138`); Reply →
+    `ReplyActivity` “Reply to Marta · Telegram” (`139`); escribir “Voy llegando” y Send → `IslandTelegram: RemoteInput reply received: "Voy llegando"
+    (results=true)` → `Alert(Reply sent, previous=charging)`; Live muestra “Reply received: "Voy llegando"” (`143`).
+  - Llamada de voz: Voice → `Alert(Telegram call · Marta, previous=call:telegram)` → píldora con teléfono azul + “TG” (`140`) → tarjeta “Marta ·
+    Incoming Telegram call · Ringing” con Decline / Answer (`141`) → Answer: `IslandTelegram: Call action: Answer`, “Ongoing Telegram call · 00:01”,
+    Mute / Hang up (`142`) → Mute: `Call action: Mute toggle`. Llamada de vídeo: Video → `IslandTelegram: Call action: Decline`.
+  - Nota: las notificaciones de Nextcloud que llegan cada poco en el móvil interrumpieron un par de cadenas de automatización (el pulso de la nueva
+    notificación reemplaza la tarjeta activa y, al ser ahora pasivo, los toques atraviesan); se repitieron las cadenas hasta completar cada paso.
+- **Avisos sin bloqueo táctil en el móvil:** durante un pulso real de ubicación (`IslandStatus: Location -> true` → `pulseStatus Location on=true` →
+  `Alert(, previous=charging)`), `dumpsys window` muestra la ventana fullscreen `fillxfill` **visible** (`mViewVisibility=0x0`, `isVisible=true`, sin
+  `alpha=0.0`) con `fl=NOT_FOCUSABLE NOT_TOUCHABLE …`; la ventana compacta `326x165` px queda oculta. Terminado el aviso: fullscreen con
+  `alpha=0.0`/invisible y compacta visible y táctil.
+- **Hoja de ajustes en español en el móvil:** `144` (Apariencia/Isla) y `145` (Hueco de cámara/Comportamiento/Avisos/Overlay).
+- **Estados restaurados en el móvil:** ubicación off, Bluetooth off, Wi‑Fi on, modo avión off; carga 80 % en primer plano; accesibilidad y acceso a
+  notificaciones activos; APK final instalado.
+
+---
+
+## Ronda 30 — Traducciones al español de lo nuevo y análisis de consumo de batería
+
+### Pedido del usuario
+> «No olvides las traducciones a español de lo nuevo. Cuando las tengas, comprueba y hazme un análisis del consumo que tiene la aplicación,
+> % de batería por horas.»
+
+### 1. Traducciones de lo nuevo
+- **Modelo/llamadas:** `CallOrigin.Phone.label` → “Teléfono” (shortLabel de hueco “Tlf”); `CallItem.displayName` →
+  “Llamada entrante de WhatsApp/Telegram”, “Llamada de WhatsApp/Telegram”, “Llamada entrante”, “Llamada telefónica”.
+- **Tarjeta de llamada (`CallCard`):** subtítulo “Llamada/Videollamada entrante de <app>” / “Llamada/Videollamada en curso de <app>” (teléfono:
+  “Llamada entrante” / “Llamada en curso” + “ (vídeo)”); estado “Sonando”; botones “Rechazar”, “Responder”, “Silenciar” / “Quitar silencio”,
+  “Colgar”.
+- **Píldora y pila:** `CallPill` “Llamada” para el teléfono; `IslandStack` “Videollamada entrante de…”, “Llamada entrante de…”, “Videollamada de…”,
+  “Llamada de…”, “Llamada entrante”, “En llamada”, “· silenciado”.
+- **Tarjeta de notificación:** “Responder”, “Marcar como leída”, “Respuesta enviada”, marca de tiempo por defecto **“ahora”** (también en el overlay) y
+  textos de reserva “Nuevo mensaje” / “Nueva notificación”. Golden `card_notification` regrabado (“ahora · Responder · Marcar como leída”).
+- **Avisos (pulsos):** “Respuesta enviada”, “Error al responder”, “Llamada entrante”, “Llamada · <nombre>”, “Llamada de <app> · <nombre>”,
+  “Linterna no disponible”, “App no encontrada”, “No hay app del tiempo”, “No se pudo responder”, “No se pudo colgar”, “Tailscale no disponible”,
+  “Tailscale no encontrada”, “Floating Island · sobre apps”, “Desenchufado”, “Carga completa”, “Batería baja · X%”.
+- **Live (filas nuevas):** “Prueba de mensaje de WhatsApp/Telegram” (“Publicar” / “Otra vez”, “Respuesta recibida: …”, “Publicado: … · abre la isla
+  para responder”, …), “Prueba de llamada de WhatsApp/Telegram” (“Voz” / “Vídeo”, “Llamada entrante de voz/vídeo · …”, “En llamada de …”).
+- **`AppGraph`:** etiquetas de reserva de `LiveStatus.callCaller` en español. Tests: `WhatsAppCallItemTest`, `WhatsAppKitTest`, `TelegramKitTest`
+  actualizados.
+- Verificado en el móvil (APK final instalado a las 23:56): tarjeta de llamada de Telegram en español — “Marta · Llamada entrante de Telegram ·
+  Sonando · Rechazar / Responder” y mini-tarjeta “Charging · 81%” (`148`), píldora “TG” (`149`), pulso de notificación real `Alert(Veritasium…,
+  previous=charging)` (remitente recortado a 12 caracteres).
+
+### 2. Análisis de consumo de batería (Nothing A065, Android 16)
+Fuente: `dumpsys batterystats` del móvil, sección **“Statistics since last charge”** (reinicio del cómputo 24/12 19:24:40 → 25/12 00:05;
+la isla de accesibilidad estuvo activa prácticamente todo el periodo, con las distintas instalaciones del día).
+
+| Dato | Valor |
+|---|---|
+| Capacidad de batería | 4700 mAh (aprendida ≈ 3918 mAh) |
+| Tiempo en batería del periodo | 4 h 07 min (2 h 09 min con pantalla encendida, 52 %) |
+| Descarga real del móvil en el periodo | 786 mAh = **16,7 %** de la batería (≈ 4,06 %/h con uso intenso) |
+| Consumo calculado total del móvil | 699 mAh (pantalla 282, CPU 334, radio 73,8, cámara 10,7…) |
+| **Floating Island (UID 10385)** — total estimado | **37,9 mAh**, todo CPU (0 radio, 0 Wi‑Fi, 0 wakelocks, 0 sensores) |
+| — en batería (lo que realmente gasta) | **19,83 mAh** (16,0 con pantalla encendida + 3,83 en apagada/doze) |
+| — % de la batería en el periodo | 19,83 / 4700 = **0,42 %** en 4 h 07 min |
+| — **media por hora** | **≈ 0,10 %/h** (≈ 4,8 mAh/h) → ≈ 2,4 %/día si se mantuviera ese uso mixto |
+| — servicio en primer plano (accesibilidad, siempre activo) | 19,43 mAh en batería en 4 h 26 min → **≈ 0,10 %/h** |
+| — con pantalla encendida | 15,6 mAh en 2 h 09 min → 7,2 mAh/h → **≈ 0,15 %/h** |
+| — con pantalla apagada / doze | 3,83 mAh en 1 h 58 min → 1,94 mAh/h → **≈ 0,04 %/h** (≈ 1 %/día en reposo) |
+| — en primer plano (pantallas de la app, pruebas de UI) | 0,41 mAh en batería (+17,9 mAh mientras estaba enchufado, que no salen de la batería) |
+| — peso sobre la descarga del móvil | 19,83 / 786 = **2,5 %** de lo que gastó el móvil en el periodo; 2,8 % del cálculo (699 mAh) |
+| Ranking de UIDs del periodo | u0a374 147 mAh · Android (1000) 74,5 · **Floating Island 37,9 total / 19,8 en batería (3.º)** · UID 0 25,1 · … |
+
+**Lectura:** la isla flotante (servicio de accesibilidad siempre activo, ventanas overlay, animaciones, listeners de notificaciones/medios/estado)
+cuesta del orden de **0,1 % de batería por hora** en uso mixto y **≈ 0,04 %/h con la pantalla apagada**, es decir ~1 % al día en reposo y ~2,5 %/día
+con el uso mixto medido; el gasto es exclusivamente CPU (el modelo no le atribuye radio, Wi‑Fi ni wakelocks). Es ~2,5 % del consumo del móvil en el
+periodo, muy por debajo de la pantalla y del UID principal (u0a374).
+
+**Limitaciones de la medida:** `batterystats` es una estimación por modelo (tiempo de CPU × perfiles de energía), no una lectura de culombios; el
+periodo incluye las pruebas de esta ronda (instalaciones del APK, pruebas de Telegram, apertura de Cámara y GTA) y ~29 min enchufado que no cuentan
+como consumo de batería; el contador de la app es por UID y agrupa las instalaciones del día. Para una cifra de reposo más limpia habría que dejar el
+móvil desenchufado varias horas sin uso (no medible por adb mientras está desenchufado). Capturas nuevas: `148_phone_telegram_call_card_es.png`,
+`149_phone_telegram_call_pill_es.png`.
+
+---
+
+## Ronda 31 — Rebrand a Luma e icono nuevo
+
+### Pedido del usuario
+> «Ahora toca, rebrand de la aplicación y mejorar el icono de la app.»
+
+### 1. Nueva marca: **Luma**
+- **Nombre:** *Luma* (luz, luminoso; encaja con el destello/tic, los halos y los efectos de entrada) + lema “Tu isla dinámica sobre cualquier app”.
+  Se mantiene el `applicationId` `com.floatingisland.app` y los nombres internos de clases/módulos para no romper actualizaciones ni la configuración
+  guardada.
+- **Textos del sistema (en español y con la marca):** `app_name` “Luma”, canal de notificación “Luma” / “Mantiene Luma (la isla flotante) activa
+  sobre otras apps”, notificación “Luma está activa” / “Toca para abrir Luma”, etiqueta de accesibilidad “Luma (isla flotante)” y su descripción;
+  subtipo del servicio en primer plano del manifest; descripciones de las notificaciones de prueba (respuesta inline y tiempo); título de la ventana del
+  overlay (`Luma`); pulso de pulsación larga “Luma · sobre apps”.
+- **Home:** la cabecera muestra la marca **`LumaMark`** (Canvas: escuadra aurora medianoche con la cápsula, el destello y el punto menta) en lugar
+  del icono genérico, y el wordmark “Luma” con el lema.
+
+### 2. Icono nuevo (adaptive icon + monochrome + icono de estado)
+- **Fondo (`ic_launcher_background`):** aurora medianoche — degradado diagonal índigo `#171E46` → `#0C0F26` → ciruela `#1C0F36` con brillos radiales
+  menta (arriba-izquierda), violeta (abajo-derecha) y celeste (borde derecho).
+- **Primer plano (`ic_launcher_foreground`):** cápsula negra brillante (degradado `#1D2645`→`#04060B`, borde fino blanco al 20 %, brillo superior),
+  **destello de 4 puntas** con degradado menta→celeste→violeta y núcleo, **punto faro menta** `#5BE38F` con halo, un destello compañero arriba a la
+  derecha y un punto celeste abajo a la izquierda. Todo dentro de la zona segura del icono adaptativo (66×66).
+- **Monochrome (`ic_launcher_monochrome`):** silueta de un solo color (contorno de cápsula + destello + punto + destello compañero) para los iconos
+  temáticos de Android 13+; antes se reutilizaba el icono a color como monochrome y el launcher lo convertía en una mancha.
+- **Icono de estado (`ic_stat_island`):** rediseñado como silueta de **solo alfa** (contorno de cápsula + destello + punto, todo blanco); antes las
+  barras negras del interior eran opacas y el icono se veía como una cápsula sólida.
+- **Paleta de marca en `colors.xml`:** `brand_midnight`, `brand_indigo`, `brand_plum`, `brand_mint`, `brand_mint_bright`, `brand_sky`,
+  `brand_violet`; `ic_launcher_bg` pasa a `#0E1230`.
+- **README:** título “# Luma”, intro con la nota de rebrand y capturas nuevas.
+
+### Verificación
+- **Emulador:** cajón de apps con “Luma” y el icono nuevo (`150`), zoom del icono (`151`), cabecera de Home con `LumaMark` + “Luma” (`152`).
+- **Nothing A065:** APK final instalado (00:11:02), accesibilidad reactivada; icono en el cajón de apps (`153`, `155`), cabecera de Home (`154`),
+  overlay con la ventana titulada `Luma` y la píldora de carga funcionando; `lastUpdateTime` y textos del sistema actualizados.
+- 63 core + 90 app = **153 tests OK**; **55 goldens OK**; debug **21 257 055 B** · release R8 **1 553 527 B**.

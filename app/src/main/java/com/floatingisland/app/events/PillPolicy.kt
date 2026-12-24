@@ -1,0 +1,97 @@
+package com.floatingisland.app.events
+
+import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.core.model.ChargingItem
+import com.floatingisland.core.model.FlashlightItem
+import com.floatingisland.core.model.IslandItem
+import com.floatingisland.core.model.MusicItem
+import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.VolumeItem
+import java.util.Locale
+
+/** Notification category used by the home-page pill toggles. */
+enum class NotificationCategory { Browser, Navigation, Other }
+
+/**
+ * Pure policy deciding which real pills/notifications the overlay is allowed to show according to the
+ * home-page feature switches. Keeping it Android-free makes every rule unit-testable.
+ */
+object PillPolicy {
+
+    private val BROWSER_PACKAGES = setOf(
+        "com.android.chrome",
+        "com.chrome.beta",
+        "com.chrome.dev",
+        "com.chrome.canary",
+        "org.mozilla.firefox",
+        "org.mozilla.firefox_beta",
+        "org.mozilla.focus",
+        "com.microsoft.emmx",
+        "com.brave.browser",
+        "com.opera.browser",
+        "com.opera.mini.native",
+        "com.sec.android.app.sbrowser",
+        "com.duckduckgo.mobile.android",
+        "com.android.browser",
+        "com.kiwibrowser.browser",
+        "com.vivaldi.browser",
+        "com.ecosia.android",
+    )
+
+    private val NAVIGATION_PACKAGES = setOf(
+        "com.google.android.apps.maps",
+        "com.waze",
+        "com.mapfactor.navigator",
+        "com.sygic.aura",
+        "com.navitel",
+        "com.here.app.maps",
+        "com.tomtom.gplay.navapp",
+        "com.google.android.projection.gearhead",
+    )
+
+    fun categoryOf(packageName: String): NotificationCategory {
+        val pkg = packageName.lowercase(Locale.US)
+        if (pkg in NAVIGATION_PACKAGES || pkg.contains("maps") || pkg.contains("waze") ||
+            pkg.contains("navigator") || pkg.contains("tomtom") || pkg.contains("sygic") ||
+            pkg.contains("navitel") || pkg.contains("gearhead")
+        ) {
+            return NotificationCategory.Navigation
+        }
+        if (pkg in BROWSER_PACKAGES || pkg.contains("browser") || pkg.contains("chrome") ||
+            pkg.contains("firefox") || pkg.contains("opera") || pkg.contains("brave") ||
+            pkg.contains("vivaldi") || pkg.contains("duckduckgo") || pkg.contains("emmx") ||
+            pkg.contains("ecosia") || pkg.contains("sbrowser")
+        ) {
+            return NotificationCategory.Browser
+        }
+        return NotificationCategory.Other
+    }
+
+    /** True when notifications from [packageName] may be shown with the current feature switches. */
+    fun notificationAllowed(packageName: String, settings: IslandSettings): Boolean {
+        if (WhatsAppKit.isWhatsAppPackage(packageName) && !settings.whatsappMessagesEnabled) return false
+        if (TelegramKit.isTelegramPackage(packageName) && !settings.telegramMessagesEnabled) return false
+        return when (categoryOf(packageName)) {
+            NotificationCategory.Browser -> settings.pillBrowserEnabled
+            NotificationCategory.Navigation -> settings.pillNavigationEnabled
+            NotificationCategory.Other -> true
+        }
+    }
+
+    /** True when a live [item] corresponds to a pill type enabled on the home page. */
+    fun isItemEnabled(item: IslandItem, settings: IslandSettings): Boolean = when (item) {
+        is com.floatingisland.core.model.CallItem -> settings.pillCallsEnabled && when (item.origin) {
+            com.floatingisland.core.model.CallOrigin.WhatsApp -> settings.whatsappCallsEnabled
+            com.floatingisland.core.model.CallOrigin.Telegram -> settings.telegramCallsEnabled
+            com.floatingisland.core.model.CallOrigin.Phone -> true
+        }
+        is com.floatingisland.core.model.TailscaleItem -> settings.tailscalePillEnabled
+        is ChargingItem -> settings.pillChargingEnabled
+        is MusicItem -> settings.pillMediaEnabled
+        is FlashlightItem -> settings.pillFlashlightEnabled
+        is VolumeItem -> settings.pillVolumeEnabled
+        is NotificationItem -> settings.pillNotificationsEnabled &&
+            notificationAllowed(item.key.removePrefix("notification:"), settings)
+        else -> true
+    }
+}

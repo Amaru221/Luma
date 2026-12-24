@@ -1,0 +1,18 @@
+# Gradle
+.gradle/
+build/
+*/build/
+local.properties
+.kotlin/
+
+# IDE
+.idea/
+*.iml
+captures/
+
+# Logs / temp
+*.log
+*.hprof
+.DS_Store
+__pycache__/
+*.pyc
