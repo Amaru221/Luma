@@ -80,7 +80,8 @@ object IslandDimens {
     /** Height of the expanded card. */
     fun expandedHeight(item: IslandItem): Float = when (item) {
         is com.floatingisland.core.model.CallItem -> 172f
-        is com.floatingisland.core.model.TailscaleItem -> 160f
+        // Minimal Tailscale card (R36): 30 dp header + 10 dp gap + 36 dp slimmer actions + 22 dp padding.
+        is com.floatingisland.core.model.TailscaleItem -> 100f
         is MusicItem -> 204f
         is ChargingItem -> 176f
         is FlashlightItem -> 148f

@@ -53,6 +53,7 @@
 | R33 | Preview de cámara **sin cámara simulada**: se ve la píldora real sobre una barra de estado de muestra, con el hueco recortado del propio fondo para verlo en directo; en llamadas VoIP la píldora muestra el **icono de WhatsApp / Telegram** en lugar de «WA» / «TG» | **Hecho** (ronda 33, Nothing A065 Android 16 y emulador; el preview en imagen se sustituye en la ronda 34) |
 | R34 | **Hueco de cámara en la barra de estado real:** fuera la imagen de la hoja; al abrir la hoja, la sesión del overlay fija la **píldora real** arriba (ventana `Luma · hueco de cámara`, sobre la barra de estado y el cutout físico) y sigue los sliders en directo; aviso + botón «Activar» si no hay sesión | **Hecho** (ronda 34, Nothing A065 Android 16) |
 | R35 | **Tailscale Off ya no tapa a Idle** (prioridad dinámica: On = 19, Off = Idle+1; cola y swipe; reconexión de Idle al encender/apagar) e **iconos personalizables**: tic derecho con 8 iconos + 5 cuadros + color; **29 iconos** de píldoras, avisos y tarjetas con 2–6 dibujos y color propio; editor en Home y Ajustes | **Hecho** (ronda 35) |
+| R36 | **Tailscale Off siempre visible al deslizar** entre píldoras activas (el swipe/promoción lo fija en primer plano y ya no rebota; al vaciarse la cola cede a Idle) y **tarjeta de Tailscale minimalista** (160 → 100 dp, icono 30 dp, estado en una línea, acciones de 36 dp) | **Hecho** (ronda 36) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2219,3 +2220,91 @@ opciones de iconos para la mayoría que sea posible.»
 - [x] 29 iconos de píldoras, avisos y tarjetas tienen varias opciones de dibujo y color propio, con «Automático» y restablecer.
 - [x] Persistencia en DataStore, editor accesible desde Home y Ajustes, y restablecer valores incluye los iconos.
 - [x] 165 tests unitarios + 66 goldens OK; debug/release compilados; capturas y docs actualizadas; verificado en Nothing A065.
+---
+
+## Ronda 36 — Tailscale Off siempre visible al deslizar + tarjeta de Tailscale minimalista
+
+### Pedidos del usuario
+> «Importante, de las píldoras activas, aunque esté tailscale desactivado, puedes desplazar la píldora lateralmente para verla.»
+
+> «Mejora la tarjeta de tailscale, más minimalista, depasiado espacio para lo que tiene.»
+
+### 1. Tailscale Off se puede ver deslizando entre las píldoras activas
+- **Bug detectado en R35:** cuando había una píldora real en cola (p. ej. carga), el reconciliador devolvía el frente
+  inmediatamente: `Compact(active=tailscale(off), queue=[charging])` → `Compact(active=charging, queue=[tailscale(off)])` en el
+  mismo instante (reproducido con logcat: 19:37:05.559 → 19:37:05.560). El swipe «llegaba» a Tailscale Off pero no se podía ver.
+- **Seguimiento de navegación del usuario (`IslandOverlaySession`):**
+  - `userPillNavigationFromKey` guarda la clave de la píldora activa antes de un `Cycle` (swipe horizontal, si `Compact` tiene
+    cola) o de un `PromoteQueued` (toque en una mini-tarjeta de la pila). Las gesturas que no pueden cambiar el frente se ignoran.
+  - El colector de estado detecta cuándo aterriza la gestura (cambia la clave del frente) y marca `tailscaleOffChosenByUser` si
+    el nuevo frente es Tailscale Off. Cualquier transición a otra píldora limpia la marca. Un evento nuevo (notificación, carga,
+    música…) que adelanta a Tailscale Off también la limpia: el usuario vuelve a ver el evento y Tailscale Off queda en cola.
+- **Política pura `PresencePolicy.tailscaleHandover(active, firstQueued, idlePillEnabled, chosenByUser)`:**
+  - Tailscale conectado → `null` (es un principal normal).
+  - Tailscale Off **elegido por el usuario** (`chosenByUser`) y con otra píldora en cola → `null`: **se queda delante** para que
+    se pueda ver, tocar y conectar; otro swipe vuelve a la anterior.
+  - Tailscale Off elegido por el usuario pero con la **cola vacía** y Idle activado → `Idle`: si desaparece la píldora desde la
+    que se hizo swipe (p. ej. se desenchufa la carga), no se queda atrapado en Tailscale Off; vuelve a Idle con Tailscale Off
+    en cola.
+  - Tailscale Off automático (p. ej. desconectar estando conectado, o una píldora transitoria que caduca) → entrega el frente a
+    la primera píldora de la cola o a Idle si está activado.
+  - `IslandOverlaySession` aplica el resultado con un único `FocusKeeping`; el caso `Idle` reutiliza la instancia `idle`.
+- **Verificado en Nothing A065 (Android 16) con logs reales:**
+  - Carga activa + `[tailscale(off)]` → swipe → `Compact(active=tailscale(off), queue=[charging])` y se mantiene (0 rebotes en
+    3 s; captura `182_phone_tailscale_off_swipe_con_carga.png`); otro swipe → `Compact(active=charging, queue=[tailscale(off)])`.
+  - Idle activo + `[tailscale(off)]` → swipe → `Compact(active=tailscale(off), queue=[idle])`; se mantiene y se puede expandir
+    (`Expanded(active=tailscale(off), queue=[idle])`).
+  - Estando en Tailscale Off elegido por el usuario con cola `[charging]`, `dumpsys battery unplug` → `Remove(charging)` deja
+    `Compact(active=tailscale(off), queue=[])` → el reconciliador entrega a Idle antes del pulso: `Compact(active=idle,
+    queue=[tailscale(off)])` → `Alert(Desenchufado, previous=idle)` → `Compact(active=idle, queue=[tailscale(off)])`
+    (logs 19:41:26.165 / .166 / .168 / 19:41:28.072).
+  - Notificaciones reales (Nextcloud, YouTube, Tailscale) siguen preemptando con normalidad y Tailscale Off vuelve a la cola.
+- **Tests:** nuevo `PresencePolicyTest › tailscale off handover lets the user browse to it with a swipe and never gets stuck`
+  (8 aserciones sobre todos los casos). `IslandReducerTest` mantiene los 3 casos de R35.
+
+### 2. Tarjeta de Tailscale minimalista (160 → 100 dp)
+- **Antes:** 160 dp de alto con burbuja de 46 dp, título de 17 sp, subtítulo grande, chip «On/Off» a la derecha, un hueco central
+  vacío de ~30 dp y dos botones rellenos de 42 dp; textos en inglés.
+- **Ahora (`IslandCards.kt` + `IslandDimens.expandedHeight`):**
+  - **Alto 100 dp** (−60 dp, −37,5 %): padding 14/11 dp, cabecera de 30 dp, 10 dp de aire y acciones de 36 dp; sin `Spacer(weight)`.
+  - **Cabecera compacta:** burbuja de 30 dp con el candado animado (o el icono personalizado de la ranura Tailscale, con su color),
+    título «Tailscale» de 15,5 sp y **una sola línea de estado** con punto de 5 dp: «VPN conectada» (verde/acento) o «VPN
+    desconectada» (azul suave y texto atenuado). Se elimina el chip «On/Off» redundante y el subtítulo largo.
+  - **Acciones más finas:** botón primario de 36 dp (peso 1) «Desconectar» en rojo o «Conectar» en verde, icono de 15 dp; «Abrir
+    app» pasa a chip discreto (`White 7 %`, icono `OpenInNew` de 14 dp) en lugar de un segundo botón relleno grande. Textos en
+    español.
+  - **Fondo:** degradado verde oscuro más limpio y brillo radial más suave, teñido por el color de icono elegido o por el acento
+    del estado (verde conectado / azul desconectado).
+  - **Personalización R35 respetada:** ranura Tailscale (candado animado, candado clásico, escudo, llave VPN, llave) y color
+    propio en icono, cabecera y acento; en conectado el candado va oscuro sobre el verde (o en el color elegido) y en desconectado
+    gris/azul.
+  - **Con hueco de cámara:** la tarjeta mide 100 dp + inset de 21/22 dp = 121–122 dp; el contenido cabe sin recortes (nuevo golden
+    `card_tailscale_hole_inset`).
+- **Goldens:** solo cambian `card_tailscale_connected.png` y `card_tailscale_disconnected.png` (los otros 64 quedan idénticos
+  byte a byte); se añade `card_tailscale_hole_inset.png` → **67 goldens**, grabados y verificados con instrumentación en
+  Nothing A065 (`OK (1 test)`). Asset comparativo `docs/readme/tailscale.png` (antes/ahora).
+- **Verificado en Nothing A065 con Tailscale real:**
+  - Tarjeta desconectada sobre el launcher, con la mini-tarjeta de Idle apilada debajo (`183_phone_tarjeta_tailscale_minimal_off.png`).
+  - Toque en «Conectar»: `IslandTailscale: state installed=true vpnTransport=true notif=true connected=true` y
+    `Expanded(active=tailscale(on), queue=[idle])`; la tarjeta muestra «VPN conectada» + «Desconectar»
+    (`184_phone_tarjeta_tailscale_minimal_on.png`).
+  - Toque en «Desconectar»: vuelve a `tailscale(off)`, aparece la notificación real de Tailscale («Not connect…») como aviso y
+    en cola; al caducar queda `Compact(active=idle, queue=[tailscale(off)])`. VPN restaurada a desconectado.
+
+### 3. Tests, builds y artefactos
+- **Unitarios:** 66 core + 100 app = **166 OK** (+1 en `PresencePolicyTest`).
+- **Goldens:** **67 OK** en Nothing A065 (2 actualizados + 1 nuevo; 64 sin cambios).
+- **APKs:** debug **21 257 215 B** · release R8 **1 657 023 B** (mismo tamaño que R35; se comprobó que el dex contiene
+  «VPN conectada» y `tailscaleHandover`).
+- **Capturas nuevas:** `182`–`184`; `docs/readme/tailscale.png`. README actualizado (badges 166 tests / 67 goldens, sección
+  «Tarjeta de Tailscale», fila de Tailscale y contadores). `workflow_state.md` y `docs/ITERATION_LOG.md` actualizados.
+- **Nota:** sin emulador conectado esta ronda; verificación de UI/overlay y goldens en el Nothing A065.
+
+### Definición de Done (R36)
+- [x] Al deslizar entre píldoras activas (carga, música, Idle, notificaciones…) Tailscale Off se muestra y se mantiene; no rebota.
+      Otro swipe vuelve a la píldora anterior; si la cola se vacía, Idle recupera el frente.
+- [x] Un evento nuevo sigue preemptando con normalidad y Tailscale Off permanece en cola.
+- [x] La tarjeta de Tailscale es minimalista: 100 dp (−60 dp), cabecera de 30 dp, estado en una línea, sin chip On/Off, acciones
+      de 36 dp y «Abrir app» discreto; respeta icono y color personalizados y el hueco de cámara.
+- [x] 166 tests unitarios + 67 goldens OK; debug/release compilados; capturas 182–184 y docs actualizados; Tailscale real
+      conectado/desconectado verificado en Nothing A065.

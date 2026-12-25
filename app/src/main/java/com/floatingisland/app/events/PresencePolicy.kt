@@ -6,6 +6,7 @@ import com.floatingisland.core.model.FlashlightItem
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.MusicItem
 import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.TailscaleItem
 import com.floatingisland.core.model.VolumeItem
 import com.floatingisland.core.model.priority
 
@@ -60,6 +61,29 @@ object PresencePolicy {
 
     /** Priority value used by the reducer (lower wins): calls always preempt everything else. */
     fun priorityOf(item: IslandItem): Int = item.priority()
+
+    /**
+     * Tailscale Off vs. the other active pills (R35/R36). Given a disconnected [active] Tailscale pill on
+     * stage, returns the item the overlay should hand the front over to with `FocusKeeping`, or null to
+     * leave Tailscale Off on stage:
+     *  - connected Tailscale is a normal principal → null (nothing to reconcile);
+     *  - [chosenByUser] (the pill was swiped/promoted on purpose): stays while there is another queued
+     *    pill to browse back to; with an empty queue it falls back to Idle when Idle is enabled, so the
+     *    user can never get stuck on Tailscale Off after the other pill disappears (e.g. unplugging);
+     *  - automatic Tailscale Off always yields to the best queued pill, or to Idle when enabled.
+     */
+    fun tailscaleHandover(
+        active: TailscaleItem,
+        firstQueued: IslandItem?,
+        idlePillEnabled: Boolean,
+        chosenByUser: Boolean,
+    ): IslandItem? = when {
+        active.connected -> null
+        chosenByUser && firstQueued != null -> null
+        firstQueued != null -> firstQueued
+        idlePillEnabled -> com.floatingisland.core.model.IdleItem()
+        else -> null
+    }
 
     /** True when a [state]'s active notification equals [key] and the user is reading it expanded. */
     fun isBeingRead(expandedActiveKey: String?, key: String): Boolean = expandedActiveKey == key

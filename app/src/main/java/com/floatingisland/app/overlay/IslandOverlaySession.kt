@@ -155,6 +155,18 @@ class IslandOverlaySession(
     private var lastVisualState: String? = null
     /** Countdown jobs of transient notifications (they release the stage after PresencePolicy.NOTIFICATION_STAY_MS). */
     private val notificationHideJobs = HashMap<String, Job>()
+    /**
+     * Key of the pill that was in front when the user swiped the compact pill (Cycle) or promoted a stacked
+     * mini-card (PromoteQueued); null = no user navigation in flight. Used to tell a deliberate swipe to
+     * Tailscale Off apart from an automatic hand-over, so the user can always browse every active pill.
+     */
+    private var userPillNavigationFromKey: String? = null
+    /**
+     * True while Tailscale Off is in front because the user swiped/promoted it on purpose. In that case the
+     * reconciler must NOT bounce back to charging/music/Idle: the pill stays visible until the user swipes
+     * away or a newer event preempts it.
+     */
+    private var tailscaleOffChosenByUser = false
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -418,12 +430,31 @@ class IslandOverlaySession(
                     Log.i(TAG, "state $visual")
                 }
                 if (state is IslandState.Compact && state.active is IdleItem) updateIdleClock()
-                // Tailscale vs. Idle (R35): a disconnected Tailscale control is not the "topmost" pill.
-                //  - A connected Tailscale that becomes the best queued item is promoted (the user just
-                //    turned the VPN on while Idle/another pill was in front).
-                //  - A disconnected Tailscale never holds the front while a queued pill or the Idle pill
-                //    (when enabled) can take over: it hands the stage over and stays queued (one swipe /
-                //    one tap on the stack away), so the resting island shows Idle, charging, music…
+                // Tailscale vs. Idle + user browsing (R35/R36): a disconnected Tailscale control is never
+                // the automatic "topmost" pill, but it is still one of the active pills and MUST be viewable
+                // by swiping the pill sideways (or promoting it from the stack) even when charging, music or
+                // notifications are active:
+                //  - A user swipe/promotion that lands on Tailscale Off pins it on stage until the user
+                //    swipes away or a newer event preempts it (no bounce back to the previous pill).
+                //  - Automatic hand-overs (disconnect while connected, a transient pill expiring…) still
+                //    yield Tailscale Off to the best queued pill or to Idle when the Idle pill is enabled.
+                //  - A connected Tailscale that becomes the best queued item is promoted (e.g. the user
+                //    turned the VPN on from Quick Settings while Idle was in front).
+                val frontItem: IslandItem? = when (state) {
+                    IslandState.Hidden -> null
+                    is IslandState.Compact -> state.active
+                    is IslandState.Expanded -> state.active
+                    is IslandState.Alert -> state.previous
+                    is IslandState.Dismissing -> state.nextActive ?: state.active
+                }
+                val tailscaleOffInFront = frontItem is TailscaleItem && !frontItem.connected
+                val navigationFrom = userPillNavigationFromKey
+                if (navigationFrom != null && frontItem?.key != navigationFrom) {
+                    // The gesture that was in flight has landed: remember whether it chose Tailscale Off.
+                    userPillNavigationFromKey = null
+                    tailscaleOffChosenByUser = tailscaleOffInFront
+                }
+                if (!tailscaleOffInFront) tailscaleOffChosenByUser = false
                 if (state is IslandState.Compact) {
                     val active = state.active
                     val firstQueued = state.queue.firstOrNull()
@@ -432,16 +463,18 @@ class IslandOverlaySession(
                         firstQueued.priority() < active.priority()
                     if (connectedTailscaleWaiting && firstQueued != null) {
                         coordinator.send(IslandIntent.FocusKeeping(firstQueued))
-                    } else if (active is TailscaleItem && !active.connected) {
-                        when {
-                            // A real queued pill (charging, music, notification…) outranks Tailscale Off.
-                            firstQueued != null && firstQueued !is IdleItem ->
-                                coordinator.send(IslandIntent.FocusKeeping(firstQueued))
-                            // Idle queued behind Tailscale Off means the user swiped/promoted it on purpose
-                            // (Idle is never queued otherwise): respect that choice and keep it visible.
-                            firstQueued is IdleItem -> Unit
-                            graph.settings.value.idlePillEnabled -> coordinator.send(IslandIntent.FocusKeeping(idle))
-                        }
+                    } else if (active is TailscaleItem) {
+                        // User-chosen Tailscale Off stays while there is another queued pill to browse back
+                        // to (swipe case); automatic Tailscale Off always yields, and a user-chosen one
+                        // falls back to Idle if its queue emptied. Shared pure policy (see PresencePolicy).
+                        val handover = PresencePolicy.tailscaleHandover(
+                            active = active,
+                            firstQueued = firstQueued,
+                            idlePillEnabled = graph.settings.value.idlePillEnabled,
+                            chosenByUser = tailscaleOffChosenByUser,
+                        )
+                        if (handover === idle) coordinator.send(IslandIntent.FocusKeeping(idle))
+                        else if (handover != null) coordinator.send(IslandIntent.FocusKeeping(handover))
                     }
                 }
                 // Idle fallback / "hidden when nothing happens" mode:
@@ -1022,7 +1055,23 @@ class IslandOverlaySession(
                             state = state,
                             controller = controller,
                             screenWidthDp = config.screenWidthDp,
-                            onIntent = { coordinator.send(it) },
+                            onIntent = { intent ->
+                                // Remember where the user was when a pill-browsing gesture starts, so the
+                                // state collector can tell a deliberate swipe to Tailscale Off from an
+                                // automatic hand-over. Gestures that cannot change the front are ignored.
+                                if (intent is IslandIntent.Cycle) {
+                                    val st = coordinator.state.value
+                                    if (st is IslandState.Compact && st.queue.isNotEmpty()) {
+                                        userPillNavigationFromKey = st.active.key
+                                    }
+                                } else if (intent is IslandIntent.PromoteQueued) {
+                                    val st = coordinator.state.value
+                                    if (st is IslandState.Expanded) {
+                                        userPillNavigationFromKey = st.active.key
+                                    }
+                                }
+                                coordinator.send(intent)
+                            },
                             modifier = Modifier.fillMaxSize(),
                             topMarginDp = topMarginFor(settings, config),
                             interactive = true,

@@ -920,3 +920,18 @@ Wi‑Fi on, avión off).
 - **Tests/builds:** 66 core + 99 app = 165 unitarios OK (+3 `IslandReducerTest`, +7 `IconCustomizationTest`); 59 goldens existentes
   verificados sin cambios y 7 nuevos grabados (66 en total) con `connectedDebugAndroidTest` en verde en Nothing A065; debug
   **21 257 215 B**, release R8 **1 657 023 B**.
+## Ronda 41 - Ronda 36: Tailscale Off visible al deslizar + tarjeta de Tailscale minimalista
+
+- **Swipe entre píldoras activas:** en R35 el reconciliador rebotaba Tailscale Off cuando había una píldora real en cola.
+  `IslandOverlaySession` registra ahora la clave de origen de `Cycle`/`PromoteQueued` y marca `tailscaleOffChosenByUser` cuando la
+  gestura aterriza en Tailscale Off; la política pura `PresencePolicy.tailscaleHandover` mantiene a Tailscale Off delante mientras
+  haya otra píldora en cola, lo entrega a la cola/ Idle en las transiciones automáticas y cae a Idle si la cola se vacía (p. ej.
+  al desenchufar). Verificado en Nothing A065: carga+`[tailscale(off)]` → swipe → `tailscale(off)`+`[charging]` estable 3 s; Idle+
+  `[tailscale(off)]` → swipe → `tailscale(off)`+`[idle]`; desenchufar estando en Tailscale Off devuelve Idle+`[tailscale(off)]`.
+- **Tarjeta de Tailscale:** 160 → **100 dp**; burbuja 46 → 30 dp, título 15,5 sp, estado en una línea con punto («VPN conectada» /
+  «VPN desconectada»), sin chip On/Off; botones 42 → 36 dp, primario «Conectar»/«Desconectar» y «Abrir app» como chip discreto;
+  textos en español; icono/color personalizables de la ranura Tailscale respetados; inset de cámara cabe (golden nuevo).
+  Verificado en Nothing A065 con Tailscale real (conectar → VPN conectada/Desconectar; desconectar → estado Off y notificación real;
+  tras caducar, Idle+`[tailscale(off)]`); capturas 182–184 y `docs/readme/tailscale.png`.
+- **Tests/builds:** 66 core + 100 app = 166 unitarios OK (+1 `PresencePolicyTest`); 67 goldens OK (solo cambiaron los 2 de la
+  tarjeta Tailscale + 1 nuevo); debug 21 257 215 B; release R8 1 657 023 B.

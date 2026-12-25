@@ -9,8 +9,8 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="165 tests unitarios" src="https://img.shields.io/badge/tests-165%20en%20verde-2EA043?style=flat-square">
-    <img alt="66 goldens" src="https://img.shields.io/badge/goldens-66-2EA043?style=flat-square">
+    <img alt="166 tests unitarios" src="https://img.shields.io/badge/tests-166%20en%20verde-2EA043?style=flat-square">
+    <img alt="67 goldens" src="https://img.shields.io/badge/goldens-67-2EA043?style=flat-square">
     <img alt="APK release 1,6 MB" src="https://img.shields.io/badge/APK%20release-1%2C6%20MB-7C5CFF?style=flat-square">
     <img alt="Consumo ≈ 0,10 %/h" src="https://img.shields.io/badge/consumo-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
   </p>
@@ -93,6 +93,14 @@ inspeccionar el morphing frame a frame.
 
 <p align="center"><sub>Editor de iconos (izquierda), sección «Iconos de la píldora» en Home (derecha) y un aviso real de ubicación en el launcher con el tic convertido en destello dentro de un rombo celeste (abajo).</sub></p>
 
+### Tarjeta de Tailscale
+
+<p align="center">
+  <img src="docs/readme/tailscale.png" width="860" alt="Tarjeta de Tailscale: antes 160 dp y ahora 100 dp, conectada y desconectada" />
+</p>
+
+<p align="center"><sub>De 160 dp a 100 dp: cabecera compacta con estado en una línea, sin chip «On/Off» y acciones más finas. Con la VPN desconectada, Tailscale Off espera en la cola sin tapar a Idle, pero se puede ver deslizando la píldora lateralmente entre las activas.</sub></p>
+
 ### Animaciones de entrada
 
 <p align="center">
@@ -124,7 +132,7 @@ Más de 180 capturas del proceso (emulador y Nothing A065) en [`docs/screenshots
 | **Música y volumen** | `MediaSessionManager`: título, artista, carátula real, play/pausa, anterior/siguiente y seek sobre el `MediaController`. Volumen real del sistema con `AudioManager`, mute/unmute, sincronización con teclas físicas y **HUD** en el overlay. |
 | **Linterna, batería y reloj** | Linterna real con `CameraManager` (brillo por niveles si el HAL lo soporta; en Nothing A065 se indica que el brillo es fijo). Batería, carga e Idle con hora, clima y batería. |
 | **Estado del sistema** | Avisos con icono + tic animado para bloqueo/desbloqueo (el candado se cierra al bloquear y se abre, con la animación inversa, al desbloquear, también sobre la pantalla de bloqueo), Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, hotspot, NFC, ahorro de batería, silencio/vibración y datos móviles. |
-| **Tailscale, clima y quick controls** | Píldora con candado animado y tarjeta Connect / Disconnect / Open app para Tailscale. **Con la VPN desconectada no tapa la píldora Idle**: Idle queda delante y Tailscale Off espera en la cola (a un swipe o en la pila para conectarla); conectada vuelve a ser principal. Clima real desde la app del tiempo del teléfono (temperatura, condición, sensación, H/L, UV, viento, humedad). Quick controls con panel de Internet, Bluetooth, DND y linterna. |
+| **Tailscale, clima y quick controls** | Píldora con candado animado y **tarjeta minimalista de 100 dp** (estado en una línea «VPN conectada / VPN desconectada», Conectar / Desconectar y chip discreto «Abrir app»). **Con la VPN desconectada no tapa la píldora Idle**, pero sigue siendo una píldora activa: **desliza lateralmente para verla** (o promociónala desde la pila) y conéctala; al vaciarse la cola vuelve Idle. Clima real desde la app del tiempo del teléfono (temperatura, condición, sensación, H/L, UV, viento, humedad). Quick controls con panel de Internet, Bluetooth, DND y linterna. |
 | **Home, Demo, Lab y Live** | Home en español con estado del overlay, permisos y switches persistidos (DataStore) agrupados por naturaleza: Carga y batería, Isla y reposo, Mensajería, Llamadas y notificaciones, Música/linterna/volumen, Red y tiempo, Bloqueo y pantalla. Demo interactiva con 14 toggles; Lab con scrub 0→1, rigidez, damping, slow-mo, HUD y replay; Live con el estado de cada fuente y pruebas de extremo a extremo. |
 | **Ajustes** | Hoja Material 3 en español: **Hueco de cámara primero**; al abrir la hoja la **píldora real se ancla arriba sobre la barra de estado** (sin imágenes de previsualización) y se ajusta en directo con los sliders; apariencia (Material You o 6 paletas), animación, auto-colapso, hápticos, overlay, efectos de entrada, botón **Restablecer valores** con confirmación y más. |
 | **Iconos personalizables** | **Tic derecho:** 8 iconos (tic, destello, estrella, corazón, rayo, campana, doble tic y pulgar), 5 cuadros (redondo, cuadrado redondeado, cuadrado, rombo y sin cuadro) y 15 colores + Automático. **29 iconos** de píldoras, avisos y tarjetas con 2–6 dibujos alternativos cada uno y color propio; vista previa animada, restablecer por icono o todos. Se edita desde Home («Iconos de la píldora») o desde Ajustes → «Iconos», y se guarda con DataStore. |
@@ -207,7 +215,7 @@ solo Compose, DataStore y ProfileInstaller.
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# Tests JVM (66 del núcleo + 99 de la app = 165)
+# Tests JVM (66 del núcleo + 100 de la app = 166)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # APK debug
@@ -249,7 +257,7 @@ voz/vídeo, clima, media…) y ver el estado de cada fuente en tiempo real.
 ### Tests, goldens y rendimiento
 
 ```powershell
-# Verificar los 66 goldens en emulador/dispositivo
+# Verificar los 67 goldens en emulador/dispositivo
 $env:ANDROID_SERIAL = "emulator-5554"
 .\gradlew.bat :app:connectedDebugAndroidTest
 
@@ -272,8 +280,8 @@ python tools\perf_suite.py
 
 | Métrica | Resultado | Dónde |
 |---|---|---|
-| Tests unitarios | **165 en verde** (66 `island-core` + 99 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
-| Golden screenshots | **66** capturas de referencia Compose | `app/src/androidTest/assets/goldens/` |
+| Tests unitarios | **166 en verde** (66 `island-core` + 100 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Golden screenshots | **67** capturas de referencia Compose | `app/src/androidTest/assets/goldens/` |
 | Arranque en frío · Nothing A065 (Android 16) | **273,7 ms** con Baseline Profile vs 311,2 ms sin perfil (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animación con toques reales · Nothing A065 | 1 153 frames, **0,35 % janky**, 0 vsync perdidos, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Arranque y frames · emulador API 34 (sin GPU) | 1 354 ms de arranque; línea base comparable entre rondas | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |

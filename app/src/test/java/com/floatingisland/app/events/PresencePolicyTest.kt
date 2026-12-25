@@ -104,4 +104,24 @@ class PresencePolicyTest {
         assertTrue(tailscaleOff.priority() > idle.priority())
         assertTrue(tailscaleOff.priority() > notification.priority())
     }
+
+    @Test
+    fun `tailscale off handover lets the user browse to it with a swipe and never gets stuck`() {
+        // Automatic Tailscale Off always yields to a real queued pill, even with Idle enabled.
+        assertEquals(charging, PresencePolicy.tailscaleHandover(tailscaleOff, charging, idlePillEnabled = true, chosenByUser = false))
+        // Automatic Tailscale Off with an empty queue falls back to Idle when enabled, or stays if Idle is off.
+        assertEquals(idle, PresencePolicy.tailscaleHandover(tailscaleOff, null, idlePillEnabled = true, chosenByUser = false))
+        assertNull(PresencePolicy.tailscaleHandover(tailscaleOff, null, idlePillEnabled = false, chosenByUser = false))
+
+        // The user swiped/promoted Tailscale Off on purpose (R36): it stays in front while there is another
+        // queued pill to swipe back to (charging, music, Idle…), so every active pill can be viewed.
+        assertNull(PresencePolicy.tailscaleHandover(tailscaleOff, charging, idlePillEnabled = true, chosenByUser = true))
+        assertNull(PresencePolicy.tailscaleHandover(tailscaleOff, idle, idlePillEnabled = true, chosenByUser = true))
+        // If that queue empties (e.g. unplugging removes charging), it yields to Idle instead of trapping the user.
+        assertEquals(idle, PresencePolicy.tailscaleHandover(tailscaleOff, null, idlePillEnabled = true, chosenByUser = true))
+        assertNull(PresencePolicy.tailscaleHandover(tailscaleOff, null, idlePillEnabled = false, chosenByUser = true))
+
+        // Connected Tailscale is a normal principal: nothing to hand over.
+        assertNull(PresencePolicy.tailscaleHandover(tailscaleOn, charging, idlePillEnabled = true, chosenByUser = false))
+    }
 }

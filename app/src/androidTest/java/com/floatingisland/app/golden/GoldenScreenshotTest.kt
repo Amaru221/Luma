@@ -275,6 +275,8 @@ class GoldenScreenshotTest {
         // Animated padlock coverage: Tailscale / VPN (clicked closed = connected) and lockscreen pulses.
         card("card_tailscale_connected", TailscaleItem(connected = true)),
         card("card_tailscale_disconnected", TailscaleItem(connected = false)),
+        // R36: minimal Tailscale card with the camera-hole content inset (fits the shorter 100 dp shell).
+        insetCard("card_tailscale_hole_inset", TailscaleItem(connected = true)),
         holePill("hole_pill_tailscale_connected", TailscaleItem(connected = true)),
         holePill("hole_pill_tailscale_disconnected", TailscaleItem(connected = false)),
         // VoIP calls while ringing: the right wing is the WhatsApp / Telegram logo (not "WA" / "TG");

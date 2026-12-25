@@ -375,30 +375,48 @@ private fun CallActionButton(
 @Composable
 private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
     val on = item.connected
-    val accent = if (on) Color(0xFF5BE38F) else Color(0xFF9AD7FF)
+    val tsSettings = LocalIslandSettings.current
+    val tsOption = tsSettings.iconOptionId(IconSlot.Tailscale)
+    val tsCustom = tsSettings.iconColorOption(IconSlot.Tailscale).argb?.let { Color(it) }
+    // Accent: the user's icon colour (if any), connected green, or the calm blue of the disconnected state.
+    val accent = when {
+        tsCustom != null -> if (on) tsCustom else tsCustom.copy(alpha = 0.62f)
+        on -> Color(0xFF5BE38F)
+        else -> Color(0xFF9AD7FF)
+    }
+    val primaryInteraction = remember { MutableInteractionSource() }
+    val openInteraction = remember { MutableInteractionSource() }
+    val ink = if (on) Color.White else Color(0xFF07130C)
+    val glyphTint = if (tsCustom != null) {
+        if (on) tsCustom else tsCustom.copy(alpha = 0.72f)
+    } else if (on) {
+        Color(0xFF07130C)
+    } else {
+        Color.White.copy(alpha = 0.85f)
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF0D1A14), Color(0xFF070A09))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1712), Color(0xFF070A09))))
                 drawRect(
                     Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.20f), Color.Transparent),
-                        center = Offset(size.width * 0.10f, size.height * 0.02f),
-                        radius = size.width * 0.80f,
+                        colors = listOf(accent.copy(alpha = if (on) 0.18f else 0.10f), Color.Transparent),
+                        center = Offset(size.width * 0.08f, 0f),
+                        radius = size.width * 0.62f,
                     )
                 )
             }
-            .padding(start = 18.dp, end = 18.dp, top = 15.dp + LocalCardTopInset.current, bottom = 15.dp)
+            // Minimal layout (R36): compact 30 dp header + slimmer 36 dp actions; no dead middle gap and no
+            // redundant On/Off chip — the status dot + one-line state already say everything.
+            .padding(start = 14.dp, end = 14.dp, top = 11.dp + LocalCardTopInset.current, bottom = 11.dp)
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val tsSettings = LocalIslandSettings.current
-                val tsOption = tsSettings.iconOptionId(IconSlot.Tailscale)
-                val tsCustom = tsSettings.iconColorOption(IconSlot.Tailscale).argb?.let { Color(it) }
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(30.dp)
                         .clip(CircleShape)
                         .background(
                             when {
@@ -409,7 +427,7 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                                     )
                                 )
                                 on -> Brush.linearGradient(listOf(Color(0xFF9FF0B8), Color(0xFF3BB273)))
-                                else -> Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.06f)))
+                                else -> Brush.linearGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.06f)))
                             }
                         ),
                     contentAlignment = Alignment.Center,
@@ -418,85 +436,120 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                         // Padlock animates shut on connect and springs open on disconnect.
                         AnimatedPadlock(
                             locked = on,
-                            modifier = Modifier.size(27.dp),
-                            lockedTint = if (tsCustom != null) (if (on) tsCustom else tsCustom.copy(alpha = 0.72f)) else Color(0xFF07130C),
+                            modifier = Modifier.size(17.dp),
+                            lockedTint = if (tsCustom != null) glyphTint else if (on) Color(0xFF07130C) else Color.White.copy(alpha = 0.85f),
                             unlockedTint = if (tsCustom != null) tsCustom.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.85f),
                         )
                     } else {
                         Icon(
                             imageVector = slotVectorFor(IconSlot.Tailscale, tsOption, off = !on),
                             contentDescription = null,
-                            tint = if (tsCustom != null) (if (on) tsCustom else tsCustom.copy(alpha = 0.72f)) else if (on) Color(0xFF07130C) else Color.White.copy(alpha = 0.85f),
-                            modifier = Modifier.size(25.dp),
+                            tint = glyphTint,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(9.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = "Tailscale",
                         style = TextStyle(
                             color = IslandColors.TextPrimary,
-                            fontSize = 17.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.2).sp,
                         ),
                         maxLines = 1,
                     )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = if (on) "Connected · VPN active" else "Disconnected · tap Connect",
-                        style = TextStyle(color = Color.White.copy(alpha = 0.62f), fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(accent.copy(alpha = 0.18f))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                ) {
-                    Text(
-                        text = if (on) "On" else "Off",
-                        style = TextStyle(color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                    )
+                    Spacer(Modifier.height(1.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(accent),
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = if (on) "VPN conectada" else "VPN desconectada",
+                            style = TextStyle(
+                                color = if (on) accent else Color.White.copy(alpha = 0.58f),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(10.dp))
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CallActionButton(
-                    label = if (on) "Disconnect" else "Connect",
-                    icon = if (on) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-                    container = if (on) Color(0xFFD54B44) else Color(0xFF66E09A),
-                    tint = if (on) Color.White else Color(0xFF07130C),
-                    onClick = callbacks.onTailscaleToggle,
-                    modifier = Modifier.weight(1f),
-                )
-                val openInteraction = remember { MutableInteractionSource() }
-                val openShape = RoundedCornerShape(50)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // Slim primary action (36 dp): Conectar / Desconectar.
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .height(42.dp)
-                        .pressScale(openInteraction, pressedScale = 0.95f)
-                        .clip(openShape)
-                        .background(Color.White.copy(alpha = 0.09f))
+                        .height(36.dp)
+                        .pressScale(primaryInteraction, pressedScale = 0.96f)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (on) Color(0xFFD54B44) else Color(0xFF66E09A))
+                        .clickable(
+                            interactionSource = primaryInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = callbacks.onTailscaleToggle,
+                        ),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = if (on) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = ink,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = if (on) "Desconectar" else "Conectar",
+                        style = TextStyle(color = ink, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                    )
+                }
+                // Quiet secondary action: "Abrir app" as a low-key chip instead of a second big filled button.
+                Row(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .pressScale(openInteraction, pressedScale = 0.96f)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.07f))
                         .clickable(
                             interactionSource = openInteraction,
                             indication = null,
                             role = Role.Button,
                             onClick = callbacks.onTailscaleOpen,
-                        ),
+                        )
+                        .padding(horizontal = 11.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Open app", style = TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.86f),
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "Abrir app",
+                        style = TextStyle(color = Color.White.copy(alpha = 0.86f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                    )
                 }
             }
         }
