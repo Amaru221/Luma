@@ -41,6 +41,11 @@ sealed interface IslandIntent {
     data class Cycle(val direction: SwipeDirection) : IslandIntent
     data object LongPress : IslandIntent
     data object Hide : IslandIntent
-    data class Timeout(val kind: TimeoutKind) : IslandIntent
+    /**
+     * Timer elapsed. [token] identifies the timer that fired (0 = untokened); the coordinator ignores a
+     * token that no longer matches the timer on duty, so a stale hold timeout can never cut short a fresh
+     * pulse that replaced the previous alert.
+     */
+    data class Timeout(val kind: TimeoutKind, val token: Long = 0L) : IslandIntent
     data object TransitionFinished : IslandIntent
 }

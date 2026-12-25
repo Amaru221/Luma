@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.TurnRight
@@ -80,9 +81,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.floatingisland.app.FloatingIslandApp
 import com.floatingisland.app.data.EntranceEffect
+import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IslandSettings
 import com.floatingisland.app.data.OverlayEngine
+import com.floatingisland.app.data.isSlotCustomized
+import com.floatingisland.app.data.isTickCustomized
 import com.floatingisland.app.overlay.OverlayState
+import com.floatingisland.app.ui.island.EntranceEffectPreview
+import com.floatingisland.app.ui.settings.IconCustomizationDialog
+import com.floatingisland.app.ui.settings.IconTickPreview
 import com.floatingisland.app.ui.settings.IslandSettingsSheet
 import com.floatingisland.app.ui.theme.IslandColors
 
@@ -109,6 +116,8 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
     var awaitingOverlayPermission by remember { mutableStateOf(false) }
     var awaitingAccessibilityEnable by remember { mutableStateOf(false) }
     var showAppearance by remember { mutableStateOf(false) }
+    var showIconEditor by remember { mutableStateOf(false) }
+    val iconCustomCount = IconSlot.entries.count { settings.isSlotCustomized(it) } + if (settings.isTickCustomized()) 1 else 0
 
     LaunchedEffect(Unit) { graph.refreshAccess() }
     DisposableEffect(lifecycleOwner) {
@@ -272,7 +281,8 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
 
             SectionTitle("Píldoras y avisos")
             Text(
-                text = "Prioridad: Llamada › Carga › Linterna › Música › Volumen › Mensajes. " +
+                text = "Activa solo lo que quieras ver, agrupado por su naturaleza. " +
+                    "Prioridad: Llamada › Carga › Linterna › Música › Volumen › Mensajes. " +
                     "La llamada, la carga, la linterna y la música son principales y permanecen; " +
                     "el volumen y los mensajes son pasajeros y devuelven el turno.",
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
@@ -282,165 +292,192 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Medium,
                 ),
             )
-            HomeCard {
-                Column(Modifier.padding(vertical = 4.dp)) {
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.Bolt,
-                        title = "Píldora de carga",
-                        subtitle = "Rayo, porcentaje y anillo verde mientras el móvil está enchufado",
-                        checked = settings.pillChargingEnabled,
-                        onCheckedChange = { value -> update { it.copy(pillChargingEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.BatteryFull,
-                        title = "Aviso de carga completa",
-                        subtitle = "Pulso al alcanzar el 100 % de carga",
-                        checked = settings.alertFullChargeEnabled,
-                        onCheckedChange = { value -> update { it.copy(alertFullChargeEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.BatteryAlert,
-                        title = "Aviso de batería baja",
-                        subtitle = "Pulso al bajar del 15 % de batería",
-                        checked = settings.alertLowBatteryEnabled,
-                        onCheckedChange = { value -> update { it.copy(alertLowBatteryEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.Visibility,
-                        title = "Píldora en reposo (Idle)",
-                        subtitle = "Activada: reloj y batería cuando no hay eventos. Desactivada: la isla se oculta y solo aparece cuando ocurre algo",
-                        checked = settings.idlePillEnabled,
-                        onCheckedChange = { value -> update { it.copy(idlePillEnabled = value) } },
-                    )
-                }
+
+            PillGroup(
+                title = "Carga y batería",
+                subtitle = "Todo lo relacionado con la batería y el cargador",
+            ) {
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.Bolt,
+                    title = "Píldora de carga",
+                    subtitle = "Rayo, porcentaje y anillo verde mientras el móvil está enchufado",
+                    checked = settings.pillChargingEnabled,
+                    onCheckedChange = { value -> update { it.copy(pillChargingEnabled = value) } },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.BatteryFull,
+                    title = "Aviso de carga completa",
+                    subtitle = "Pulso al alcanzar el 100 % de carga",
+                    checked = settings.alertFullChargeEnabled,
+                    onCheckedChange = { value -> update { it.copy(alertFullChargeEnabled = value) } },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.BatteryAlert,
+                    title = "Aviso de batería baja",
+                    subtitle = "Pulso al bajar del 15 % de batería",
+                    checked = settings.alertLowBatteryEnabled,
+                    onCheckedChange = { value -> update { it.copy(alertLowBatteryEnabled = value) } },
+                )
             }
 
-            Spacer(Modifier.height(12.dp))
-            HomeCard {
-                Column(Modifier.padding(vertical = 4.dp)) {
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.Call,
-                        title = "Llamadas",
-                        subtitle = "Principal · telefonillo y tiempo; al ampliar: responder, colgar o silenciar",
-                        checked = settings.pillCallsEnabled,
-                        onCheckedChange = { value -> update { it.copy(pillCallsEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.ChatBubble,
-                        title = "Mensajes de WhatsApp",
-                        subtitle = "Mensajes, remitente y respuesta inline de WhatsApp y WhatsApp Business",
-                        checked = settings.whatsappMessagesEnabled,
-                        onCheckedChange = { value -> update { it.copy(whatsappMessagesEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.Call,
-                        title = "Llamadas de WhatsApp",
-                        subtitle = "Píldora de llamada con Responder / Colgar / Silenciar (voz o vídeo)",
-                        checked = settings.whatsappCallsEnabled,
-                        onCheckedChange = { value -> update { it.copy(whatsappCallsEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.ChatBubble,
-                        title = "Mensajes de Telegram",
-                        subtitle = "Mensajes, remitente y respuesta inline de Telegram, Telegram X y Plus Messenger",
-                        checked = settings.telegramMessagesEnabled,
-                        onCheckedChange = { value -> update { it.copy(telegramMessagesEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.Call,
-                        title = "Llamadas de Telegram",
-                        subtitle = "Píldora de llamada con Responder / Colgar / Silenciar (voz o vídeo)",
-                        checked = settings.telegramCallsEnabled,
-                        onCheckedChange = { value -> update { it.copy(telegramCallsEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.Lock,
-                        title = "Tailscale",
-                        subtitle = "Píldora fija para conectar y desconectar Tailscale con un toque (requiere la app Tailscale instalada)",
-                        checked = settings.tailscalePillEnabled,
-                        onCheckedChange = { value -> update { it.copy(tailscalePillEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.MusicNote,
-                        title = "Reproductor / música",
-                        subtitle = "Canción activa con play/pausa, anterior/siguiente, avanzar y aleatorio",
-                        checked = settings.pillMediaEnabled,
-                        onCheckedChange = { value -> update { it.copy(pillMediaEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.FlashlightOn,
-                        title = "Linterna",
-                        subtitle = "Píldora y tarjeta con interruptor real y brillo",
-                        checked = settings.pillFlashlightEnabled,
-                        onCheckedChange = { value -> update { it.copy(pillFlashlightEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.Notifications,
-                        title = "Notificaciones",
-                        subtitle = "Mensajes con acciones directas y respuesta inline",
-                        checked = settings.pillNotificationsEnabled,
-                        onCheckedChange = { value -> update { it.copy(pillNotificationsEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.VolumeUp,
-                        title = "Volumen",
-                        subtitle = "HUD del volumen real del sistema",
-                        checked = settings.pillVolumeEnabled,
-                        onCheckedChange = { value -> update { it.copy(pillVolumeEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.WbSunny,
-                        title = "Tiempo",
-                        subtitle = "Sincroniza la tarjeta con la app del tiempo del teléfono",
-                        checked = settings.pillWeatherEnabled,
-                        onCheckedChange = { value -> update { it.copy(pillWeatherEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.Public,
-                        title = "Navegador",
-                        subtitle = "Muestra notificaciones de Chrome, Firefox, Edge…",
-                        checked = settings.pillBrowserEnabled,
-                        onCheckedChange = { value -> update { it.copy(pillBrowserEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.TurnRight,
-                        title = "Navegación",
-                        subtitle = "Muestra avisos de Google Maps, Waze y GPS (tarjeta con acceso directo a Google Maps)",
-                        checked = settings.pillNavigationEnabled,
-                        onCheckedChange = { value -> update { it.copy(pillNavigationEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.Lock,
-                        title = "Bloqueo / desbloqueo",
-                        subtitle = "Pulso con candado animado (se cierra / se abre) y tic al bloquear y desbloquear el móvil",
-                        checked = settings.lockPillsEnabled,
-                        onCheckedChange = { value -> update { it.copy(lockPillsEnabled = value) } },
-                    )
-                    RowDivider()
-                    FeatureSwitchRow(
-                        icon = Icons.Rounded.Wifi,
-                        title = "Avisos de estado del sistema",
-                        subtitle = "Icono + tic sin texto al conectar/desconectar Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, punto de acceso, NFC, ahorro de batería, datos móviles o modo silencio/vibración",
-                        checked = settings.statusPulsesEnabled,
-                        onCheckedChange = { value -> update { it.copy(statusPulsesEnabled = value) } },
-                    )
-                }
+            PillGroup(
+                title = "Isla y reposo",
+                subtitle = "Qué hace Luma cuando no hay ningún evento activo",
+            ) {
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.Visibility,
+                    title = "Píldora en reposo (Idle)",
+                    subtitle = "Reloj y batería sin eventos. Desactivada: se oculta.",
+                    checked = settings.idlePillEnabled,
+                    onCheckedChange = { value -> update { it.copy(idlePillEnabled = value) } },
+                )
+            }
+
+            PillGroup(
+                title = "Mensajería",
+                subtitle = "Mensajes de chat con remitente, vista previa y respuesta inline",
+            ) {
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Mensajes de WhatsApp",
+                    subtitle = "Mensajes con remitente y respuesta inline de WhatsApp y Business",
+                    checked = settings.whatsappMessagesEnabled,
+                    onCheckedChange = { value -> update { it.copy(whatsappMessagesEnabled = value) } },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Mensajes de Telegram",
+                    subtitle = "Mensajes con remitente y respuesta inline de Telegram, X y Plus",
+                    checked = settings.telegramMessagesEnabled,
+                    onCheckedChange = { value -> update { it.copy(telegramMessagesEnabled = value) } },
+                )
+            }
+
+            PillGroup(
+                title = "Llamadas y notificaciones",
+                subtitle = "Llamadas del teléfono y VoIP, notificaciones de apps, navegador y navegación",
+            ) {
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.Call,
+                    title = "Llamadas",
+                    subtitle = "Principal · telefonillo y tiempo; al ampliar: responder, colgar o silenciar",
+                    checked = settings.pillCallsEnabled,
+                    onCheckedChange = { value -> update { it.copy(pillCallsEnabled = value) } },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.Call,
+                    title = "Llamadas de WhatsApp",
+                    subtitle = "Píldora de llamada con Responder / Colgar / Silenciar (voz o vídeo)",
+                    checked = settings.whatsappCallsEnabled,
+                    onCheckedChange = { value -> update { it.copy(whatsappCallsEnabled = value) } },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.Call,
+                    title = "Llamadas de Telegram",
+                    subtitle = "Píldora de llamada con Responder / Colgar / Silenciar (voz o vídeo)",
+                    checked = settings.telegramCallsEnabled,
+                    onCheckedChange = { value -> update { it.copy(telegramCallsEnabled = value) } },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.Notifications,
+                    title = "Notificaciones",
+                    subtitle = "Mensajes con acciones directas y respuesta inline",
+                    checked = settings.pillNotificationsEnabled,
+                    onCheckedChange = { value -> update { it.copy(pillNotificationsEnabled = value) } },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.Public,
+                    title = "Navegador",
+                    subtitle = "Muestra notificaciones de Chrome, Firefox, Edge…",
+                    checked = settings.pillBrowserEnabled,
+                    onCheckedChange = { value -> update { it.copy(pillBrowserEnabled = value) } },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.TurnRight,
+                    title = "Navegación",
+                    subtitle = "Avisos de Google Maps, Waze y GPS con acceso directo",
+                    checked = settings.pillNavigationEnabled,
+                    onCheckedChange = { value -> update { it.copy(pillNavigationEnabled = value) } },
+                )
+            }
+
+            PillGroup(
+                title = "Música, linterna y volumen",
+                subtitle = "Reproductor y controles rápidos del sistema",
+            ) {
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.MusicNote,
+                    title = "Reproductor / música",
+                    subtitle = "Canción activa con play/pausa, anterior/siguiente, avanzar y aleatorio",
+                    checked = settings.pillMediaEnabled,
+                    onCheckedChange = { value -> update { it.copy(pillMediaEnabled = value) } },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.FlashlightOn,
+                    title = "Linterna",
+                    subtitle = "Píldora y tarjeta con interruptor real y brillo",
+                    checked = settings.pillFlashlightEnabled,
+                    onCheckedChange = { value -> update { it.copy(pillFlashlightEnabled = value) } },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.VolumeUp,
+                    title = "Volumen",
+                    subtitle = "HUD del volumen real del sistema",
+                    checked = settings.pillVolumeEnabled,
+                    onCheckedChange = { value -> update { it.copy(pillVolumeEnabled = value) } },
+                )
+            }
+
+            PillGroup(
+                title = "Red y tiempo",
+                subtitle = "VPN de Tailscale y tarjeta del tiempo del teléfono",
+            ) {
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.Lock,
+                    title = "Tailscale",
+                    subtitle = "Píldora fija para conectar y desconectar Tailscale con un toque (requiere la app Tailscale instalada)",
+                    checked = settings.tailscalePillEnabled,
+                    onCheckedChange = { value -> update { it.copy(tailscalePillEnabled = value) } },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.WbSunny,
+                    title = "Tiempo",
+                    subtitle = "Sincroniza la tarjeta con la app del tiempo del teléfono",
+                    checked = settings.pillWeatherEnabled,
+                    onCheckedChange = { value -> update { it.copy(pillWeatherEnabled = value) } },
+                )
+            }
+
+            PillGroup(
+                title = "Bloqueo y pantalla",
+                subtitle = "Candado al bloquear y desbloquear, y avisos de estado del sistema",
+            ) {
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.Lock,
+                    title = "Bloqueo / desbloqueo",
+                    subtitle = "Pulso con candado animado (se cierra al bloquear y se abre, al revés, al desbloquear) y tic, también en la pantalla de bloqueo",
+                    checked = settings.lockPillsEnabled,
+                    onCheckedChange = { value -> update { it.copy(lockPillsEnabled = value) } },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.Wifi,
+                    title = "Avisos de estado del sistema",
+                    subtitle = "Icono + tic sin texto al conectar/desconectar Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, punto de acceso, NFC, ahorro de batería, datos móviles o modo silencio/vibración",
+                    checked = settings.statusPulsesEnabled,
+                    onCheckedChange = { value -> update { it.copy(statusPulsesEnabled = value) } },
+                )
             }
 
             SectionTitle("Animación de entrada")
@@ -456,6 +493,11 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
             )
             HomeCard {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    // Live preview of the selected effect, right above the chips.
+                    EntranceEffectPreview(
+                        effect = settings.entranceEffect,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -477,6 +519,37 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                             fontWeight = FontWeight.Medium,
                         ),
                     )
+                }
+            }
+
+            SectionTitle("Iconos de la píldora")
+            Text(
+                text = "Personaliza el tic derecho (dibujo, cuadro redondo/cuadrado/rombo… y color) y elige " +
+                    "entre varios iconos y colores para cada píldora y aviso. Se aplica al instante en la isla real.",
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+                style = TextStyle(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+            )
+            HomeCard {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    IconTickPreview(settings, modifier = Modifier.padding(bottom = 6.dp))
+                    OutlinedButton(
+                        onClick = { showIconEditor = true },
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (iconCustomCount == 0) "Personalizar iconos"
+                            else "Personalizar iconos · $iconCustomCount activo${if (iconCustomCount == 1) "" else "s"}",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                        )
+                    }
                 }
             }
 
@@ -561,6 +634,14 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
             onDismiss = { showAppearance = false },
         )
     }
+
+    if (showIconEditor) {
+        IconCustomizationDialog(
+            settings = settings,
+            onUpdate = { transform -> update(transform) },
+            onDismiss = { showIconEditor = false },
+        )
+    }
 }
 
 private fun entranceEffectDescription(effect: EntranceEffect): String = when (effect) {
@@ -572,6 +653,41 @@ private fun entranceEffectDescription(effect: EntranceEffect): String = when (ef
     EntranceEffect.Pixels -> "Pixels: polvo de píxeles que sale empujado desde los bordes de la píldora."
     EntranceEffect.Vice -> "Vice City: neón rosa y cian, resplandor atardecer y estelas de velocidad ochenteras."
     EntranceEffect.Halftone -> "Halftone: trama de puntos tipo cómic, más grandes cerca de la cápsula y difuminados hacia fuera."
+}
+
+/** One group of pill / alert switches that share a nature (battery, messaging, calls…). */
+@Composable
+private fun PillGroup(
+    title: String,
+    subtitle: String,
+    content: @Composable () -> Unit,
+) {
+    Column(Modifier.padding(bottom = 12.dp)) {
+        Text(
+            text = title.uppercase(),
+            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+            style = TextStyle(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.7.sp,
+            ),
+        )
+        Text(
+            text = subtitle,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 7.dp),
+            style = TextStyle(
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+        )
+        HomeCard {
+            Column(Modifier.padding(vertical = 4.dp)) {
+                content()
+            }
+        }
+    }
 }
 
 @Composable

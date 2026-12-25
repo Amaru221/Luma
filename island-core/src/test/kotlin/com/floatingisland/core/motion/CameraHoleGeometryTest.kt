@@ -134,6 +134,13 @@ class CameraHoleGeometryTest {
         // Defaults preserve the original text pulse behaviour.
         val plain = IslandAlert("Hi", AlertIcon.Info, 0xFF9AD7FF)
         assertTrue(!plain.status && plain.active)
+        // A non-zero serial makes a repeated pulse a distinct alert (new contentKey), while the default
+        // serial 0 keeps the historical identity: waking still locked re-emits "Locked" as a fresh pulse.
+        val lockedAgain = locked.copy(serial = 7L)
+        assertEquals("status:Lock:true:7", lockedAgain.contentKey)
+        assertTrue(lockedAgain != locked)
+        assertTrue(lockedAgain.contentKey != locked.contentKey)
+        assertEquals(locked, IslandAlert("", AlertIcon.Lock, 0xFF9AD7FF, 1_600L, status = true, active = true))
     }
 
     @Test

@@ -104,7 +104,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatingisland.app.events.WeatherKit
 import com.floatingisland.app.events.WeatherTone
+import com.floatingisland.app.data.IconSlot
+import com.floatingisland.app.data.iconColorOption
+import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.ui.theme.IslandColors
+import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.BarcodeItem
 import com.floatingisland.core.model.CallItem
@@ -389,23 +393,43 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                val tsSettings = LocalIslandSettings.current
+                val tsOption = tsSettings.iconOptionId(IconSlot.Tailscale)
+                val tsCustom = tsSettings.iconColorOption(IconSlot.Tailscale).argb?.let { Color(it) }
                 Box(
                     modifier = Modifier
                         .size(46.dp)
                         .clip(CircleShape)
                         .background(
-                            if (on) Brush.linearGradient(listOf(Color(0xFF9FF0B8), Color(0xFF3BB273)))
-                            else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.06f)))
+                            when {
+                                tsCustom != null -> Brush.linearGradient(
+                                    listOf(
+                                        tsCustom.copy(alpha = if (on) 0.30f else 0.16f),
+                                        tsCustom.copy(alpha = if (on) 0.14f else 0.08f),
+                                    )
+                                )
+                                on -> Brush.linearGradient(listOf(Color(0xFF9FF0B8), Color(0xFF3BB273)))
+                                else -> Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.06f)))
+                            }
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    // Padlock animates shut on connect and springs open on disconnect.
-                    AnimatedPadlock(
-                        locked = on,
-                        modifier = Modifier.size(27.dp),
-                        lockedTint = Color(0xFF07130C),
-                        unlockedTint = Color.White.copy(alpha = 0.85f),
-                    )
+                    if (tsOption == "padlock_anim") {
+                        // Padlock animates shut on connect and springs open on disconnect.
+                        AnimatedPadlock(
+                            locked = on,
+                            modifier = Modifier.size(27.dp),
+                            lockedTint = if (tsCustom != null) (if (on) tsCustom else tsCustom.copy(alpha = 0.72f)) else Color(0xFF07130C),
+                            unlockedTint = if (tsCustom != null) tsCustom.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.85f),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = slotVectorFor(IconSlot.Tailscale, tsOption, off = !on),
+                            contentDescription = null,
+                            tint = if (tsCustom != null) (if (on) tsCustom else tsCustom.copy(alpha = 0.72f)) else if (on) Color(0xFF07130C) else Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(25.dp),
+                        )
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -737,13 +761,13 @@ private fun ChargingCard(item: ChargingItem, modifier: Modifier = Modifier) {
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBubble(
-                    icon = Icons.Rounded.Bolt,
-                    tint = IslandColors.AmberInk,
-                    container = IslandColors.Amber,
+                SlotIconBubble(
+                    slot = IconSlot.Charging,
+                    defaultTint = IslandColors.AmberInk,
+                    defaultContainer = IslandColors.Amber,
+                    defaultGradient = Brush.linearGradient(listOf(Color(0xFFFFE09A), IslandColors.AmberDeep)),
                     size = 34.dp,
                     iconSize = 19.dp,
-                    gradient = Brush.linearGradient(listOf(Color(0xFFFFE09A), IslandColors.AmberDeep)),
                 )
                 Spacer(Modifier.width(10.dp))
                 Column {
@@ -826,7 +850,12 @@ private fun ChargingCard(item: ChargingItem, modifier: Modifier = Modifier) {
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        ChargingStat(Icons.Rounded.Bolt, wattsText, Modifier.width(86.dp))
+                        val chargeSettings = LocalIslandSettings.current
+                        ChargingStat(
+                            slotVectorFor(IconSlot.Charging, chargeSettings.iconOptionId(IconSlot.Charging)),
+                            wattsText,
+                            Modifier.width(86.dp),
+                        )
                         ChargingStat(
                             icon = null,
                             text = voltsText,
@@ -1373,10 +1402,9 @@ private fun TimerCard(item: TimerItem, callbacks: IslandCallbacks, modifier: Mod
                             style = Stroke(stroke, cap = StrokeCap.Round),
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Rounded.Timer,
-                        contentDescription = null,
-                        tint = if (item.isRunning) Color.White.copy(alpha = 0.9f) else IslandColors.Amber,
+                    SlotIcon(
+                        slot = IconSlot.Timer,
+                        defaultTint = if (item.isRunning) Color.White.copy(alpha = 0.9f) else IslandColors.Amber,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -1476,9 +1504,28 @@ private val QUICK_CONTROLS = listOf(
     QuickControl("dark", "Dark", Icons.Rounded.DarkMode, IslandColors.Pink),
 )
 
+/** Icon slot that styles a quick-control tile, or null for tiles that stay as designed. */
+private fun quickControlSlot(id: String): IconSlot? = when (id) {
+    "wifi" -> IconSlot.Wifi
+    "bluetooth" -> IconSlot.Bluetooth
+    "flashlight" -> IconSlot.Flashlight
+    "dnd" -> IconSlot.Dnd
+    "airplane" -> IconSlot.Airplane
+    else -> null
+}
+
 @Composable
 private fun QuickControlsCard(item: QuickControlsItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
     val activeCount = QUICK_CONTROLS.count { it.id in item.activeToggles }
+    // Resolve the customizable tiles with the user's icon glyph + colour (Dark stays as designed).
+    val qcSettings = LocalIslandSettings.current
+    val controls = QUICK_CONTROLS.map { control ->
+        val slot = quickControlSlot(control.id) ?: return@map control
+        control.copy(
+            icon = slotVectorFor(slot, qcSettings.iconOptionId(slot)),
+            accent = qcSettings.iconColorOption(slot).argb?.let { Color(it) } ?: control.accent,
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -1535,7 +1582,7 @@ private fun QuickControlsCard(item: QuickControlsItem, callbacks: IslandCallback
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     for (column in 0..2) {
-                        val control = QUICK_CONTROLS[row * 3 + column]
+                        val control = controls[row * 3 + column]
                         QuickControlTile(
                             control = control,
                             active = control.id in item.activeToggles,
@@ -1632,13 +1679,15 @@ private fun VolumeCard(item: VolumeItem, callbacks: IslandCallbacks, modifier: M
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBubble(
-                    icon = if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
-                    tint = if (muted) Color.White.copy(alpha = 0.75f) else Color(0xFF0B0D12),
-                    container = IslandColors.Sky,
+                SlotIconBubble(
+                    slot = IconSlot.Volume,
+                    defaultTint = if (muted) Color.White.copy(alpha = 0.75f) else Color(0xFF0B0D12),
+                    defaultContainer = IslandColors.Sky,
+                    defaultGradient = if (muted) null else Brush.linearGradient(listOf(IslandColors.Sky, IslandColors.Violet)),
                     size = 34.dp,
                     iconSize = 18.dp,
-                    gradient = if (muted) null else Brush.linearGradient(listOf(IslandColors.Sky, IslandColors.Violet)),
+                    vector = if (muted) Icons.Rounded.VolumeOff else null,
+                    off = muted,
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
@@ -1742,13 +1791,14 @@ private fun TransferCard(item: TransferItem, callbacks: IslandCallbacks, modifie
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBubble(
-                    icon = if (complete) Icons.Rounded.Check else Icons.Rounded.Download,
-                    tint = IslandColors.MintInk,
-                    container = IslandColors.Mint,
+                SlotIconBubble(
+                    slot = IconSlot.Transfer,
+                    defaultTint = IslandColors.MintInk,
+                    defaultContainer = IslandColors.Mint,
+                    defaultGradient = Brush.linearGradient(listOf(IslandColors.MintBright, IslandColors.MintDeep)),
                     size = 38.dp,
                     iconSize = 20.dp,
-                    gradient = Brush.linearGradient(listOf(IslandColors.MintBright, IslandColors.MintDeep)),
+                    vector = if (complete) Icons.Rounded.Check else null,
                 )
                 Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f)) {
@@ -2089,12 +2139,22 @@ private fun WeatherChip(item: IdleItem, tone: WeatherTone, showOpenHint: Boolean
             .padding(start = 10.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = weatherIcon(tone),
-            contentDescription = null,
-            tint = palette.glyphTint,
-            modifier = Modifier.size(14.dp),
-        )
+        // Without an explicit choice the weather chip keeps its condition-aware glyph (sun, cloud, rain…);
+        // picking any option in the "Clima en reposo" slot forces that glyph everywhere.
+        if (LocalIslandSettings.current.iconChoices[IconSlot.IdleWeather] == null) {
+            Icon(
+                imageVector = weatherIcon(tone),
+                contentDescription = null,
+                tint = palette.glyphTint,
+                modifier = Modifier.size(14.dp),
+            )
+        } else {
+            SlotIcon(
+                slot = IconSlot.IdleWeather,
+                defaultTint = palette.glyphTint,
+                modifier = Modifier.size(14.dp),
+            )
+        }
         Spacer(Modifier.width(5.dp))
         Text(
             text = "${item.temperatureC}° ${item.condition}",

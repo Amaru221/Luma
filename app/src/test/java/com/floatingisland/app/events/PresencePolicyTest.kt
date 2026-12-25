@@ -57,8 +57,9 @@ class PresencePolicyTest {
 
     @Test
     fun `priority order keeps calls above every other pill and principals above notifications`() {
-        // The Tailscale control is a pinned principal right above charging (always reachable with a swipe).
-        val ordered = listOf(ringing, call, tailscaleOn, charging, torch, music, notification, idle)
+        // Tailscale On is a top principal right above charging; Tailscale Off (R35) ranks below Idle so it
+        // never covers the resting Idle pill (it stays reachable with a swipe / the expanded stack).
+        val ordered = listOf(ringing, call, tailscaleOn, charging, torch, music, notification, idle, tailscaleOff)
         ordered.forEachIndexed { i, a ->
             ordered.drop(i + 1).forEach { b ->
                 assertTrue("${a.key} (${a.priority()}) should win over ${b.key} (${b.priority()})", a.priority() <= b.priority())
@@ -70,6 +71,7 @@ class PresencePolicyTest {
         assertTrue(torch.priority() < music.priority())
         assertTrue(music.priority() < notification.priority())
         assertTrue(notification.priority() < idle.priority())
+        assertTrue(idle.priority() < tailscaleOff.priority())
     }
 
     @Test
@@ -98,5 +100,8 @@ class PresencePolicyTest {
         assertTrue(PillPolicy.isItemEnabled(charging, IslandSettings.DEFAULTS.copy(tailscalePillEnabled = false)))
         assertTrue(call.priority() < tailscaleOn.priority())
         assertTrue(tailscaleOn.priority() < charging.priority())
+        // Disconnected Tailscale is still pinned (never auto-dismissed) but never outranks Idle.
+        assertTrue(tailscaleOff.priority() > idle.priority())
+        assertTrue(tailscaleOff.priority() > notification.priority())
     }
 }

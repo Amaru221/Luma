@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.AppShortcut
@@ -197,7 +198,7 @@ internal fun NotesCard(item: NotesItem, callbacks: IslandCallbacks, modifier: Mo
         ) {
             Column(Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Checklist, contentDescription = null, tint = green, modifier = Modifier.size(19.dp))
+                    SlotIcon(slot = IconSlot.Notes, defaultTint = green, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(7.dp))
                     Text(
                         text = item.title,
@@ -311,13 +312,13 @@ internal fun NavigationCard(item: NavigationItem, callbacks: IslandCallbacks, mo
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBubble(
-                    icon = Icons.Rounded.TurnRight,
-                    tint = Color(0xFF06131F),
-                    container = IslandColors.Sky,
+                SlotIconBubble(
+                    slot = IconSlot.Navigation,
+                    defaultTint = Color(0xFF06131F),
+                    defaultContainer = IslandColors.Sky,
+                    defaultGradient = Brush.linearGradient(listOf(IslandColors.Sky, Color(0xFF5FA8FF))),
                     size = 44.dp,
                     iconSize = 24.dp,
-                    gradient = Brush.linearGradient(listOf(IslandColors.Sky, Color(0xFF5FA8FF))),
                 )
                 Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f)) {
@@ -450,10 +451,9 @@ internal fun AppSearchCard(item: AppSearchItem, callbacks: IslandCallbacks, modi
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Search,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.66f),
+                SlotIcon(
+                    slot = IconSlot.Search,
+                    defaultTint = Color.White.copy(alpha = 0.66f),
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(8.dp))

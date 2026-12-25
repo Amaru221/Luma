@@ -10,19 +10,29 @@ import android.graphics.Rect
 import android.graphics.Region
 import android.os.BatteryManager
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.dp
 import com.floatingisland.app.data.IslandSettings
 import com.floatingisland.app.events.AppGraph
 import com.floatingisland.app.events.BatteryAlert
@@ -39,10 +49,15 @@ import com.floatingisland.app.events.QuickActions
 import com.floatingisland.app.events.WeatherKit
 import com.floatingisland.app.island.IslandCoordinator
 import com.floatingisland.app.ui.island.IslandCallbacks
+import com.floatingisland.app.ui.island.IslandHolePillContent
+import com.floatingisland.app.ui.island.IslandPillContent
 import com.floatingisland.app.ui.island.IslandStage
 import com.floatingisland.app.ui.island.IslandStageController
 import com.floatingisland.app.ui.reply.ReplySurface
+import com.floatingisland.app.ui.theme.IslandColors
+import com.floatingisland.app.ui.theme.LocalIslandPalette
 import com.floatingisland.app.ui.theme.LocalIslandSettings
+import com.floatingisland.app.ui.theme.islandPaletteFor
 import com.floatingisland.core.machine.IslandIntent
 import com.floatingisland.core.machine.IslandState
 import com.floatingisland.core.machine.displayItem
@@ -50,6 +65,7 @@ import com.floatingisland.core.model.AlertIcon
 import com.floatingisland.core.model.ChargingItem
 import com.floatingisland.core.model.FlashlightItem
 import com.floatingisland.core.model.IdleItem
+import com.floatingisland.core.model.priority
 import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.MusicItem
@@ -64,6 +80,7 @@ import com.floatingisland.core.motion.IslandDimens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.lang.reflect.Proxy
 import java.util.Calendar
@@ -112,6 +129,11 @@ class IslandOverlaySession(
     private var compactParams: WindowManager.LayoutParams? = null
     private var compactAttached = false
 
+    /** Live camera-hole calibration pill pinned to the real top of the screen while the settings sheet is open. */
+    private var holePreviewView: ComposeView? = null
+    private var holePreviewOwner: OverlayViewOwner? = null
+    private var holePreviewAttached = false
+
     private var currentParams: WindowManager.LayoutParams? = null
     private var currentMode: WindowMode? = null
     private var touchRegionInstalled = false
@@ -147,7 +169,7 @@ class IslandOverlaySession(
             if (!graph.settings.value.lockPillsEnabled) return
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> pulseLock(locked = true)
-                Intent.ACTION_USER_PRESENT -> pulseLock(locked = false)
+                Intent.ACTION_USER_PRESENT -> pulseUnlock()
                 Intent.ACTION_SCREEN_ON -> {
                     val km = ctx?.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
                     if (km?.isKeyguardLocked == true) pulseLock(locked = true)
@@ -156,9 +178,37 @@ class IslandOverlaySession(
         }
     }
 
+    /** Monotonic serial so every lock / unlock pulse is a fresh alert (timer + animations replay). */
+    private var lockPulseSerial = 0L
+    /** Dedupe: the accessibility service and USER_PRESENT can both report the same unlock. */
+    private var lastUnlockPulseAt = 0L
+    /** Short window after a keyguard dismissal during which the island stays attached despite the system UI. */
+    private var unlockBypassUntil = 0L
+
+    /**
+     * Called by [IslandAccessibilityService] the instant the keyguard stops being locked. USER_PRESENT is
+     * broadcast only after the unlock animation finishes (several accessibility window updates later, when
+     * the keyguard window is still listed and would hide the island), so firing the pulse here keeps the
+     * "Unlocked" animation continuous; the later USER_PRESENT broadcast is deduplicated.
+     */
+    fun onKeyguardDismissed() {
+        if (!started || !graph.settings.value.lockPillsEnabled) return
+        val now = SystemClock.uptimeMillis()
+        unlockBypassUntil = now + 800L
+        pulseUnlock(now)
+    }
+
+    private fun pulseUnlock(now: Long = SystemClock.uptimeMillis()) {
+        if (lastUnlockPulseAt != 0L && now - lastUnlockPulseAt < UNLOCK_PULSE_DEDUPE_MS) return
+        lastUnlockPulseAt = now
+        pulseLock(locked = false)
+    }
+
     /**
      * Lock/unlock pulses are status pulses: no text — the animated padlock on the left wing and the
-     * animated tick on the right wing (icon + tick, one on each side of the hole).
+     * animated tick on the right wing (icon + tick, one on each side of the hole). Each emission carries
+     * a serial: waking still locked re-sends "Locked" and dismissing the keyguard sends "Unlocked" with
+     * the padlock opening (the reverse closing animation) — both get their full hold and fresh animation.
      */
     private fun pulseLock(locked: Boolean) {
         Log.i(TAG, "pulseLock locked=$locked")
@@ -171,6 +221,7 @@ class IslandOverlaySession(
                     holdMs = 1_600L,
                     status = true,
                     active = true,
+                    serial = ++lockPulseSerial,
                 )
             )
         )
@@ -367,16 +418,46 @@ class IslandOverlaySession(
                     Log.i(TAG, "state $visual")
                 }
                 if (state is IslandState.Compact && state.active is IdleItem) updateIdleClock()
+                // Tailscale vs. Idle (R35): a disconnected Tailscale control is not the "topmost" pill.
+                //  - A connected Tailscale that becomes the best queued item is promoted (the user just
+                //    turned the VPN on while Idle/another pill was in front).
+                //  - A disconnected Tailscale never holds the front while a queued pill or the Idle pill
+                //    (when enabled) can take over: it hands the stage over and stays queued (one swipe /
+                //    one tap on the stack away), so the resting island shows Idle, charging, music…
+                if (state is IslandState.Compact) {
+                    val active = state.active
+                    val firstQueued = state.queue.firstOrNull()
+                    val connectedTailscaleWaiting = active !is TailscaleItem &&
+                        firstQueued is TailscaleItem && firstQueued.connected &&
+                        firstQueued.priority() < active.priority()
+                    if (connectedTailscaleWaiting && firstQueued != null) {
+                        coordinator.send(IslandIntent.FocusKeeping(firstQueued))
+                    } else if (active is TailscaleItem && !active.connected) {
+                        when {
+                            // A real queued pill (charging, music, notification…) outranks Tailscale Off.
+                            firstQueued != null && firstQueued !is IdleItem ->
+                                coordinator.send(IslandIntent.FocusKeeping(firstQueued))
+                            // Idle queued behind Tailscale Off means the user swiped/promoted it on purpose
+                            // (Idle is never queued otherwise): respect that choice and keep it visible.
+                            firstQueued is IdleItem -> Unit
+                            graph.settings.value.idlePillEnabled -> coordinator.send(IslandIntent.FocusKeeping(idle))
+                        }
+                    }
+                }
                 // Idle fallback / "hidden when nothing happens" mode:
-                //  - charging pill persists while plugged in whenever no other live item is active/queued;
-                //  - otherwise the Idle pill stays if idlePillEnabled, or the island hides completely and only
-                //    appears again when a real event arrives (Show from the sources).
-                if (state is IslandState.Compact && state.active is IdleItem && state.queue.isEmpty()) {
+                //  - the charging pill persists while plugged in even if the Idle pill is in front (with
+                //    Tailscale Off or any other pill waiting in the queue);
+                //  - otherwise the Idle pill stays if idlePillEnabled, or the island hands over to the next
+                //    queued pill / hides completely until a real event arrives.
+                if (state is IslandState.Compact && state.active is IdleItem) {
                     val s = graph.settings.value
-                    if (s.pillChargingEnabled && charging.isCharging) {
-                        coordinator.send(IslandIntent.Show(charging))
-                    } else if (!s.idlePillEnabled) {
-                        coordinator.send(IslandIntent.Hide)
+                    val firstQueued = state.queue.firstOrNull()
+                    when {
+                        s.pillChargingEnabled && charging.isCharging -> coordinator.send(IslandIntent.Show(charging))
+                        !s.idlePillEnabled -> {
+                            if (firstQueued != null) coordinator.send(IslandIntent.FocusKeeping(firstQueued))
+                            else coordinator.send(IslandIntent.Hide)
+                        }
                     }
                 }
                 // N12 volume HUD: stays open while the card is expanded; when collapsed back to the pill it
@@ -388,9 +469,12 @@ class IslandOverlaySession(
                 }
                 if (touchRegionInstalled) {
                     // Ask ViewRootImpl to recompute internal insets with the new touchable region.
+                    if (isEffectivelyHidden()) hideOverlayWindow() else showOverlayWindow()
                     composeView?.requestLayout()
                     composeView?.invalidate()
-                } else if (!isEffectivelyHidden()) {
+                } else {
+                    // Always reconcile: a lock/unlock pulse may be shown while the system UI says "hide"
+                    // and must detach the moment the pulse ends (applyOverlayWindows hides when needed).
                     applyOverlayWindows()
                 }
             }
@@ -404,6 +488,12 @@ class IslandOverlaySession(
         scope.launch {
             // The inline reply activity asks the overlay to step aside while it is on screen.
             OverlayState.replySurface.collect { refreshVisibility() }
+        }
+        scope.launch {
+            // Live camera-hole calibration: a real compact pill pinned at the top (over the status bar and
+            // the physical camera cutout) while the settings sheet is open and our app is in front.
+            combine(OverlayState.holePreview, OverlayState.appVisible) { preview, visible -> preview && visible }
+                .collect { show -> applyHolePreview(show) }
         }
         scope.launch {
             // Notification shade open or status bar hidden (immersive / fullscreen games): hide the island
@@ -445,6 +535,10 @@ class IslandOverlaySession(
         compactOwner = null
         compactParams = null
         compactAttached = false
+        detachHolePreview()
+        holePreviewView = null
+        holePreviewOwner?.destroy()
+        holePreviewOwner = null
         touchRegionInstalled = false
     }
 
@@ -501,14 +595,24 @@ class IslandOverlaySession(
             graph.resync()
         }
         // "Hidden when idle" preference: hides the idle pill immediately, or restores it when re-enabled.
+        // Tailscale Off (queued behind Idle while the resting pill is on) becomes the resting pill when
+        // Idle is turned off, and yields back to Idle the moment Idle is turned on again.
         if (previous != null && previous.idlePillEnabled != settings.idlePillEnabled) {
             val st = coordinator.state.value
             if (!settings.idlePillEnabled) {
-                if (st is IslandState.Compact && st.active is IdleItem && st.queue.isEmpty()) {
-                    coordinator.send(IslandIntent.Hide)
+                if (st is IslandState.Compact && st.active is IdleItem) {
+                    val next = st.queue.firstOrNull()
+                    if (next != null) coordinator.send(IslandIntent.FocusKeeping(next))
+                    else coordinator.send(IslandIntent.Hide)
                 }
-            } else if (st is IslandState.Hidden && !isEffectivelyHidden()) {
-                coordinator.send(IslandIntent.Focus(idle))
+            } else {
+                when {
+                    st is IslandState.Hidden && !isEffectivelyHidden() -> coordinator.send(IslandIntent.Focus(idle))
+                    st is IslandState.Compact -> {
+                        val active = st.active
+                        if (active is TailscaleItem && !active.connected) coordinator.send(IslandIntent.FocusKeeping(idle))
+                    }
+                }
             }
         }
         if (touchRegionInstalled) {
@@ -657,8 +761,10 @@ class IslandOverlaySession(
                     coordinator.send(IslandIntent.Remove("tailscale"))
                     return
                 }
-                // Pinned principal control: stays on stage (On/Off) while the Home switch is enabled; the
-                // connected flag is a payload refresh (Update) so the pill never jumps or re-animates.
+                // Pinned control while the Home switch is enabled. Connected it is a top principal and
+                // takes the front; disconnected it ranks below Idle, so the state collector hands the
+                // stage to Idle (or the best queued pill) and keeps Tailscale Off queued. A payload change
+                // is an Update, so the padlock animates in place instead of re-entering.
                 showLive(TailscaleItem(key = "tailscale", connected = event.connected))
             }
 
@@ -852,9 +958,15 @@ class IslandOverlaySession(
 
     // --------------------------------------------------------------------------------------------- window
 
-    private fun isEffectivelyHidden(): Boolean =
-        appInForeground || OverlayState.replySurface.value || isSuspended() ||
-            OverlayState.systemUi.value.hideIsland
+    private fun isEffectivelyHidden(): Boolean {
+        // Lock / unlock pulses are allowed on stage even while the system UI reports "hide": the
+        // "Unlocked" pulse fires the instant the keyguard is dismissed, before the accessibility window
+        // list refreshes (keyguard window still listed → would look like an open shade and be detached).
+        val lockPulse = SystemUiRules.isLockPulse((coordinator.state.value as? IslandState.Alert)?.alert) ||
+            SystemClock.uptimeMillis() < unlockBypassUntil
+        return appInForeground || OverlayState.replySurface.value || isSuspended() ||
+            (OverlayState.systemUi.value.hideIsland && !lockPulse)
+    }
 
     /**
      * Top margin of the island inside the overlay. With the camera-hole fit enabled the capsule stays
@@ -924,6 +1036,114 @@ class IslandOverlaySession(
                 }
             }
         }
+    }
+
+    // --------------------------------------------------------------------------------- live camera-hole preview
+
+    /**
+     * Pins the real compact pill at the very top of the display (over the real status bar and the physical
+     * camera cutout) while the island settings sheet is open. It uses the same geometry, top margin
+     * (anchored to the camera cutout), capsule colours and content ([IslandHolePillContent] around the
+     * hole, or the classic pill when "Rodear el hueco" is off) as the real overlay, and recomposes from
+     * the persisted settings on every slider step: the user calibrates against the actual status bar
+     * instead of a picture inside the sheet. The window is a separate, touch-through overlay that does
+     * not touch the coordinator state or the regular island windows.
+     */
+    private fun applyHolePreview(show: Boolean) {
+        if (!started || !show) {
+            detachHolePreview()
+            return
+        }
+        if (holePreviewAttached) return
+        val view = holePreviewView ?: buildHolePreviewView().also { holePreviewView = it }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            windowType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
+                extraWindowFlags,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            x = 0
+            y = 0
+            title = "Luma · hueco de cámara"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        view.visibility = View.VISIBLE
+        runCatching { windowManager.addView(view, params) }
+            .onSuccess {
+                holePreviewAttached = true
+                Log.i(TAG, "hole preview attached (windowType=$windowType)")
+            }
+            .onFailure { Log.w(TAG, "hole preview addView failed", it) }
+    }
+
+    private fun detachHolePreview() {
+        if (!holePreviewAttached) return
+        holePreviewView?.let { view -> runCatching { windowManager.removeViewImmediate(view) } }
+        holePreviewAttached = false
+        Log.i(TAG, "hole preview detached")
+    }
+
+    private fun buildHolePreviewView(): ComposeView {
+        val appGraph = graph
+        val owner = OverlayViewOwner()
+        val view = ComposeView(context).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+            setContent {
+                val settings by appGraph.settings.collectAsState()
+                val config = overlayConfig.value
+                val palette = islandPaletteFor(settings)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalIslandSettings provides settings,
+                    LocalIslandPalette provides palette,
+                ) {
+                    val item = remember { IdleItem(time = "9:41", batteryPercent = 76) }
+                    val holeEnabled = settings.cameraHoleEnabled
+                    val holeWidthDp = settings.normalizedCameraHoleWidthDp
+                    val capsuleWidthDp = if (holeEnabled) {
+                        IslandDimens.compactWidthWithHole(item, holeWidthDp)
+                    } else {
+                        IslandDimens.compactWidth(item)
+                    }
+                    // Same cutout-anchored top margin as the real overlay (topMarginFor).
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = topMarginFor(settings, config).dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .requiredSize(capsuleWidthDp.dp, IslandDimens.COMPACT_HEIGHT.dp)
+                                .clip(RoundedCornerShape(IslandDimens.COMPACT_RADIUS.dp))
+                                .background(IslandColors.CapsulePill),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (holeEnabled) {
+                                IslandHolePillContent(item = item, holeWidthDp = holeWidthDp)
+                            } else {
+                                IslandPillContent(item = item)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        owner.attach(view)
+        owner.resume()
+        holePreviewOwner = owner
+        return view
     }
 
     private fun createOverlayView() {
@@ -1279,8 +1499,11 @@ class IslandOverlaySession(
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }
+        // EXPORTED (system broadcasts only): on Android 14+ USER_PRESENT is not delivered to NOT_EXPORTED
+        // receivers, which silently dropped the "Unlocked" pulse while SCREEN_ON/OFF kept working.
+        // SCREEN_ON, SCREEN_OFF and USER_PRESENT are protected broadcasts, so no other app can spoof them.
         runCatching {
-            ContextCompat.registerReceiver(context, lockReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            ContextCompat.registerReceiver(context, lockReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
         }.onFailure {
             lockReceiverRegistered = false
             Log.w(TAG, "lock receiver registration failed", it)
@@ -1441,5 +1664,8 @@ class IslandOverlaySession(
         // HUD hold intentionally outlasts it: the island's volume pill becomes visible once the system
         // panel fades and stays long enough to read/tap.
         private const val VOLUME_HUD_HOLD_MS = 4_200L
+
+        /** Window in which a second "unlock" report (keyguard callback + USER_PRESENT) is ignored. */
+        private const val UNLOCK_PULSE_DEDUPE_MS = 1_500L
     }
 }

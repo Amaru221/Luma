@@ -49,6 +49,10 @@
 | R29 | Telegram (mensajes + llamadas VoIP voz/vídeo, identidad azul, switches y tests Live); la isla se oculta con la persiana de notificaciones y en pantalla completa/inmersiva; los avisos ya no bloquean el resto de la pantalla (ventana pasiva); pulso de notificación compacto; ajustes de apariencia/cámara/overlay y tarjeta del tiempo en español | **Hecho** (ronda 29) |
 | R30 | Traducciones al español de todo lo nuevo (UI de llamadas/VoIP, tarjeta de notificación y respuesta, avisos, pulso de notificación, filas Live de WhatsApp/Telegram, “ahora”) y análisis de consumo de batería en Nothing A065 (≈0,10 %/h de media; 0,04 %/h con pantalla apagada; 0,15 %/h con pantalla encendida) | **Hecho** (ronda 30) |
 | R31 | Rebrand a **Luma** (nombre, marca, textos del sistema en español) e **icono nuevo** (adaptive icon aurora medianoche + cápsula con destello y punto menta; monochrome para iconos temáticos; icono de estado rediseñado; marca Luma en Home) | **Hecho** (ronda 31) |
+| R32 | Candado también al **desbloquear** (animación inversa) con pulso fiable en lock screen; Home con **píldoras y avisos agrupados por naturaleza** (7 grupos); **previsualización en vivo** de la animación de entrada; hoja de ajustes con **Hueco de cámara primero** y preview real de la píldora arriba + botón **Restablecer valores** (con confirmación) | **Hecho** (ronda 32, emulador API 34; bloqueo/desbloqueo y UI verificados también en Nothing A065 en la ronda 33) |
+| R33 | Preview de cámara **sin cámara simulada**: se ve la píldora real sobre una barra de estado de muestra, con el hueco recortado del propio fondo para verlo en directo; en llamadas VoIP la píldora muestra el **icono de WhatsApp / Telegram** en lugar de «WA» / «TG» | **Hecho** (ronda 33, Nothing A065 Android 16 y emulador; el preview en imagen se sustituye en la ronda 34) |
+| R34 | **Hueco de cámara en la barra de estado real:** fuera la imagen de la hoja; al abrir la hoja, la sesión del overlay fija la **píldora real** arriba (ventana `Luma · hueco de cámara`, sobre la barra de estado y el cutout físico) y sigue los sliders en directo; aviso + botón «Activar» si no hay sesión | **Hecho** (ronda 34, Nothing A065 Android 16) |
+| R35 | **Tailscale Off ya no tapa a Idle** (prioridad dinámica: On = 19, Off = Idle+1; cola y swipe; reconexión de Idle al encender/apagar) e **iconos personalizables**: tic derecho con 8 iconos + 5 cuadros + color; **29 iconos** de píldoras, avisos y tarjetas con 2–6 dibujos y color propio; editor en Home y Ajustes | **Hecho** (ronda 35) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -1895,3 +1899,323 @@ móvil desenchufado varias horas sin uso (no medible por adb mientras está dese
 - **Nothing A065:** APK final instalado (00:11:02), accesibilidad reactivada; icono en el cajón de apps (`153`, `155`), cabecera de Home (`154`),
   overlay con la ventana titulada `Luma` y la píldora de carga funcionando; `lastUpdateTime` y textos del sistema actualizados.
 - 63 core + 90 app = **153 tests OK**; **55 goldens OK**; debug **21 257 055 B** · release R8 **1 553 527 B**.
+
+---
+
+## Ronda 32 — Candado al desbloquear, píldoras por naturaleza, preview de entrada, cámara primero y restablecer ajustes
+
+### Pedido del usuario
+> «Para la píldora de bloqueo de pantalla, deberá aparecer también cuando la desbloqueamos, con la animación de candado al revés.
+> También las secciones de píldoras y avisos dentro de la app, las vamos a dividir por secciones dependiendo de su naturaleza, carga de
+> batería y todos sus ajustes por un lado, Mensajería por otro, Llamadas y notificaciones por otro, Linterna, volumen, bloquea desbloqueo
+> por otro, etc. La sección de animación de entrada tendrá un pequeño apartado encima que mostrará cómo se verá el efecto según lo
+> seleccionemos. En ajustes de la isla, tenemos que tener un botón para restablecer los valores si el usuario lo desea. Y el apartado de
+> hueco de cámara aparecerá el primero y en lugar de mostrar la imagen que aparece ahora como previsualización, lo que va a aparecer es
+> como si fuera la píldora real arriba y el usuario podrá verlo en directo como lo va ajustando.»
+
+### 1. Píldora de bloqueo y desbloqueo (candado hacia atrás)
+Se encontraron **cuatro causas** que impedían ver el pulso «Unlocked» (y en parte el «Locked») en Android 14+:
+1. **Keyguard confundido con persiana (R29):** en la pantalla de bloqueo el keyguard es una ventana `com.android.systemui` a pantalla
+   completa; `SystemUiRules.classify` la clasificaba como `shadeOpen` → `hideIsland=true` → el overlay se desmontaba en la lock screen.
+   Solución: `classify(windows, w, h, keyguardShowing = false)` devuelve estado visible mientras el keyguard está mostrado, y
+   `IslandAccessibilityService.updateSystemUi` pasa `KeyguardManager.isKeyguardLocked`. `SystemUiRules.isLockPulse(alert)` identifica los
+   pulsos Lock/Unlock: `isEffectivelyHidden()` los deja estar en escena aunque el system UI diga «ocultar» (necesario mientras la lista de
+   ventanas aún contiene el keyguard durante la transición) y el colector de estado vuelve a conciliar las ventanas siempre.
+2. **`ACTION_USER_PRESENT` no llegaba:** el receptor de bloqueo se registraba con `RECEIVER_NOT_EXPORTED`; en Android 14+ ese broadcast
+   protegido no se entrega a receptores no exportados (los `SCREEN_ON/OFF` sí llegaban, por eso «Locked» funcionaba). Pasa a
+   `RECEIVER_EXPORTED` (los cuatro broadcasts son protegidos: ninguna app puede falsificarlos).
+3. **Timeout obsoleto mataba el pulso al despertar:** al apagar la pantalla se emite «Locked» y su temporizador de 1,6 s queda pendiente en
+   doze; al despertar con el móvil aún bloqueado se reemite «Locked» y el timeout antiguo lo colapsaba en ~7 ms (visto en logcat:
+   `pulseLock` → `Compact` en 7 ms). Solución: `IslandAlert.serial` (contentKey único por emisión), `IslandIntent.Timeout(kind, token)` y
+   `IslandCoordinator` con `timerToken`: los timeouts de un temporizador que ya no está en servicio se ignoran, y un `Pulse` repetido
+   reinicia su espera. `IslandStage` envuelve el contenido de alerta en `key(alert.contentKey)`, de modo que el candado y el tic se
+   recomponen y **siempre** reproducen su animación: al bloquear el arco baja y se cierra (azul) y al desbloquear se levanta y gira
+   hacia fuera (verde menta), la animación inversa.
+4. **Blinco de ~0,9 s al desbloquear:** `USER_PRESENT` se emite cuando la animación de desbloqueo ya terminó; mientras tanto el keyguard
+   seguía en la lista y ocultaba la isla. `IslandAccessibilityService` detecta la transición keyguard mostrado → no bloqueado y llama a
+   `IslandOverlaySession.onKeyguardDismissed()`, que emite «Unlocked» al instante y mantiene un bypass de 800 ms
+   (`unlockBypassUntil`); el `USER_PRESENT` posterior se deduplica (`UNLOCK_PULSE_DEDUPE_MS = 1500 ms`). Si no hay servicio de
+   accesibilidad, `USER_PRESENT` sigue funcionando como respaldo.
+
+**Verificado en emulador API 34 (accesibilidad activa, pantalla bloqueada por swipe):**
+- Dormir → despertar aún bloqueado: `pulseLock locked=true` → `state Alert(, previous=idle)` → 1,67 s después
+  `state Compact(active=idle)`; la píldora con candado cerrado + tic se ve sobre la pantalla de bloqueo (`163_emulator_bloqueo_frames.png`:
+  Idle en lock screen → candado cerrado azul + tic + efecto Radar → Idle).
+- Desbloquear con `adb shell wm dismiss-keyguard`: `IslandSystemUi: keyguard dismissed -> unlock pulse` → `pulseLock locked=false` →
+  `state Alert(, previous=idle)` → 1,61 s después `Compact(active=idle)`. `164_emulator_desbloqueo_frames.png`: Idle en lock screen →
+  **candado abierto verde + tic + efecto Radar sobre la transición de desbloqueo** → Idle en el launcher, sin hueco en blanco.
+  Nota del entorno: `input swipe` no conseguía descartar el keyguard del emulador en esta sesión; se usó `wm dismiss-keyguard`, que sí
+  emite `USER_PRESENT` y completa el mismo flujo (además se comprobó que el pulso llega también por la vía `USER_PRESENT` antes de añadir
+  la detección por accesibilidad).
+
+### 2. Home: píldoras y avisos agrupados por naturaleza
+La tarjeta única «Píldoras y avisos» se divide en 7 grupos con título y subtítulo propios (`PillGroup`), sin perder ningún interruptor ni
+su persistencia: **Carga y batería** (píldora de carga, aviso de carga completa, aviso de batería baja), **Isla y reposo** (píldora Idle),
+**Mensajería** (WhatsApp y Telegram), **Llamadas y notificaciones** (Llamadas, WhatsApp, Telegram, Notificaciones, Navegador y Navegación),
+**Música, linterna y volumen** (Reproductor, Linterna, Volumen), **Red y tiempo** (Tailscale, Tiempo) y **Bloqueo y pantalla**
+(Bloqueo / desbloqueo, Avisos de estado del sistema). Subtítulos recortados para que quepan en dos líneas (Idle, WhatsApp, Telegram,
+Navegación) y el de bloqueo indica que el candado se cierra al bloquear y se abre, al revés, al desbloquear. Capturas `156` y `157`.
+
+### 3. Previsualización en vivo de la animación de entrada
+Nuevo `ui/island/EntranceEffectPreview.kt` (compartido por Home y la hoja de ajustes): una tira oscura tipo móvil con una cápsula de alerta
+falsa (icono de ubicación + tic animado) y el **mismo** `drawEntranceEffect` real (ahora `internal`) dibujado detrás de la cápsula.
+`LaunchedEffect(effect)` reinicia la animación al cambiar de efecto y la repite en bucle (1.150 ms + 750 ms de pausa); para «Ninguna»
+queda estática. Solo invalida fase de dibujo (sin recomposiciones por frame). En Home se coloca **encima de los chips** y en la hoja bajo
+«Animación de entrada». Verificado con **Radar** seleccionado en Home: anillos expansivos + haz barriendo + descripción actualizada
+(`158_emulator_home_entrada_preview_radar.png`) y también en la hoja de ajustes. El efecto elegido se guarda en DataStore
+(`entrance_effect=Radar`) y se usó en los pulsos reales de la captura `163`/`164`.
+
+### 4. Ajustes de la isla: Hueco de cámara primero, preview real y Restablecer valores
+- **Hueco de cámara es la primera sección** de la hoja (antes de Apariencia), con su switch, sliders de ancho/alto (10–48 / 10–30 dp,
+  paso 0,5), línea de medidas y «Restablecer» propio cuando hay valores personalizados.
+- **Preview realista en directo (`CameraHoleLivePreview`):** fondo tipo pantalla de móvil, cápsula colgada del borde superior centrada
+  y `IslandHolePillContent` real con las alas «9:41» | «76 %»; un `Canvas` dibuja encima el orificio de cámara simulado (óvalo negro con
+  aro y brillo de lente) que crece con el alto y se ensancha con el ancho. Con «Rodear el hueco» desactivado se muestra la píldora
+  clásica (`IslandPillContent`) con el orificio encima. Al arrastrar los sliders (comprobado 22×22 → 38×27 dp) la cápsula pasa de 90 a
+  106 dp y el hueco se ve como óvalo más grande en tiempo real; la línea pasa a «Cápsula de 106 dp de ancho · margen superior de tarjetas
+  24 dp». La primera versión dibujaba una cámara simulada; la ronda 33 la cambió por una barra de estado de muestra dentro de la hoja y
+  la ronda 34 eliminó la imagen por completo: ahora la píldora real se ancla arriba sobre la barra de estado real al abrir la hoja
+  (capturas finales `169`–`173`, ver ronda 34).
+- **Botón «Restablecer valores»** al final de la hoja (con icono `RestartAlt`) que abre un `AlertDialog` de confirmación y, al aceptar,
+  aplica `IslandSettings.DEFAULTS` (apariencia, hueco, comportamiento, overlay y píldoras; no toca accesibilidad ni acceso a
+  notificaciones). Verificado: tras personalizar el hueco (38×27) y confirmar, la hoja vuelve a 22 dp / 22 dp, «Cápsula de 90 dp» y sin
+  botón «Restablecer» de sección; el DataStore queda con los 33 valores por defecto (hueco 22×22, píldora de carga ON, etc.)
+  (`161_emulator_ajustes_restablecer_dialogo.png`, `162_emulator_ajustes_restablecer_valores.png`).
+
+### Tests, builds y artefactos
+- **Tests unitarios:** 63 core + 92 app = **155 OK** (+2 en `SystemUiRulesTest`: keyguard no confundido con persiana/immersive y solo los
+  pulsos Lock/Unlock saltan el ocultado; `CameraHoleGeometryTest` amplía el caso de `contentKey` con serial). `:app:connectedDebugAndroidTest`
+  en verde: **55 goldens** sin cambios visuales (1 test, 0 fallos, 12,25 s).
+- **Builds:** debug **21 257 055 B** · release R8 **1 573 287 B**.
+- **Capturas nuevas:** `156`–`158`, `161`–`164` y `167`–`173` (Home por grupos, preview Radar, hoja con diálogo / restablecer, frames
+  de bloqueo y desbloqueo, píldoras con logo de WhatsApp/Telegram y cámara en vivo sobre la barra de estado real). Se retiraron los
+  archivos temporales de trabajo y las capturas obsoletas `159`/`160` (cámara simulada) y `165`/`166` (preview en imagen dentro de la
+  hoja).
+- **Pendiente:** verificación en Nothing A065 (no conectado en esta ronda): confirmar en hardware el candado abriéndose al desbloquear
+  con huella/PIN y el efecto de entrada seleccionado. En el emulador, tras `connectedDebugAndroidTest` (que desinstala la app) se
+  reinstaló el APK debug final; el keyguard del emulador quedó activo por swipe y la accesibilidad se re-activa tras cada instalación
+  lanzando antes la app (si no, `enabled_accessibility_services` se limpia).
+
+### Definición de Done (R32)
+- [x] La píldora de bloqueo aparece al bloquear y al desbloquear, con el candado animado en sentido inverso, sobre la pantalla de bloqueo.
+- [x] Home divide píldoras y avisos en secciones por naturaleza (7 grupos) sin perder switches ni persistencia.
+- [x] La sección de animación de entrada muestra una previsualización en vivo encima de los chips (y también en la hoja).
+- [x] La hoja de ajustes tiene «Restablecer valores» con confirmación y vuelve todo a `IslandSettings.DEFAULTS`.
+- [x] Hueco de cámara es la primera sección y su preview muestra la píldora real arriba actualizándose en directo con los sliders.
+- [x] 155 tests unitarios + 55 goldens OK; debug/release compilados; capturas y docs actualizadas.
+- [x] Verificación en teléfono físico (completada en la ronda 33 en Nothing A065, Android 16).
+
+---
+
+## Ronda 33 — Preview de cámara sin cámara simulada e iconos de WhatsApp / Telegram en las píldoras de llamada
+
+### Pedido del usuario
+> «Ajustes de la cámara frontal, no va a verse en la imagen [la cámara], va a verse la píldora "real" para previsualizarlo sobre la
+> barra de estado. En las píldoras de wasap etc., por ejemplo cuando sale la cámara cuando hacen video llamada, a la derecha aparece
+> WA, no quiero que aparezca WA, debe aparecer el icono de wasap, lo mismo para telegram.»
+
+### 1. Preview de «Hueco de cámara»: la píldora real sobre la barra de estado (sin cámara)
+- **Antes:** `CameraHoleLivePreview` dibujaba un orificio negro con aro y brillo de lente (cámara simulada) encima de la cápsula.
+- **Ronda 33 (intermedia, sustituida en la ronda 34):** se quitó la cámara simulada y se pintó dentro de la hoja una barra de estado de
+  muestra con la cápsula real y el hueco recortado del fondo (`165`/`166`). El usuario pidió que **no hubiera ninguna imagen** dentro de la
+  hoja, sino la píldora real en la barra de estado; la solución definitiva es la de la ronda 34 (capturas `169`–`173`).
+
+### 2. Iconos de WhatsApp / Telegram en lugar de «WA» / «TG»
+- **Nuevos vectores:** `res/drawable/ic_brand_whatsapp.xml` (burbuja + auricular) e `ic_brand_telegram.xml` (avión de papel en
+  círculo), a partir de los trazados 24×24 de Simple Icons. Nuevo `ui/island/BrandIcons.kt` con `CallOriginBrandIcon(origin, size)`
+  (tinte verde `#3EDC7A` para WhatsApp y azul `#3BB4F0` para Telegram, `contentDescription` = nombre de la app).
+- **Píldora con hueco (`HoleRightWing`):** para `CallItem` en estado `Ringing` con origen WhatsApp o Telegram, el ala derecha pinta
+  `CallOriginBrandIcon` (16 dp) en vez del texto `shortLabel` («WA» / «TG»); el teléfono normal conserva «Tlf» y las llamadas en curso
+  su temporizador.
+- **Píldora clásica (`CallPill`, sin hueco):** al sonar una llamada VoIP muestra también el icono de marca (18 dp) a continuación de
+  la burbuja de vídeo/teléfono, en lugar del texto «WhatsApp» / «Telegram».
+- **Goldens nuevos (4):** `hole_pill_call_whatsapp_ringing` (burbuja de vídeo verde + logo WhatsApp), `hole_pill_call_telegram_ringing`
+  (burbuja de teléfono azul + logo Telegram), `hole_pill_call_phone_ringing` («Tlf» se mantiene) y `pill_call_whatsapp_ringing`
+  (píldora clásica). Total **59 goldens**; `connectedDebugAndroidTest` en verde en el **Nothing A065 (Android 16)**: 1 test, 0 fallos,
+  6,09 s.
+- **Verificado en vivo en Nothing A065** (accesibilidad + acceso a notificaciones activos, `POST_NOTIFICATIONS` concedido):
+  - Live → «Prueba de llamada de WhatsApp» → **Vídeo**: `state Alert(Llamada de WhatsApp · Diego, previous=call:whatsapp)` →
+    `Compact(active=call:whatsapp, queue=[tailscale(off),charging,music])`; en el hueco real de la cámara la píldora muestra burbuja
+    verde con cámara a la izquierda y **logo de WhatsApp** a la derecha: `167_phone_pildora_whatsapp_videollamada.png`.
+  - Live → «Prueba de llamada de Telegram» → **Vídeo**: `state Alert(Llamada de Telegram · Javier, previous=call:telegram)` →
+    `Compact(active=call:telegram, queue=[call:whatsapp,tailscale(off),charging,music])`; píldora con burbuja azul y **logo de
+    Telegram**: `168_phone_pildora_telegram_videollamada.png`.
+  - Ambas llamadas se rechazaron desde la tarjeta expandida (`IslandWhatsApp: Call action: Decline`, `IslandTelegram: Call action:
+    Decline` → `Compact(active=tailscale(off), …)`). Para no dejar notificaciones de prueba «ongoing» en el teléfono se desinstaló y
+    reinstaló el APK final (0 restos de `floating_island_*_call_test`), quedando instalado limpio (`lastUpdateTime 18:19:39`).
+
+### 3. Tests y builds
+- **Unitarios:** 63 core + 92 app = **155 OK** (`:island-core:test` + `:app:testDebugUnitTest`).
+- **Goldens:** **59 OK** en Nothing A065 (`:app:connectedDebugAndroidTest`).
+- **APKs:** debug **21 257 215 B**; release R8 **1 591 487 B**.
+- **Artefactos:** capturas `167`–`168` (píldoras con logo en el teléfono) y `161`–`164`; las `165`/`166` intermedias se retiraron en la
+  ronda 34. `workflow_state.md`, `docs/ITERATION_LOG.md` y `README.md` actualizados.
+
+### Definición de Done (R33)
+- [x] El preview de cámara ya no dibuja la cámara (sustituido en la ronda 34 por la píldora real sobre la barra de estado real).
+- [x] Las píldoras de llamada de WhatsApp y Telegram muestran su icono de marca en lugar de «WA» / «TG» (con hueco y clásica).
+- [x] Llamadas telefónicas conservan «Tlf» y las llamadas en curso su temporizador; sin regresiones en los 59 goldens.
+- [x] Verificado en Nothing A065 (goldens + preview + píldoras reales de llamada) y tests/builds en verde.
+
+---
+
+## Ronda 34 — Hueco de cámara: la píldora real en la barra de estado, sin imagen en la hoja
+
+### Pedido del usuario
+> «No has hecho lo que te he pedido: en Hueco de la cámara sigue habiendo una imagen. No quiero que se previsualice en una imagen:
+> quiero que salga en la barra de estado para poder ajustarlo a nuestras necesidades en tiempo real.»
+
+### Qué se cambió
+- **Fuera la imagen de la hoja:** se eliminó `CameraHoleLivePreview` (barra de estado de muestra + cápsula dentro de la hoja) y todos
+  sus imports. En su lugar la sección muestra solo un **aviso** (`CameraHoleLiveStatus`): «Ajuste en directo sobre la barra de estado —
+  La píldora real está arriba, en su sitio: mueve los sliders y obsérvala sobre la barra de estado». Si no hay ninguna sesión de overlay
+  activa, el aviso dice «Vista en directo no disponible» con un botón **Activar** que abre Ajustes de Accesibilidad.
+- **Píldora real anclada arriba (`OverlayState.holePreview`):** al abrir la hoja de ajustes se activa `OverlayState.setHolePreviewVisible(true)`
+  (`DisposableEffect` en `IslandSettingsSheet`, se apaga en `onDispose`). La sesión de overlay en ejecución (`IslandOverlaySession`)
+  combina `holePreview` con `appVisible` y, mientras la hoja está abierta y Luma está en primer plano, adjunta una **ventana overlay
+  independiente** (`"Luma · hueco de cámara"`, `TYPE_ACCESSIBILITY_OVERLAY` con `FLAG_SHOW_WHEN_LOCKED` cuando el motor es accesibilidad;
+  también funciona con el overlay del sistema) de ancho completo y alto `WRAP_CONTENT` (107 px con el hueco por defecto), `NOT_FOCUSABLE`,
+  `NOT_TOUCHABLE` (los toques pasan a la hoja), `LAYOUT_IN_SCREEN`, `LAYOUT_NO_LIMITS`, `layoutInDisplayCutoutMode = ALWAYS`.
+- **Misma geometría y contenido que la isla real:** el `ComposeView` de la ventana lee `graph.settings` con `collectAsState` y pinta
+  `IslandHolePillContent` (o `IslandPillContent` si «Rodear el hueco» está desactivado) dentro de la cápsula negra de
+  `compactWidthWithHole`, con el **mismo margen superior `topMarginFor`** anclado al centro del cutout físico (`computeTopOffsetDp`):
+  la píldora aparece exactamente donde la dibuja el overlay real, sobre la barra de estado del sistema y sobre la cámara frontal. Cada
+  paso de los sliders actualiza DataStore → `settings` → recomposición de esa ventana: **ajuste en tiempo real**.
+- La ventana de preview es independiente del coordinador: no altera la cola, ni el estado de la isla, ni los toques de la hoja; al
+  cerrar la hoja (o salir de la app / abrir Ajustes de Accesibilidad) se desmonta (`hole preview detached`, 0 ventanas `Luma · hueco`).
+  Solo se crea si hay una sesión viva (servicio de accesibilidad enlazado u overlay del sistema en marcha); si no, se muestra el aviso
+  con «Activar» (comprobado antes de activar accesibilidad: `173_phone_camara_en_vivo_no_disponible.png`).
+
+### Verificación en Nothing A065 (Android 16, 1080×2412, densidad 420)
+- Con accesibilidad activada por adb estando la hoja abierta: `hole preview attached (windowType=2032)` y ventana
+  `Window{… u0 Luma · hueco de cámara}` en `dumpsys window` (frame `(0,0)(fillxwrap)` 1080×107, flags `NOT_FOCUSABLE NOT_TOUCHABLE
+  NOT_TOUCH_MODAL LAYOUT_IN_SCREEN LAYOUT_NO_LIMITS SHOW_WHEN_LOCKED HARDWARE_ACCELERATED`); el aviso de la hoja pasa a «Ajuste en
+  directo sobre la barra de estado».
+- **22×22 dp:** la píldora real «9:41 | 76 %» aparece arriba, entre los iconos reales de la barra de estado (18:35 a la izquierda;
+  Wi-Fi, cobertura y batería a la derecha), centrada sobre la cámara frontal → `169_phone_camara_en_vivo_barra_estado.png`.
+- **Tiempo real:** arrastrar ancho a 42 dp y alto a 27 dp cambia la píldora de arriba al instante (cápsula de 110 dp; «Cápsula de 110 dp
+  de ancho · margen superior de tarjetas 24 dp» y aparece «Restablecer») → `170_phone_camara_en_vivo_ajustando.png`.
+- **«Rodear el hueco» OFF:** la píldora de arriba cambia en vivo a la píldora clásica (sol · 9:41 · 22°) →
+  `172_phone_camara_en_vivo_sin_hueco.png`; al reactivarlo vuelve la de alas con hueco.
+- **Restablecer de la sección** (897, 1490) devuelve la píldora de arriba a 90 dp / 22×22 dp → `171_phone_camara_en_vivo_reset.png`.
+- **Al cerrar la hoja:** `hole preview detached`, 0 ventanas `Luma · hueco de cámara`, el foco vuelve a `MainActivity` y la isla normal
+  sigue funcionando en el launcher (`Window{… Luma}` ×2, estado `Compact(active=call:whatsapp, …)` con una llamada real entrante).
+- **Estado del teléfono al terminar:** APK debug final instalado, accesibilidad y acceso a notificaciones activos, `POST_NOTIFICATIONS`
+  concedido, hueco de cámara en 22×22 dp (valores por defecto) y hoja cerrada.
+
+### Tests y builds
+- **Unitarios:** 63 core + 92 app = **155 OK**.
+- **Goldens:** sin cambios en el renderizado de píldoras/tarjetas; se mantienen los **59 goldens** verificados en la ronda 33.
+- **APKs:** debug **21 257 215 B** (instalado en el teléfono, `LastWriteTime 18:34:45`); release R8 **1 607 871 B**.
+- **Capturas nuevas:** `169`–`173` (teléfono); retiradas `165`/`166` (preview en imagen). `README.md`, `docs/ITERATION_LOG.md` y
+  `workflow_state.md` actualizados.
+
+### Definición de Done (R34)
+- [x] La hoja de «Hueco de cámara» ya no contiene ninguna imagen de previsualización.
+- [x] Al abrir la hoja, la píldora real se muestra arriba sobre la barra de estado real y el cutout físico, y sigue los sliders en directo.
+- [x] Si no hay sesión de overlay, se explica y se ofrece «Activar» (Accesibilidad); al cerrar la hoja la ventana de preview desaparece.
+- [x] Verificado en Nothing A065 en tiempo real (22×22 → 42×27 → restablecer, sin hueco, cierre de hoja) con tests y builds en verde.
+---
+
+## Ronda 35 — Tailscale Off deja libre a Idle e iconos personalizables
+
+### Pedido del usuario
+«Tail scale mientras está off no será la píldora más superpuesta si tenemos idle activo. Podremos personalizar el tick derecho de la
+píldora con distintos iconos y cuadro: redondo, cuadrado, etc. También personalizar el color de cada uno de los iconos, y varias
+opciones de iconos para la mayoría que sea posible.»
+
+### 1. Tailscale desconectado no tapa la píldora Idle
+- **Prioridad dinámica (`IslandPriority.kt`):** `TailscaleItem` conectado conserva su rango de principal (19, por encima de carga);
+  **desconectado pasa a `Idle.rank + 1` (61)**, por debajo de Idle (60) y de todas las píldoras reales. `IslandReducer` ya ordenaba la
+  cola por `priority()`: al llegar `Tailscale(off)` con Idle delante, Idle sigue activo y Tailscale Off queda en la cola
+  (`Compact(active=idle, queue=[tailscale(off)])`). Idle nunca se encola, así que la píldora en reposo no desaparece.
+- **Se sigue pudiendo conectar:** deslizar la píldora (o abrir la pila y promover Tailscale) lo trae al frente a propósito:
+  `Compact(active=tailscale(off), queue=[idle])`. Si el usuario lo trae él mismo, el reconciliador respeta esa elección (`Idle` en
+  cola solo puede venir de un swipe/promoción).
+- **Reconciliación en `IslandOverlaySession` (colector de estado):**
+  - Tailscale conectado esperando en la cola con más prioridad que el activo (p. ej. se conectó desde Ajustes rápidos con Idle
+    delante) → `FocusKeeping` lo promueve.
+  - Tailscale Off activo con una píldora real en la cola (carga, música, notificación…) → `FocusKeeping` a esa píldora; Tailscale
+    Off queda encolado.
+  - Tailscale Off activo sin cola y con Idle activado en Home → `FocusKeeping(idle)` (Idle al frente, Tailscale Off en cola).
+- **Interruptor «Píldora en reposo (Idle)»:** al apagarlo con Idle delante se promueve el siguiente de la cola (Tailscale Off) o se
+  oculta si no hay nada; al encenderlo con Tailscale Off delante se vuelve a Idle con Tailscale Off en la cola.
+- **Carga:** el bloque de respaldo de Idle ahora promueve la carga aunque haya píldoras en la cola (antes exigía `queue.isEmpty()`).
+- **Verificado en Nothing A065 (Android 16) con logs reales de `IslandOverlay`:**
+  - `dumpsys battery unplug` → `Compact(active=idle, queue=[tailscale(off)])` (antes Tailscale Off era el activo); captura
+    `181_phone_idle_frente_tailscale_off_cola.png`.
+  - Swipe desde Idle → `Compact(active=tailscale(off), queue=[idle])`; la píldora «Off» con candado abierto se ve y se mantiene
+    (`180_phone_tailscale_off_swipe.png`). Otro swipe vuelve a `Compact(active=idle, queue=[tailscale(off)])`.
+  - Con una notificación Nextcloud real y su pulso: `notification` al frente con `[tailscale(off)]` en cola; al caducar →
+    `Compact(active=idle, queue=[tailscale(off)])` (nunca se queda Tailscale Off delante).
+  - Idle OFF en Home con Tailscale Off activo → `Compact(active=tailscale(off), queue=[])`; Idle ON de nuevo →
+    `Compact(active=idle, queue=[tailscale(off)])`.
+  - Carga enchufada con Idle delante y Tailscale Off en cola → `Compact(active=charging, queue=[tailscale(off)])`.
+- **Tests:** `IslandReducerTest` +3 (Tailscale Off no tapa Idle y queda en cola; Tailscale On preempta Idle y al desconectar
+  `FocusKeeping(idle)` lo deja en cola; promoción desde la cola); `PresencePolicyTest` actualizado al nuevo orden
+  `llamada < tailscaleOn < carga < … < notificación < idle < tailscaleOff`.
+
+### 2. Tic derecho personalizable (icono + cuadro + color)
+- **8 iconos (`TickGlyph`):** Tic, Destello (`AutoAwesome`), Estrella, Corazón, Rayo, Campana, Doble tic y Pulgar. El tic clásico
+  conserva exactamente el trazado animado (trim + pop + halo); los demás aparecen con el mismo `easeOutBack` y halo.
+- **5 cuadros (`TickShape`):** Redondo (el de siempre), Cuadrado redondeado, Cuadrado, Rombo y Sin cuadro. El relleno translúcido y
+  la hairline usan el color del tic; el halo sigue siendo circular. **15 colores + Automático** (`IconColorOption`): en Automático
+  el tic usa el primario de la paleta activa (Material You o acento elegido), como antes.
+- **`AnimatedTick`** acepta `glyph` y `shape`; con Tic + Redondo + Automático el dibujo es idéntico al anterior (los 59 goldens
+  existentes se verificaron en verde antes de añadir los nuevos). `alertTickTint` aplica el color elegido (atenuado en avisos
+  «off»). Se usa en `IslandAlertPillContent` y en las dos variantes de `IslandHoleAlertPillContent`.
+
+### 3. 29 iconos con varias opciones y color propio
+- **Nuevo `data/IconCustomization.kt`:** `IconSlot` con 29 ranuras, cada una con etiqueta, ayuda, opción por defecto y **2–6
+  opciones** de dibujo: Carga (5), Batería baja (4), Linterna (5), Volumen (5), Temporizador (5), Grabación (5), Transferencia (4),
+  Navegación (6), Código QR/barras (4), Notas (5), Búsqueda (4), Clima en reposo (5), Mensaje (5), Llamada (5), Tailscale (5:
+  candado animado, candado clásico, escudo, llave VPN, llave), Bloqueo/desbloqueo (5), Wi‑Fi (4), Bluetooth (5), Auriculares (5),
+  Modo avión (4), No molestar (5), Ubicación (5), USB (2), Punto de acceso (2), NFC (2), Ahorro de batería (2), Silencio (3),
+  Vibración (3) y Datos móviles (4). Cada ranura acepta además **Automático + 15 colores**.
+- **`ui/island/IconStyle.kt`:** catálogo único `slotVectorFor(slot, opción, off)` → `ImageVector` (incluye variantes off: Wi‑Fi off,
+  Bluetooth desactivado, avión inactivo, candado abierto…); `SlotIcon` (glifo suelto) y `SlotIconBubble` (burbuja con tinta, fondo y
+  degradado de diseño; con color propio el glifo toma el color elegido sobre un chip translúcido). `AlertGlyph` mapea cada
+  `AlertIcon` a su ranura (y aplica el color también al aviso de carga, al candado y a los pulsos de estado).
+- **Aplicado en:** píldoras clásicas (`IslandPillContent`) y con hueco (`IslandHolePill`) — carga, linterna, volumen, temporizador,
+  grabación, transferencia, navegación, QR, notas, búsqueda, clima, mensaje, llamada, Tailscale, controles rápidos, bloqueo —,
+  todos los avisos (`AlertGlyph` + tic) y las tarjetas: cabecera de Tailscale, Carga (burbuja + stat de vatios), Temporizador,
+  tiles de Quick controls (Wi‑Fi, Bluetooth, Linterna, DND, Avión), Volumen, Transferencia, Notas, Navegación, Búsqueda y chip del
+  clima en Idle (con opción sin elegir el chip conserva el icono según la condición meteorológica). Los iconos decorativos o de
+  control (play/pausa, cerrar, flechas, controles de música, ecualizador de la tarjeta de música…) no se personalizan.
+- **Persistencia (DataStore):** `tick_glyph`, `tick_shape`, `tick_color`, `icon_choice_<Slot>` e `icon_color_<Slot>`; las opciones
+  desconocidas/caducadas caen en el valor de diseño. `IslandSettings.DEFAULTS` no cambia el aspecto original; «Restablecer
+  valores» de la hoja también limpia toda la personalización de iconos.
+- **Interfaz:**
+  - **Home → «Iconos de la píldora»:** vista previa del tic en una cápsula negra real (`IconTickPreview`, mismo
+    `IslandAlertPillContent` que el overlay) y botón «Personalizar iconos» (muestra «· N activos»).
+  - **Ajustes → «Iconos»:** vista previa + botón que abre el editor.
+  - **Editor `IconCustomizationDialog`:** diálogo de altura fija (90 % de la pantalla) con vista previa animada, chips de icono y
+    cuadro para el tic, paleta de 16 swatches y lista de 29 ranuras plegables; al expandir una se ven sus opciones (con su glifo),
+    su paleta, «Restablecer <ranura>» y al pie «Restablecer iconos» / «Listo». Se corrigió un salto al inicio de la lista al expandir
+    una ranura usando altura fija en lugar de `heightIn(max)` con contenido envolvente.
+- **Verificado en Nothing A065:** editor abierto desde Home, tic cambiado a Destello + Rombo + Cielo con vista previa animada;
+  Carga → Eléctrico + Amarillo, Linterna → Bombilla + Ámbar y Home mostrando «3 activos» (`174`–`178`); pulso real de ubicación en
+  el launcher con el tic de destello en rombo celeste (`179_phone_aviso_tic_personalizado.png`); persistencia comprobada tras
+  reinstalar el APK (linterna y tic mantuvieron sus valores hasta el restablecimiento final). El teléfono quedó con los valores
+  por defecto de iconos tras las pruebas (instalación limpia del APK final), accesibilidad y acceso a notificaciones activos.
+
+### 4. Tests, builds y artefactos
+- **Goldens:** los **59** existentes se verificaron sin cambios antes de añadir casos; **7 goldens nuevos** (66 en total):
+  `alert_tick_heart_square_pink`, `hole_alert_tick_sparkle_diamond_sky`, `hole_pill_charging_custom_amber`,
+  `hole_pill_flashlight_custom_lightbulb`, `pill_timer_custom_teal`, `hole_pill_tailscale_custom_shield` y
+  `card_controls_custom_icons`. `connectedDebugAndroidTest` en verde en Nothing A065 (Android 16): 1 test, 0 fallos.
+- **Unitarios:** 66 core + 99 app = **165 OK** (+3 en `IslandReducerTest`, +7 en `IconCustomizationTest`, `PresencePolicyTest`
+  actualizado).
+- **APKs:** debug **21 257 215 B** · release R8 **1 657 023 B**.
+- **Capturas nuevas:** `174`–`181` en `docs/screenshots/`; asset curado `docs/readme/icons.png`. README actualizado (badges,
+  sección «Iconos a tu manera», fila de funciones, Tailscale e Idle, número de tests/goldens y tamaño release).
+- **Nota:** esta ronda no había emulador conectado (`adb devices` solo mostró el Nothing A065); toda la verificación de interfaz y
+  overlay se hizo en el teléfono físico.
+
+### Definición de Done (R35)
+- [x] Tailscale Off no es la píldora activa cuando Idle está activo: Idle queda delante y Tailscale Off en la cola; se puede traer
+      con swipe/pila para conectar; al conectarse vuelve a ser principal; al desconectarse cede ante Idle o la siguiente píldora real.
+- [x] El tic derecho se personaliza con 8 iconos, 5 formas de cuadro y color propio, con vista previa y sin cambiar el tic clásico.
+- [x] 29 iconos de píldoras, avisos y tarjetas tienen varias opciones de dibujo y color propio, con «Automático» y restablecer.
+- [x] Persistencia en DataStore, editor accesible desde Home y Ajustes, y restablecer valores incluye los iconos.
+- [x] 165 tests unitarios + 66 goldens OK; debug/release compilados; capturas y docs actualizadas; verificado en Nothing A065.

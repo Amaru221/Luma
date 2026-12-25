@@ -62,6 +62,11 @@ class SettingsRepository(
         val pillTailscale = booleanPreferencesKey("pill_tailscale_enabled")
         val statusPulses = booleanPreferencesKey("status_pulses_enabled")
         val entranceEffect = stringPreferencesKey("entrance_effect")
+        val tickGlyph = stringPreferencesKey("tick_glyph")
+        val tickShape = stringPreferencesKey("tick_shape")
+        val tickColor = stringPreferencesKey("tick_color")
+        fun iconChoice(slot: IconSlot) = stringPreferencesKey("icon_choice_${slot.name}")
+        fun iconColor(slot: IconSlot) = stringPreferencesKey("icon_color_${slot.name}")
     }
 
     private val _settings = MutableStateFlow(IslandSettings.DEFAULTS)
@@ -106,6 +111,18 @@ class SettingsRepository(
                         tailscalePillEnabled = prefs[Keys.pillTailscale] ?: IslandSettings.DEFAULTS.tailscalePillEnabled,
                         statusPulsesEnabled = prefs[Keys.statusPulses] ?: IslandSettings.DEFAULTS.statusPulsesEnabled,
                         entranceEffect = prefs[Keys.entranceEffect].toEnum(EntranceEffect.None),
+                        tickGlyph = prefs[Keys.tickGlyph].toEnum(TickGlyph.Check),
+                        tickShape = prefs[Keys.tickShape].toEnum(TickShape.Circle),
+                        tickColor = prefs[Keys.tickColor].toEnum(IconColorOption.Auto),
+                        iconChoices = IconSlot.entries.mapNotNull { slot ->
+                            val id = prefs[Keys.iconChoice(slot)] ?: return@mapNotNull null
+                            // Ignore unknown/stale ids: the slot then falls back to its designed default.
+                            if (slot.options.none { it.id == id }) null else slot to id
+                        }.toMap(),
+                        iconColors = IconSlot.entries.mapNotNull { slot ->
+                            val color = prefs[Keys.iconColor(slot)].toEnumOrNull<IconColorOption>() ?: return@mapNotNull null
+                            if (color == IconColorOption.Auto) null else slot to color
+                        }.toMap(),
                     )
                 }
         }
@@ -162,11 +179,21 @@ class SettingsRepository(
                     prefs[Keys.pillTailscale] = next.tailscalePillEnabled
                     prefs[Keys.statusPulses] = next.statusPulsesEnabled
                     prefs[Keys.entranceEffect] = next.entranceEffect.name
+                    prefs[Keys.tickGlyph] = next.tickGlyph.name
+                    prefs[Keys.tickShape] = next.tickShape.name
+                    prefs[Keys.tickColor] = next.tickColor.name
+                    IconSlot.entries.forEach { slot ->
+                        prefs[Keys.iconChoice(slot)] = next.iconOptionId(slot)
+                        prefs[Keys.iconColor(slot)] = next.iconColorOption(slot).name
+                    }
                 }
             }
         }
     }
 
     private inline fun <reified T : Enum<T>> String?.toEnum(fallback: T): T =
-        if (this == null) fallback else runCatching { enumValueOf<T>(this) }.getOrDefault(fallback)
+        toEnumOrNull<T>() ?: fallback
+
+    private inline fun <reified T : Enum<T>> String?.toEnumOrNull(): T? =
+        if (this == null) null else runCatching { enumValueOf<T>(this) }.getOrNull()
 }

@@ -1,0 +1,226 @@
+package com.floatingisland.app.data
+
+/**
+ * Colour choices for the customizable icons (tick + every pill/alert glyph). [Auto] keeps each icon's
+ * designed colour (brand colours for charging / flashlight / WhatsApp…, the alert accent for status
+ * pulses, the active island palette for the tick); every other entry overrides the glyph and its chip
+ * with a fixed bright colour that reads well on the pure-black capsules.
+ */
+enum class IconColorOption(val label: String, val argb: Long?) {
+    Auto("Automático", null),
+    White("Blanco", 0xFFFFFFFF),
+    Mint("Menta", 0xFFA9E8C6),
+    Green("Verde", 0xFF5BE38F),
+    Lime("Lima", 0xFFB8F26B),
+    Yellow("Amarillo", 0xFFFFE066),
+    Amber("Ámbar", 0xFFFFC26B),
+    Coral("Coral", 0xFFFF8E86),
+    Red("Rojo", 0xFFFF5A66),
+    Pink("Rosa", 0xFFFFB3D1),
+    Violet("Violeta", 0xFFC7B8FF),
+    Indigo("Índigo", 0xFF8C9EFF),
+    Blue("Azul", 0xFF8FC7FF),
+    Sky("Cielo", 0xFF7FE3F0),
+    Teal("Turquesa", 0xFF45D6C4),
+    Grey("Gris", 0xFFB0B4C8),
+}
+
+/** Glyph drawn inside the right-hand tick chip of every alert pulse. */
+enum class TickGlyph(val label: String) {
+    Check("Tic"),
+    Sparkle("Destello"),
+    Star("Estrella"),
+    Heart("Corazón"),
+    Bolt("Rayo"),
+    Bell("Campana"),
+    DoubleCheck("Doble tic"),
+    ThumbUp("Pulgar"),
+}
+
+/** Shape of the chip (cuadro) behind the right-hand tick. */
+enum class TickShape(val label: String) {
+    Circle("Redondo"),
+    RoundedSquare("Cuadrado redondeado"),
+    Square("Cuadrado"),
+    Diamond("Rombo"),
+    None("Sin cuadro"),
+}
+
+/** One selectable icon for a slot: [id] is persisted, [label] is the Spanish name shown in the picker. */
+data class IconOption(val id: String, val label: String)
+
+/**
+ * Every customizable icon slot. Each slot has several glyph options (the first one, [defaultOption], is
+ * what Luma has always drawn) and its own colour override, so the user can restyle the whole compact
+ * island without losing the automatic defaults.
+ *
+ * Slots cover the compact pills, the alert pulses and the matching card header glyphs. Flow/decoration
+ * icons (play/pause, close, arrows, media controls…) are intentionally not customizable.
+ */
+enum class IconSlot(
+    val label: String,
+    val hint: String,
+    val defaultOption: String,
+    val options: List<IconOption>,
+) {
+    Charging(
+        "Carga", "Rayo de la píldora de carga y del aviso al enchufar",
+        "bolt", iconOptions("bolt" to "Rayo", "electric" to "Eléctrico", "flash" to "Destello", "battery" to "Batería cargando", "station" to "Estación de carga"),
+    ),
+    LowBattery(
+        "Batería baja", "Icono del aviso de batería baja",
+        "battery_alert", iconOptions("battery_alert" to "Batería baja", "battery_1" to "1 barra", "battery_2" to "2 barras", "battery_3" to "3 barras"),
+    ),
+    Flashlight(
+        "Linterna", "Icono de la linterna en píldoras, tarjeta y controles",
+        "flashlight_on", iconOptions("flashlight_on" to "Linterna", "highlight" to "Foco", "lightbulb" to "Bombilla", "sun" to "Sol", "flash" to "Destello"),
+    ),
+    Volume(
+        "Volumen", "Altavoz de la píldora, la tarjeta y los avisos de volumen",
+        "volume_up", iconOptions("volume_up" to "Altavoz", "equalizer" to "Ecualizador", "speaker" to "Parlante", "headphones" to "Auriculares", "campaign" to "Megáfono"),
+    ),
+    Timer(
+        "Temporizador", "Icono de la píldora, la tarjeta y los avisos de tiempo",
+        "timer", iconOptions("timer" to "Cronómetro", "hourglass" to "Reloj de arena", "alarm" to "Alarma", "schedule" to "Reloj", "avtimer" to "Cronógrafo"),
+    ),
+    Recording(
+        "Grabación", "Pulso rojo o icono de la grabación en curso",
+        "pulse", iconOptions("pulse" to "Pulso rojo", "record" to "Punto", "mic" to "Micrófono", "radio" to "Círculo", "video" to "Cámara"),
+    ),
+    Transfer(
+        "Transferencia", "Icono de descarga y progreso",
+        "download", iconOptions("download" to "Descarga", "file_download" to "Archivo", "cloud_download" to "Nube", "arrow_down" to "Flecha abajo"),
+    ),
+    Navigation(
+        "Navegación", "Flecha de la píldora y de la tarjeta de ruta",
+        "turn_right", iconOptions("turn_right" to "Giro a la derecha", "turn_left" to "Giro a la izquierda", "straight" to "Recto", "fork_right" to "Bifurcación", "near_me" to "GPS", "navigation" to "Flecha"),
+    ),
+    Barcode(
+        "Código QR / barras", "Icono del código y de la tarjeta",
+        "qr", iconOptions("qr" to "QR", "qr_code" to "QR clásico", "scanner" to "Escáner", "doc_scanner" to "Documento"),
+    ),
+    Notes(
+        "Notas", "Icono de la lista y de la tarjeta de notas",
+        "checklist", iconOptions("checklist" to "Lista", "list" to "Viñetas", "notes" to "Notas", "task" to "Tarea", "sticky" to "Pósit"),
+    ),
+    Search(
+        "Búsqueda", "Lupa de la píldora y de la tarjeta de apps",
+        "search", iconOptions("search" to "Lupa", "travel" to "Explorar", "manage" to "Gestionar", "saved" to "Búsqueda guardada"),
+    ),
+    IdleWeather(
+        "Clima en reposo", "Icono del tiempo en la píldora en reposo",
+        "sun", iconOptions("sun" to "Sol", "light" to "Luz", "cloud" to "Nube", "thermostat" to "Temperatura", "night" to "Luna"),
+    ),
+    Message(
+        "Mensaje", "Icono de los avisos de mensaje y notificación",
+        "chat", iconOptions("chat" to "Burbuja", "notifications" to "Campana", "sms" to "SMS", "mail" to "Sobre", "forum" to "Foro"),
+    ),
+    Call(
+        "Llamada", "Icono de las llamadas de voz y del aviso de teléfono",
+        "call", iconOptions("call" to "Teléfono", "phone_in_talk" to "En llamada", "phone_enabled" to "Responder", "ring_volume" to "Sonando", "support" to "Soporte"),
+    ),
+    Tailscale(
+        "Tailscale", "Candado o icono de la píldora y de la tarjeta de Tailscale",
+        "padlock_anim", lockOptions(),
+    ),
+    LockPulse(
+        "Bloqueo y desbloqueo", "Icono del aviso al bloquear o desbloquear",
+        "padlock_anim", lockOptions(),
+    ),
+    Wifi(
+        "Wi‑Fi", "Icono de los avisos y controles de Wi‑Fi",
+        "wifi", iconOptions("wifi" to "Wi‑Fi", "wifi_1" to "1 barra", "wifi_2" to "2 barras", "tethering" to "Compartir"),
+    ),
+    Bluetooth(
+        "Bluetooth", "Icono de los avisos y controles de Bluetooth",
+        "bluetooth", iconOptions("bluetooth" to "Bluetooth", "connected" to "Conectado", "searching" to "Buscando", "audio" to "Audio", "drive" to "Coche"),
+    ),
+    Headphones(
+        "Auriculares", "Icono del aviso de auriculares",
+        "headphones", iconOptions("headphones" to "Auriculares", "headset" to "Diadema", "hearing" to "Audífono", "audio" to "Pista", "speaker" to "Parlante"),
+    ),
+    Airplane(
+        "Modo avión", "Icono del aviso de modo avión",
+        "airplane", iconOptions("airplane" to "Avión", "flight" to "Vuelo", "takeoff" to "Despegue", "landing" to "Aterrizaje"),
+    ),
+    Dnd(
+        "No molestar", "Icono de los avisos y controles de No molestar",
+        "dnd_on", iconOptions("dnd_on" to "No molestar", "dnd" to "Silencio", "night" to "Luna", "bedtime" to "Dormir", "dark" to "Modo oscuro"),
+    ),
+    Location(
+        "Ubicación", "Icono de los avisos de ubicación",
+        "my_location", iconOptions("my_location" to "Mi ubicación", "location" to "Pin", "place" to "Marcador", "near_me" to "GPS", "explore" to "Brújula"),
+    ),
+    Usb(
+        "USB", "Icono del aviso de conexión USB",
+        "usb", iconOptions("usb" to "USB", "cable" to "Cable"),
+    ),
+    Hotspot(
+        "Punto de acceso", "Icono del aviso de zona Wi‑Fi",
+        "tethering", iconOptions("tethering" to "Zona Wi‑Fi", "router" to "Router"),
+    ),
+    Nfc(
+        "NFC", "Icono del aviso de NFC",
+        "nfc", iconOptions("nfc" to "NFC", "contactless" to "Sin contacto"),
+    ),
+    PowerSave(
+        "Ahorro de batería", "Icono del aviso de ahorro de energía",
+        "saver", iconOptions("saver" to "Ahorro", "leaf" to "Hoja"),
+    ),
+    Silent(
+        "Silencio", "Icono del aviso de modo silencio",
+        "mute", iconOptions("mute" to "Silencio", "off" to "Sin sonido", "bell_off" to "Campana tachada"),
+    ),
+    Vibrate(
+        "Vibración", "Icono del aviso de modo vibración",
+        "vibrate", iconOptions("vibrate" to "Vibración", "phone" to "Teléfono", "ringing" to "Campana sonando"),
+    ),
+    MobileData(
+        "Datos móviles", "Icono del aviso de datos móviles",
+        "signal", iconOptions("signal" to "Señal", "full" to "Cobertura", "cell" to "Red", "alt2" to "2 barras"),
+    );
+
+    /** Option currently resolved for [id]; unknown/stale ids fall back to the designed default. */
+    fun option(id: String?): IconOption = options.firstOrNull { it.id == id } ?: options.first { it.id == defaultOption }
+}
+
+// Top-level builders (not in the enum companion, which is not initialized yet while enum entries run).
+private fun iconOptions(vararg pairs: Pair<String, String>): List<IconOption> =
+    pairs.map { IconOption(it.first, it.second) }
+
+private fun lockOptions(): List<IconOption> = iconOptions(
+    "padlock_anim" to "Candado animado",
+    "lock" to "Candado clásico",
+    "shield" to "Escudo",
+    "vpn_key" to "Llave VPN",
+    "key" to "Llave",
+)
+
+/** Resolved glyph id for [slot] (persisted override or the slot default). */
+fun IslandSettings.iconOptionId(slot: IconSlot): String = slot.option(iconChoices[slot]).id
+
+/** Resolved colour override for [slot]; [IconColorOption.Auto] means "keep the designed colour". */
+fun IslandSettings.iconColorOption(slot: IconSlot): IconColorOption = iconColors[slot] ?: IconColorOption.Auto
+
+/** True when [slot] uses anything other than its designed glyph + automatic colour. */
+fun IslandSettings.isSlotCustomized(slot: IconSlot): Boolean =
+    iconOptionId(slot) != slot.defaultOption || iconColorOption(slot) != IconColorOption.Auto
+
+/** True when the tick differs from the original check-in-a-circle look. */
+fun IslandSettings.isTickCustomized(): Boolean =
+    tickGlyph != TickGlyph.Check || tickShape != TickShape.Circle || tickColor != IconColorOption.Auto
+
+/** Clears a single slot override (glyph + colour) back to its designed defaults. */
+fun IslandSettings.resetSlot(slot: IconSlot): IslandSettings = copy(
+    iconChoices = iconChoices - slot,
+    iconColors = iconColors - slot,
+)
+
+/** Clears every icon + tick customization without touching any other setting. */
+fun IslandSettings.resetIconCustomization(): IslandSettings = copy(
+    tickGlyph = TickGlyph.Check,
+    tickShape = TickShape.Circle,
+    tickColor = IconColorOption.Auto,
+    iconChoices = emptyMap(),
+    iconColors = emptyMap(),
+)

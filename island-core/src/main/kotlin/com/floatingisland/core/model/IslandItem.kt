@@ -7,7 +7,11 @@ package com.floatingisland.core.model
 enum class IslandKind(val rank: Int) {
     Call(0),
     Navigation(10),
-    /** Pinned connectivity control (Tailscale): stays available whenever its Home switch is on. */
+    /**
+     * Pinned connectivity control (Tailscale): ranks right below calls/navigation while the VPN is
+     * connected. When disconnected its effective priority is Idle + 1 (see [priority]) so it never
+     * covers the resting Idle pill.
+     */
     Tailscale(19),
     Charging(20),
     Flashlight(21),
@@ -58,9 +62,11 @@ data class MusicItem(
 }
 
 /**
- * Tailscale control pill: a pinned principal control (rank 19) that stays available while the Home switch
- * is on. [connected] mirrors the real VPN state (ConnectivityManager TRANSPORT_VPN owned by
+ * Tailscale control pill: a pinned principal control that stays available while the Home switch is on.
+ * [connected] mirrors the real VPN state (ConnectivityManager TRANSPORT_VPN owned by
  * com.tailscale.ipn); tapping connect / disconnect sends Tailscale's automation broadcasts.
+ * While disconnected it ranks below Idle (see [priority]), so with the Idle pill enabled the island rests
+ * on Idle and Tailscale Off stays in the queue until the user swipes or opens the stack to connect it.
  */
 data class TailscaleItem(
     override val key: String = "tailscale",
@@ -75,7 +81,8 @@ enum class CallState { Ringing, Active }
 /**
  * Where the call comes from: the phone/SIM telephony stack or a VoIP app (WhatsApp, Telegram).
  * [accent] is the brand colour used by the call card/pill identity and the incoming call pulse;
- * [shortLabel] is the compact tag shown on the right wing of the camera-hole pill while ringing.
+ * [shortLabel] is the compact tag shown on the right wing while ringing for phone calls. VoIP origins
+ * (WhatsApp, Telegram) keep these aliases for compatibility but render their brand icon instead of "WA"/"TG".
  */
 enum class CallOrigin(val label: String, val accent: Long, val shortLabel: String) {
     Phone("Teléfono", 0xFF66E09AL, "Tlf"),
@@ -324,10 +331,19 @@ data class IslandAlert(
     val holdMs: Long = 2_400L,
     val status: Boolean = false,
     val active: Boolean = true,
+    /**
+     * Optional per-emission serial. When non-zero it makes [contentKey] unique for this pulse, so a repeated
+     * pulse (e.g. "Locked" re-emitted when the phone wakes still locked, or "Unlocked" right after) is a new
+     * alert for the state machine: its hold timer restarts and the padlock, tick and entrance effect replay.
+     */
+    val serial: Long = 0L,
 ) {
     /** Stable identity of the pulse content (status pulses have no title, so icon + state identify them). */
     val contentKey: String
-        get() = if (status || title.isEmpty()) "status:${icon.name}:$active" else "text:$title:$icon"
+        get() {
+            val base = if (status || title.isEmpty()) "status:${icon.name}:$active" else "text:$title:$icon"
+            return if (serial != 0L) "$base:$serial" else base
+        }
 }
 
 enum class AlertIcon {

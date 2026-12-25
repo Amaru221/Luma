@@ -53,7 +53,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.floatingisland.app.data.IconSlot
+import com.floatingisland.app.data.iconColorOption
+import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.ui.theme.IslandColors
+import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AlertIcon
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.BarcodeItem
@@ -121,6 +125,7 @@ fun IslandHolePillContent(item: IslandItem, holeWidthDp: Float, modifier: Modifi
 fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier: Modifier = Modifier) {
     val hole = IslandDimens.clampHoleWidth(holeWidthDp)
     val hasText = !alert.status && alert.title.isNotEmpty()
+    val tickSettings = LocalIslandSettings.current
     Row(
         modifier = modifier
             .fillMaxSize()
@@ -158,6 +163,8 @@ fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier:
                         AnimatedTick(
                             tint = alertTickTint(alert),
                             modifier = Modifier.size((IslandDimens.ALERT_TICK_SIZE - 1f).dp),
+                            glyph = tickSettings.tickGlyph,
+                            shape = tickSettings.tickShape,
                         )
                     }
                 }
@@ -166,6 +173,8 @@ fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier:
                     AnimatedTick(
                         tint = alertTickTint(alert),
                         modifier = Modifier.size(IslandDimens.ALERT_TICK_SIZE.dp),
+                        glyph = tickSettings.tickGlyph,
+                        shape = tickSettings.tickShape,
                     )
                 }
             }
@@ -178,26 +187,43 @@ fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier:
 @Composable
 private fun HoleLeftWing(item: IslandItem) {
     when (item) {
-        is CallItem -> IconBubble(
-            icon = if (item.isVideo) Icons.Rounded.Videocam else Icons.Rounded.Call,
-            tint = if (item.origin == CallOrigin.Telegram) Color(0xFF06131F) else Color(0xFF06170D),
-            container = Color(0xFF66E09A),
-            size = 22.dp,
-            iconSize = 13.dp,
-            gradient = when (item.origin) {
+        is CallItem -> SlotIconBubble(
+            slot = IconSlot.Call,
+            defaultTint = if (item.origin == CallOrigin.Telegram) Color(0xFF06131F) else Color(0xFF06170D),
+            defaultContainer = Color(0xFF66E09A),
+            defaultGradient = when (item.origin) {
                 CallOrigin.WhatsApp -> Brush.linearGradient(listOf(Color(0xFF8CF0B0), Color(0xFF25D366)))
                 CallOrigin.Telegram -> Brush.linearGradient(listOf(Color(0xFF7FD4FF), Color(0xFF2AABEE)))
                 CallOrigin.Phone -> Brush.linearGradient(listOf(Color(0xFFA9F5C0), Color(0xFF3BB273)))
             },
+            size = 22.dp,
+            iconSize = 13.dp,
+            vector = if (item.isVideo) Icons.Rounded.Videocam else null,
         )
 
-        // Tailscale control: animated padlock (closes on connect, opens on disconnect), green when on.
-        is TailscaleItem -> AnimatedPadlock(
-            locked = item.connected,
-            modifier = Modifier.size(17.dp),
-            lockedTint = Color(0xFF5BE38F),
-            unlockedTint = Color.White.copy(alpha = 0.60f),
-        )
+        // Tailscale control: animated padlock (closes on connect, opens on disconnect), green when on;
+        // the "Tailscale" icon slot can swap it for a classic lock, shield or key and recolor it.
+        is TailscaleItem -> {
+            val settings = LocalIslandSettings.current
+            val option = settings.iconOptionId(IconSlot.Tailscale)
+            val custom = settings.iconColorOption(IconSlot.Tailscale).argb?.let { Color(it) }
+            if (option == "padlock_anim") {
+                AnimatedPadlock(
+                    locked = item.connected,
+                    modifier = Modifier.size(17.dp),
+                    lockedTint = custom ?: Color(0xFF5BE38F),
+                    unlockedTint = custom?.copy(alpha = 0.60f) ?: Color.White.copy(alpha = 0.60f),
+                )
+            } else {
+                Icon(
+                    imageVector = slotVectorFor(IconSlot.Tailscale, option, off = !item.connected),
+                    contentDescription = null,
+                    tint = custom?.let { if (item.connected) it else it.copy(alpha = 0.60f) }
+                        ?: if (item.connected) Color(0xFF5BE38F) else Color.White.copy(alpha = 0.60f),
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
 
         is MusicItem -> ArtworkThumb(
             accent = item.accent,
@@ -208,22 +234,22 @@ private fun HoleLeftWing(item: IslandItem) {
         )
 
         // Clean green bolt: no circular bubble, no amber button — just an elegant green glyph.
-        is ChargingItem -> Icon(
-            imageVector = Icons.Rounded.Bolt,
-            contentDescription = "Charging",
-            tint = Color(0xFF5BE38F),
+        is ChargingItem -> SlotIcon(
+            slot = IconSlot.Charging,
+            defaultTint = Color(0xFF5BE38F),
             modifier = Modifier.size(18.dp),
         )
 
         is FlashlightItem -> {
             val on = item.isOn
-            IconBubble(
-                icon = Icons.Rounded.FlashlightOn,
-                tint = if (on) IslandColors.AmberInk else Color.White.copy(alpha = 0.72f),
-                container = if (on) IslandColors.Amber else Color.White.copy(alpha = 0.14f),
+            SlotIconBubble(
+                slot = IconSlot.Flashlight,
+                defaultTint = if (on) IslandColors.AmberInk else Color.White.copy(alpha = 0.72f),
+                defaultContainer = if (on) IslandColors.Amber else Color.White.copy(alpha = 0.14f),
+                defaultGradient = if (on) Brush.linearGradient(listOf(Color(0xFFFFD98A), IslandColors.AmberDeep)) else null,
                 size = 22.dp,
                 iconSize = 13.dp,
-                gradient = if (on) Brush.linearGradient(listOf(Color(0xFFFFD98A), IslandColors.AmberDeep)) else null,
+                off = !on,
             )
         }
 
@@ -235,95 +261,122 @@ private fun HoleLeftWing(item: IslandItem) {
         )
 
         is RecordingItem -> {
-            val transition = rememberInfiniteTransition(label = "holeRecDot")
-            val pulse by transition.animateFloat(
-                initialValue = 0.62f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(620), RepeatMode.Reverse),
-                label = "pulse",
-            )
-            Box(
-                modifier = Modifier.size(22.dp).clip(CircleShape).background(IslandColors.Red.copy(alpha = 0.20f)),
-                contentAlignment = Alignment.Center,
-            ) {
+            val settings = LocalIslandSettings.current
+            val slotOption = settings.iconOptionId(IconSlot.Recording)
+            val recColor = settings.iconColorOption(IconSlot.Recording).argb?.let { Color(it) } ?: IslandColors.Red
+            if (slotOption == "pulse") {
+                val transition = rememberInfiniteTransition(label = "holeRecDot")
+                val pulse by transition.animateFloat(
+                    initialValue = 0.62f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(tween(620), RepeatMode.Reverse),
+                    label = "pulse",
+                )
                 Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(IslandColors.Red.copy(alpha = if (item.isPaused) 0.35f else pulse)),
+                    modifier = Modifier.size(22.dp).clip(CircleShape).background(recColor.copy(alpha = 0.20f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(recColor.copy(alpha = if (item.isPaused) 0.35f else pulse)),
+                    )
+                }
+            } else {
+                IconBubble(
+                    icon = slotVectorFor(IconSlot.Recording, slotOption),
+                    tint = recColor,
+                    container = recColor.copy(alpha = 0.20f),
+                    size = 22.dp,
+                    iconSize = 13.dp,
                 )
             }
         }
 
-        is TimerItem -> IconBubble(
-            icon = Icons.Rounded.Timer,
-            tint = IslandColors.Blue,
-            container = IslandColors.Blue.copy(alpha = 0.18f),
+        is TimerItem -> SlotIconBubble(
+            slot = IconSlot.Timer,
+            defaultTint = IslandColors.Blue,
+            defaultContainer = IslandColors.Blue.copy(alpha = 0.18f),
             size = 22.dp,
             iconSize = 13.dp,
         )
 
         is VolumeItem -> {
             val muted = item.muted || item.level <= 0.001f
-            IconBubble(
-                icon = if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
-                tint = if (muted) Color.White.copy(alpha = 0.72f) else Color(0xFF0B0D12),
-                container = Color.White.copy(alpha = 0.13f),
+            SlotIconBubble(
+                slot = IconSlot.Volume,
+                defaultTint = if (muted) Color.White.copy(alpha = 0.72f) else Color(0xFF0B0D12),
+                defaultContainer = Color.White.copy(alpha = 0.13f),
+                defaultGradient = if (muted) null else Brush.linearGradient(listOf(IslandColors.Sky, IslandColors.Violet)),
                 size = 22.dp,
                 iconSize = 13.dp,
-                gradient = if (muted) null else Brush.linearGradient(listOf(IslandColors.Sky, IslandColors.Violet)),
+                vector = if (muted) Icons.Rounded.VolumeOff else null,
+                off = muted,
             )
         }
 
-        is QuickControlsItem -> Row(verticalAlignment = Alignment.CenterVertically) {
-            HoleMiniToggle(icon = Icons.Rounded.Wifi, active = "wifi" in item.activeToggles, accent = IslandColors.Mint)
-            Spacer(Modifier.width(3.dp))
-            HoleMiniToggle(icon = Icons.Rounded.Bluetooth, active = "bluetooth" in item.activeToggles, accent = IslandColors.Blue)
+        is QuickControlsItem -> {
+            val settings = LocalIslandSettings.current
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HoleMiniToggle(
+                    icon = slotVectorFor(IconSlot.Wifi, settings.iconOptionId(IconSlot.Wifi)),
+                    active = "wifi" in item.activeToggles,
+                    accent = settings.iconColorOption(IconSlot.Wifi).argb?.let { Color(it) } ?: IslandColors.Mint,
+                )
+                Spacer(Modifier.width(3.dp))
+                HoleMiniToggle(
+                    icon = slotVectorFor(IconSlot.Bluetooth, settings.iconOptionId(IconSlot.Bluetooth)),
+                    active = "bluetooth" in item.activeToggles,
+                    accent = settings.iconColorOption(IconSlot.Bluetooth).argb?.let { Color(it) } ?: IslandColors.Blue,
+                )
+            }
         }
 
-        is TransferItem -> IconBubble(
-            icon = if (item.isComplete) Icons.Rounded.Check else Icons.Rounded.Download,
-            tint = IslandColors.MintInk,
-            container = IslandColors.Mint,
+        is TransferItem -> SlotIconBubble(
+            slot = IconSlot.Transfer,
+            defaultTint = IslandColors.MintInk,
+            defaultContainer = IslandColors.Mint,
+            defaultGradient = Brush.linearGradient(listOf(IslandColors.MintBright, IslandColors.MintDeep)),
             size = 22.dp,
             iconSize = 13.dp,
-            gradient = Brush.linearGradient(listOf(IslandColors.MintBright, IslandColors.MintDeep)),
+            vector = if (item.isComplete) Icons.Rounded.Check else null,
         )
 
-        is BarcodeItem -> IconBubble(
-            icon = Icons.Rounded.QrCode2,
-            tint = Color(0xFF0B0D12),
-            container = IslandColors.MintBright,
+        is BarcodeItem -> SlotIconBubble(
+            slot = IconSlot.Barcode,
+            defaultTint = Color(0xFF0B0D12),
+            defaultContainer = IslandColors.MintBright,
+            defaultGradient = Brush.linearGradient(listOf(Color.White, IslandColors.MintBright)),
             size = 22.dp,
             iconSize = 13.dp,
-            gradient = Brush.linearGradient(listOf(Color.White, IslandColors.MintBright)),
         )
 
-        is NotesItem -> IconBubble(
-            icon = Icons.Rounded.Checklist,
-            tint = IslandColors.MintInk,
-            container = IslandColors.Mint,
+        is NotesItem -> SlotIconBubble(
+            slot = IconSlot.Notes,
+            defaultTint = IslandColors.MintInk,
+            defaultContainer = IslandColors.Mint,
+            defaultGradient = Brush.linearGradient(listOf(IslandColors.MintBright, IslandColors.MintDeep)),
             size = 22.dp,
             iconSize = 13.dp,
-            gradient = Brush.linearGradient(listOf(IslandColors.MintBright, IslandColors.MintDeep)),
         )
 
-        is NavigationItem -> IconBubble(
-            icon = Icons.Rounded.TurnRight,
-            tint = Color(0xFF06131F),
-            container = IslandColors.Sky,
+        is NavigationItem -> SlotIconBubble(
+            slot = IconSlot.Navigation,
+            defaultTint = Color(0xFF06131F),
+            defaultContainer = IslandColors.Sky,
+            defaultGradient = Brush.linearGradient(listOf(IslandColors.Sky, Color(0xFF5FA8FF))),
             size = 22.dp,
             iconSize = 14.dp,
-            gradient = Brush.linearGradient(listOf(IslandColors.Sky, Color(0xFF5FA8FF))),
         )
 
-        is AppSearchItem -> IconBubble(
-            icon = Icons.Rounded.Search,
-            tint = Color(0xFF0B0D12),
-            container = IslandColors.Violet,
+        is AppSearchItem -> SlotIconBubble(
+            slot = IconSlot.Search,
+            defaultTint = Color(0xFF0B0D12),
+            defaultContainer = IslandColors.Violet,
+            defaultGradient = Brush.linearGradient(listOf(IslandColors.Sky, IslandColors.Violet)),
             size = 22.dp,
             iconSize = 13.dp,
-            gradient = Brush.linearGradient(listOf(IslandColors.Sky, IslandColors.Violet)),
         )
 
         is IdleItem -> WingValue(
@@ -337,16 +390,25 @@ private fun HoleLeftWing(item: IslandItem) {
 @Composable
 private fun HoleRightWing(item: IslandItem) {
     when (item) {
-        is CallItem -> WingValue(
-            text = if (item.state == CallState.Ringing) item.origin.shortLabel else formatTimer(item.durationMs),
-            color = when (item.origin) {
-                CallOrigin.WhatsApp -> Color(0xFF5BE38F)
-                CallOrigin.Telegram -> Color(0xFF62C8FF)
-                CallOrigin.Phone -> Color(0xFF8BE9A8)
-            },
-            fontSize = 11.5f,
-            weight = FontWeight.Bold,
-        )
+        is CallItem -> {
+            val ringing = item.state == CallState.Ringing
+            if (ringing && item.origin != CallOrigin.Phone) {
+                // Brand glyph instead of the old "WA" / "TG" tag: WhatsApp and Telegram calls show their
+                // logo on the right wing while ringing (the left wing keeps the call / video glyph).
+                CallOriginBrandIcon(origin = item.origin, size = 16.dp)
+            } else {
+                WingValue(
+                    text = if (ringing) item.origin.shortLabel else formatTimer(item.durationMs),
+                    color = when (item.origin) {
+                        CallOrigin.WhatsApp -> Color(0xFF5BE38F)
+                        CallOrigin.Telegram -> Color(0xFF62C8FF)
+                        CallOrigin.Phone -> Color(0xFF8BE9A8)
+                    },
+                    fontSize = 11.5f,
+                    weight = FontWeight.Bold,
+                )
+            }
+        }
 
         is TailscaleItem -> WingValue(
             text = if (item.connected) "On" else "Off",
@@ -457,10 +519,9 @@ private fun HoleRightWing(item: IslandItem) {
                 )
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.WbSunny,
-                        contentDescription = null,
-                        tint = IslandColors.Amber,
+                    SlotIcon(
+                        slot = IconSlot.IdleWeather,
+                        defaultTint = IslandColors.Amber,
                         modifier = Modifier.size(14.dp),
                     )
                     Spacer(Modifier.width(2.dp))

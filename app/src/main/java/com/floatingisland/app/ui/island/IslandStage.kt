@@ -467,10 +467,15 @@ fun IslandStage(
                             contentAlignment = Alignment.Center,
                         ) {
                             if (alert != null) {
-                                if (holeEnabled) {
-                                    IslandHoleAlertPillContent(alert = alert, holeWidthDp = holeWidthDp)
-                                } else {
-                                    IslandAlertPillContent(alert = alert)
+                                // Fresh composition per pulse (contentKey includes the pulse serial): the
+                                // animated padlock always plays its closing / opening motion, even when the
+                                // same "Locked" / "Unlocked" pulse is emitted twice in a row.
+                                key(alert.contentKey) {
+                                    if (holeEnabled) {
+                                        IslandHoleAlertPillContent(alert = alert, holeWidthDp = holeWidthDp)
+                                    } else {
+                                        IslandAlertPillContent(alert = alert)
+                                    }
                                 }
                             } else if (holeEnabled) {
                                 IslandHolePillContent(item = pillItem, holeWidthDp = holeWidthDp)

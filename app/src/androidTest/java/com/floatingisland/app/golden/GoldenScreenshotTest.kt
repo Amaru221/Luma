@@ -28,8 +28,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.floatingisland.app.data.IconColorOption
+import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.app.data.TickGlyph
+import com.floatingisland.app.data.TickShape
 import com.floatingisland.app.ui.island.ChargingRing
 import com.floatingisland.app.ui.island.IslandAlertPillContent
 import com.floatingisland.app.ui.island.IslandCallbacks
@@ -42,6 +46,9 @@ import com.floatingisland.app.ui.theme.LocalIslandPalette
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AlertIcon
 import com.floatingisland.core.model.BarcodeItem
+import com.floatingisland.core.model.CallItem
+import com.floatingisland.core.model.CallOrigin
+import com.floatingisland.core.model.CallState
 import com.floatingisland.core.model.ChargingItem
 import com.floatingisland.core.model.FlashlightItem
 import com.floatingisland.core.model.IdleItem
@@ -132,22 +139,26 @@ class GoldenScreenshotTest {
             content = { IslandCardContent(item = item, callbacks = IslandCallbacks()) },
         )
 
-    private fun pill(name: String, item: IslandItem) =
+    private val defaultSettings = IslandSettings(dynamicColor = false, autoCollapseEnabled = false)
+
+    private fun pill(name: String, item: IslandItem, settings: IslandSettings = defaultSettings) =
         GoldenCase(
             name = name,
             widthDp = IslandDimens.compactWidth(item),
             heightDp = IslandDimens.COMPACT_HEIGHT,
             roundedDp = IslandDimens.COMPACT_RADIUS,
+            settings = settings,
             background = Color.Black,
             content = { IslandPillContent(item = item) },
         )
 
     /** Camera-hole capsules (P6): compact wings around the calibrated hole on a flat dark-black pill. */
-    private fun holePill(name: String, item: IslandItem, holeDp: Float = 22f) = GoldenCase(
+    private fun holePill(name: String, item: IslandItem, holeDp: Float = 22f, settings: IslandSettings = defaultSettings) = GoldenCase(
         name = name,
         widthDp = IslandDimens.compactWidthWithHole(item, holeDp),
         heightDp = IslandDimens.COMPACT_HEIGHT,
         roundedDp = IslandDimens.COMPACT_RADIUS,
+        settings = settings,
         background = Color.Black,
         content = {
             IslandHolePillContent(item = item, holeWidthDp = holeDp)
@@ -180,21 +191,23 @@ class GoldenScreenshotTest {
     )
 
     /** Hole-capsule alert pulse (Locked / Unlocked): padlock ends in its closed / open end state. */
-    private fun holeAlert(name: String, alert: IslandAlert, holeDp: Float = 22f) = GoldenCase(
+    private fun holeAlert(name: String, alert: IslandAlert, holeDp: Float = 22f, settings: IslandSettings = defaultSettings) = GoldenCase(
         name = name,
         widthDp = IslandDimens.alertWidthWithHole(alert.title, holeDp),
         heightDp = IslandDimens.COMPACT_HEIGHT,
         roundedDp = IslandDimens.COMPACT_RADIUS,
+        settings = settings,
         background = Color.Black,
         content = { IslandHoleAlertPillContent(alert = alert, holeWidthDp = holeDp) },
     )
 
     /** Plain alert pulse (no hole): padlock ends in its closed / open end state. */
-    private fun alertPill(name: String, alert: IslandAlert) = GoldenCase(
+    private fun alertPill(name: String, alert: IslandAlert, settings: IslandSettings = defaultSettings) = GoldenCase(
         name = name,
         widthDp = IslandDimens.alertWidth(alert.title),
         heightDp = IslandDimens.COMPACT_HEIGHT,
         roundedDp = IslandDimens.COMPACT_RADIUS,
+        settings = settings,
         background = Color.Black,
         content = { IslandAlertPillContent(alert = alert) },
     )
@@ -264,6 +277,24 @@ class GoldenScreenshotTest {
         card("card_tailscale_disconnected", TailscaleItem(connected = false)),
         holePill("hole_pill_tailscale_connected", TailscaleItem(connected = true)),
         holePill("hole_pill_tailscale_disconnected", TailscaleItem(connected = false)),
+        // VoIP calls while ringing: the right wing is the WhatsApp / Telegram logo (not "WA" / "TG");
+        // phone calls keep their "Tlf" tag.
+        holePill(
+            "hole_pill_call_whatsapp_ringing",
+            CallItem(callerName = "Marta", origin = CallOrigin.WhatsApp, state = CallState.Ringing, isVideo = true),
+        ),
+        holePill(
+            "hole_pill_call_telegram_ringing",
+            CallItem(callerName = "Javier", origin = CallOrigin.Telegram, state = CallState.Ringing, isVideo = false),
+        ),
+        holePill(
+            "hole_pill_call_phone_ringing",
+            CallItem(callerName = "", phoneNumber = "555999", origin = CallOrigin.Phone, state = CallState.Ringing),
+        ),
+        pill(
+            "pill_call_whatsapp_ringing",
+            CallItem(callerName = "Marta", origin = CallOrigin.WhatsApp, state = CallState.Ringing, isVideo = true),
+        ),
         holeAlert("hole_alert_locked", lockedAlert),
         holeAlert("hole_alert_unlocked", unlockedAlert),
         alertPill("alert_locked", lockedAlert),
@@ -294,6 +325,64 @@ class GoldenScreenshotTest {
         holeAlert("hole_alert_text_charger", chargerAlert),
         alertPill("alert_text_charger", chargerAlert),
         alertPill("alert_status_wifi_on", statusAlert(AlertIcon.Wifi, 0xFF7FE3F0)),
+        // R35 icon customization: custom tick glyph / chip shape / colour and per-slot glyph + colour overrides.
+        alertPill(
+            "alert_tick_heart_square_pink",
+            chargerAlert,
+            defaultSettings.copy(tickGlyph = TickGlyph.Heart, tickShape = TickShape.Square, tickColor = IconColorOption.Pink),
+        ),
+        holeAlert(
+            "hole_alert_tick_sparkle_diamond_sky",
+            statusAlert(AlertIcon.Location, 0xFFA9E8C6),
+            settings = defaultSettings.copy(tickGlyph = TickGlyph.Sparkle, tickShape = TickShape.Diamond, tickColor = IconColorOption.Sky),
+        ),
+        holePill(
+            "hole_pill_charging_custom_amber",
+            charging,
+            settings = defaultSettings.copy(
+                iconChoices = mapOf(IconSlot.Charging to "electric"),
+                iconColors = mapOf(IconSlot.Charging to IconColorOption.Amber),
+            ),
+        ),
+        holePill(
+            "hole_pill_flashlight_custom_lightbulb",
+            FlashlightItem(brightness = 0.8f, isOn = true),
+            settings = defaultSettings.copy(
+                iconChoices = mapOf(IconSlot.Flashlight to "lightbulb"),
+                iconColors = mapOf(IconSlot.Flashlight to IconColorOption.Amber),
+            ),
+        ),
+        pill(
+            "pill_timer_custom_teal",
+            TimerItem(remainingMs = 272_000L, totalMs = 300_000L, isRunning = true),
+            defaultSettings.copy(
+                iconChoices = mapOf(IconSlot.Timer to "hourglass"),
+                iconColors = mapOf(IconSlot.Timer to IconColorOption.Teal),
+            ),
+        ),
+        holePill(
+            "hole_pill_tailscale_custom_shield",
+            TailscaleItem(connected = true),
+            settings = defaultSettings.copy(
+                iconChoices = mapOf(IconSlot.Tailscale to "shield"),
+                iconColors = mapOf(IconSlot.Tailscale to IconColorOption.Violet),
+            ),
+        ),
+        card(
+            "card_controls_custom_icons",
+            QuickControlsItem(activeToggles = setOf("wifi", "bluetooth", "flashlight")),
+            defaultSettings.copy(
+                iconChoices = mapOf(
+                    IconSlot.Wifi to "wifi_2", IconSlot.Bluetooth to "connected", IconSlot.Flashlight to "lightbulb",
+                    IconSlot.Dnd to "night", IconSlot.Airplane to "flight",
+                ),
+                iconColors = mapOf(
+                    IconSlot.Wifi to IconColorOption.Lime, IconSlot.Bluetooth to IconColorOption.Pink,
+                    IconSlot.Flashlight to IconColorOption.Teal, IconSlot.Dnd to IconColorOption.Sky,
+                    IconSlot.Airplane to IconColorOption.Amber,
+                ),
+            ),
+        ),
     )
 
     @Composable

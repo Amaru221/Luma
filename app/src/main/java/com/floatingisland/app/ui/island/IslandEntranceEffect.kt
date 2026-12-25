@@ -86,7 +86,7 @@ internal fun IslandEntranceEffect(
     }
 }
 
-private fun DrawScope.drawEntranceEffect(
+internal fun DrawScope.drawEntranceEffect(
     effect: EntranceEffect,
     t: Float,
     rect: Rect,

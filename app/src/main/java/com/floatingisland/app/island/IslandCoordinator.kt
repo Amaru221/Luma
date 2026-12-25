@@ -40,6 +40,8 @@ class IslandCoordinator(private val scope: CoroutineScope) {
     private val intents = Channel<IslandIntent>(Channel.UNLIMITED)
     private var timerJob: Job? = null
     private var timerKey: String? = null
+    /** Monotonic id of the timer on duty; stale [IslandIntent.Timeout]s carrying an older id are ignored. */
+    private var timerToken = 0L
 
     /** Demo keeps cards open while exploring; the overlay turns this on. */
     var autoCollapseEnabled: Boolean = false
@@ -58,9 +60,17 @@ class IslandCoordinator(private val scope: CoroutineScope) {
     }
 
     private fun handle(intent: IslandIntent) {
+        // A timeout only applies to the timer that is still on duty. A stale hold timeout from an alert
+        // that was just replaced by a fresh pulse (e.g. "Locked" re-emitted on wake, "Unlocked" on
+        // dismissal) must never collapse the new pulse a few milliseconds after it appears.
+        if (intent is IslandIntent.Timeout && intent.token != 0L && intent.token != timerToken) return
         val previous = _state.value
         val next = IslandReducer.reduce(previous, intent)
-        if (next == previous) return
+        if (next == previous) {
+            // An explicit Pulse that repeats the alert already on stage refreshes its hold timer.
+            if (intent is IslandIntent.Pulse && next is IslandState.Alert) scheduleTimers(next, force = true)
+            return
+        }
         _state.value = next
         scheduleTimers(next)
     }
@@ -71,7 +81,7 @@ class IslandCoordinator(private val scope: CoroutineScope) {
      * battery %, slider drags…) must NOT restart the countdown, otherwise a playing song would postpone an
      * alert hold or the auto-collapse forever and the pulse/card would stay stuck on screen.
      */
-    private fun scheduleTimers(state: IslandState) {
+    private fun scheduleTimers(state: IslandState, force: Boolean = false) {
         val collapseMs = if (state is IslandState.Expanded && autoCollapseEnabled) {
             if (autoCollapseMsOverride > 0L) autoCollapseMsOverride else autoCollapseMs(state.active)
         } else {
@@ -82,7 +92,7 @@ class IslandCoordinator(private val scope: CoroutineScope) {
             state is IslandState.Expanded && collapseMs > 0L -> "collapse:${state.active.key}:$collapseMs"
             else -> null
         }
-        if (key == timerKey) return
+        if (!force && key == timerKey) return
         timerJob?.cancel()
         timerJob = null
         timerKey = key
@@ -90,19 +100,21 @@ class IslandCoordinator(private val scope: CoroutineScope) {
             key == null -> Unit
             state is IslandState.Alert -> {
                 val holdMs = state.alert.holdMs
+                val token = ++timerToken
                 timerJob = scope.launch {
                     delay(holdMs)
                     timerKey = null
                     timerJob = null
-                    intents.send(IslandIntent.Timeout(TimeoutKind.AlertHold))
+                    intents.send(IslandIntent.Timeout(TimeoutKind.AlertHold, token))
                 }
             }
             state is IslandState.Expanded -> {
+                val token = ++timerToken
                 timerJob = scope.launch {
                     delay(collapseMs)
                     timerKey = null
                     timerJob = null
-                    intents.send(IslandIntent.Timeout(TimeoutKind.AutoCollapse))
+                    intents.send(IslandIntent.Timeout(TimeoutKind.AutoCollapse, token))
                 }
             }
         }

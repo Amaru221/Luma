@@ -1,6 +1,8 @@
 package com.floatingisland.app.overlay
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Rect
@@ -37,6 +39,7 @@ class IslandAccessibilityService : AccessibilityService() {
     private var lastSystemUi: SystemUiState? = null
     private var lastWindowsDump: String? = null
     private var sawSystemWindow = false
+    private var lastKeyguardShowing = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -99,6 +102,7 @@ class IslandAccessibilityService : AccessibilityService() {
         lastSystemUi = null
         lastWindowsDump = null
         sawSystemWindow = false
+        lastKeyguardShowing = false
         OverlayState.setSystemUi(SystemUiState())
     }
 
@@ -131,7 +135,19 @@ class IslandAccessibilityService : AccessibilityService() {
                     .append(" active=").append(w.isActive).append("] ")
             }
         }
-        var next = SystemUiRules.classify(mapped, screenW, screenH)
+        // The keyguard is itself a full-screen systemui window; tell the rules so the lock screen is not
+        // mistaken for an open notification shade (the island must be able to show the lock/unlock pulses).
+        val keyguardShowing = runCatching {
+            (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
+        }.getOrDefault(false)
+        // Keyguard dismissed: announce it right away so the "Unlocked" pulse starts during the unlock
+        // transition (USER_PRESENT arrives later, after the keyguard window has animated away).
+        if (lastKeyguardShowing && !keyguardShowing) {
+            Log.i(TAG, "keyguard dismissed -> unlock pulse")
+            session?.onKeyguardDismissed()
+        }
+        lastKeyguardShowing = keyguardShowing
+        var next = SystemUiRules.classify(mapped, screenW, screenH, keyguardShowing)
         // Safety for the very first readings after the service binds: until the windows API has actually
         // reported a system window (status bar / shade), an empty or odd list must never hide the island.
         if (next.statusBarVisible || next.shadeOpen) sawSystemWindow = true

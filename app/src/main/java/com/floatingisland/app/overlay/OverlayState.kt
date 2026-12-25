@@ -48,6 +48,15 @@ object OverlayState {
     val replySurface: StateFlow<Boolean> = _replySurface.asStateFlow()
 
     /**
+     * True while the island settings sheet is open: the running overlay session pins a real compact pill
+     * at the top of the display (over the real status bar and camera cutout) so the camera-hole sliders are
+     * calibrated against the actual pill instead of a picture inside the sheet. It updates live with the
+     * persisted settings and is only shown while our activity is in the foreground.
+     */
+    private val _holePreview = MutableStateFlow(false)
+    val holePreview: StateFlow<Boolean> = _holePreview.asStateFlow()
+
+    /**
      * System UI state reported by the AccessibilityService (defaults keep the island visible):
      *  - [SystemUiState.shadeOpen]: notification shade / quick settings expanded → pills hidden until closed;
      *  - [SystemUiState.statusBarVisible]: false in immersive / fullscreen apps (games, fullscreen video) →
@@ -74,6 +83,11 @@ object OverlayState {
 
     fun setReplySurfaceVisible(value: Boolean) {
         _replySurface.value = value
+    }
+
+    /** Opens / closes the live camera-hole preview pill pinned to the real status bar area. */
+    fun setHolePreviewVisible(value: Boolean) {
+        if (_holePreview.value != value) _holePreview.value = value
     }
 
     /** True when our AccessibilityService is listed in secure settings `enabled_accessibility_services`. */

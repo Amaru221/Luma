@@ -3,7 +3,6 @@ package com.floatingisland.app.ui.settings
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,13 +13,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -29,14 +33,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,13 +56,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatingisland.app.data.AccentPalette
 import com.floatingisland.app.data.EntranceEffect
+import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.IslandSettings
 import com.floatingisland.app.data.OverlayEngine
 import com.floatingisland.app.data.animationSpeedLabel
+import com.floatingisland.app.data.isSlotCustomized
+import com.floatingisland.app.data.isTickCustomized
 import com.floatingisland.app.overlay.OverlayState
-import com.floatingisland.app.ui.island.IslandHolePillContent
-import com.floatingisland.app.ui.theme.IslandColors
+import com.floatingisland.app.ui.island.EntranceEffectPreview
 import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.motion.IslandDimens
 import java.util.Locale
@@ -77,7 +88,20 @@ fun IslandSettingsSheet(
     val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
     val accessibilityConnected = OverlayState.accessibilityRunning.collectAsState().value
+    val systemOverlayRunning by OverlayState.running.collectAsState()
     val accessibilityEnabled = accessibilityConnected || OverlayState.isAccessibilityEnabled(context)
+    val liveHolePreviewAvailable = accessibilityConnected || systemOverlayRunning
+    var showResetDialog by remember { mutableStateOf(false) }
+    var showIconEditor by remember { mutableStateOf(false) }
+    val iconCustomCount = IconSlot.entries.count { settings.isSlotCustomized(it) } + if (settings.isTickCustomized()) 1 else 0
+
+    // While this sheet is open the running overlay pins the real compact pill at the top of the display
+    // (over the real status bar and camera cutout), so the camera-hole sliders are calibrated against
+    // the actual pill and not against a picture inside the sheet. It hides when the sheet closes.
+    DisposableEffect(Unit) {
+        OverlayState.setHolePreviewVisible(true)
+        onDispose { OverlayState.setHolePreviewVisible(false) }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -115,72 +139,16 @@ fun IslandSettingsSheet(
                 }
             }
 
-            SettingsSection("Apariencia")
-            SettingsSwitchRow(
-                title = "Color dinámico",
-                subtitle = if (dynamicAvailable) "Paleta Material You de tu fondo de pantalla" else "Requiere Android 12 o superior",
-                checked = settings.dynamicColor && dynamicAvailable,
-                enabled = dynamicAvailable,
-                onCheckedChange = { value -> onUpdate { it.copy(dynamicColor = value) } },
-            )
-            SettingsLabel(
-                "Paleta de acento",
-                if (settings.dynamicColor && dynamicAvailable) "Toca un color para cambiar del dinámico a una paleta fija" else "Se usa en botones, interruptores y la hoja de ajustes",
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AccentPalette.entries.forEach { palette ->
-                    val active = !(settings.dynamicColor && dynamicAvailable) && settings.accentPalette == palette
-                    FilterChip(
-                        selected = active,
-                        onClick = { onUpdate { it.copy(accentPalette = palette, dynamicColor = false) } },
-                        label = { Text(palette.label) },
-                    )
-                }
-            }
-
-            SettingsSection("Isla")
-            SettingsLabel("Widget en reposo", "Qué muestra la tarjeta en reposo")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IdleWidgetStyle.entries.forEach { style ->
-                    FilterChip(
-                        selected = settings.idleWidget == style,
-                        onClick = { onUpdate { it.copy(idleWidget = style) } },
-                        label = { Text(style.label) },
-                    )
-                }
-            }
-            SettingsSliderRow(
-                title = "Posición vertical",
-                valueLabel = String.format(Locale.US, "%.0f dp", settings.islandTopOffsetDp),
-                value = settings.islandTopOffsetDp,
-                valueRange = IslandSettings.TOP_OFFSET_MIN_DP..IslandSettings.TOP_OFFSET_MAX_DP,
-                onValueChange = { value -> onUpdate { it.copy(islandTopOffsetDp = value) } },
-            )
-            SettingsLabel("Velocidad de animación", "Escala la rigidez de los muelles de cada transición")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IslandSettings.ANIMATION_SPEEDS.forEach { speed ->
-                    FilterChip(
-                        selected = kotlin.math.abs(settings.animationSpeed - speed) < 0.01f,
-                        onClick = { onUpdate { it.copy(animationSpeed = speed) } },
-                        label = { Text(animationSpeedLabel(speed)) },
-                    )
-                }
-            }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 8.dp),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-
+            // Camera hole first: it is the most device-specific calibration and now shows the capsule
+            // as it will really appear at the top of the screen, updating live with the sliders.
             SettingsSection("Hueco de cámara")
             SettingsLabel(
                 title = "Ajuste a la cámara frontal",
                 subtitle = "Alinea el hueco con la cámara frontal de tu móvil. La cápsula lo rodea y muestra información a ambos lados, sin tapar nada detrás de la cámara.",
             )
-            CameraHolePreview(
-                holeWidthDp = settings.normalizedCameraHoleWidthDp,
-                holeHeightDp = settings.normalizedCameraHoleHeightDp,
-                enabled = settings.cameraHoleEnabled,
+            CameraHoleLiveStatus(
+                available = liveHolePreviewAvailable,
+                onEnable = { OverlayState.openAccessibilitySettings(context) },
             )
             SettingsSwitchRow(
                 title = "Rodear el hueco de la cámara",
@@ -247,6 +215,88 @@ fun IslandSettingsSheet(
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
 
+            SettingsSection("Apariencia")
+            SettingsSwitchRow(
+                title = "Color dinámico",
+                subtitle = if (dynamicAvailable) "Paleta Material You de tu fondo de pantalla" else "Requiere Android 12 o superior",
+                checked = settings.dynamicColor && dynamicAvailable,
+                enabled = dynamicAvailable,
+                onCheckedChange = { value -> onUpdate { it.copy(dynamicColor = value) } },
+            )
+            SettingsLabel(
+                "Paleta de acento",
+                if (settings.dynamicColor && dynamicAvailable) "Toca un color para cambiar del dinámico a una paleta fija" else "Se usa en botones, interruptores y la hoja de ajustes",
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AccentPalette.entries.forEach { palette ->
+                    val active = !(settings.dynamicColor && dynamicAvailable) && settings.accentPalette == palette
+                    FilterChip(
+                        selected = active,
+                        onClick = { onUpdate { it.copy(accentPalette = palette, dynamicColor = false) } },
+                        label = { Text(palette.label) },
+                    )
+                }
+            }
+
+            SettingsSection("Iconos")
+            SettingsLabel(
+                "Tic derecho, dibujos y colores",
+                if (iconCustomCount == 0) {
+                    "Elige el icono y el cuadro del tic derecho, cambia el dibujo de cada icono (29 en total) y personaliza su color."
+                } else {
+                    "$iconCustomCount personalizado${if (iconCustomCount == 1) "" else "s"} · toca para cambiar el tic, los dibujos o sus colores."
+                },
+            )
+            IconTickPreview(settings, modifier = Modifier.padding(bottom = 4.dp))
+            OutlinedButton(
+                onClick = { showIconEditor = true },
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(50),
+            ) {
+                Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Personalizar iconos", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+
+            SettingsSection("Isla")
+            SettingsLabel("Widget en reposo", "Qué muestra la tarjeta en reposo")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IdleWidgetStyle.entries.forEach { style ->
+                    FilterChip(
+                        selected = settings.idleWidget == style,
+                        onClick = { onUpdate { it.copy(idleWidget = style) } },
+                        label = { Text(style.label) },
+                    )
+                }
+            }
+            SettingsSliderRow(
+                title = "Posición vertical",
+                valueLabel = String.format(Locale.US, "%.0f dp", settings.islandTopOffsetDp),
+                value = settings.islandTopOffsetDp,
+                valueRange = IslandSettings.TOP_OFFSET_MIN_DP..IslandSettings.TOP_OFFSET_MAX_DP,
+                onValueChange = { value -> onUpdate { it.copy(islandTopOffsetDp = value) } },
+            )
+            SettingsLabel("Velocidad de animación", "Escala la rigidez de los muelles de cada transición")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IslandSettings.ANIMATION_SPEEDS.forEach { speed ->
+                    FilterChip(
+                        selected = kotlin.math.abs(settings.animationSpeed - speed) < 0.01f,
+                        onClick = { onUpdate { it.copy(animationSpeed = speed) } },
+                        label = { Text(animationSpeedLabel(speed)) },
+                    )
+                }
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 8.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 8.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+
             SettingsSection("Comportamiento")
             SettingsSwitchRow(
                 title = "Plegar tarjetas automáticamente",
@@ -295,6 +345,10 @@ fun IslandSettingsSheet(
             SettingsLabel(
                 "Animación de entrada",
                 "Efecto alrededor de la cápsula cuando entra un aviso o una tarjeta (Ninguna = comportamiento actual)",
+            )
+            EntranceEffectPreview(
+                effect = settings.entranceEffect,
+                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 EntranceEffect.entries.forEach { effect ->
@@ -364,6 +418,25 @@ fun IslandSettingsSheet(
                 }
             }
 
+            Spacer(Modifier.height(4.dp))
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 4.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            // One-tap restore of every persisted setting back to IslandSettings.DEFAULTS (with confirmation).
+            OutlinedButton(
+                onClick = { showResetDialog = true },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(50),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.RestartAlt,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Restablecer valores", fontWeight = FontWeight.SemiBold)
+            }
             Spacer(Modifier.height(10.dp))
             Button(
                 onClick = onDismiss,
@@ -374,36 +447,100 @@ fun IslandSettingsSheet(
             }
         }
     }
+
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            title = { Text("¿Restablecer los ajustes de la isla?") },
+            text = {
+                Text(
+                    "Se restauran los valores predeterminados de apariencia, hueco de cámara, comportamiento, " +
+                        "overlay y píldoras. No se desactivan la accesibilidad ni el acceso a notificaciones.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onUpdate { IslandSettings.DEFAULTS }
+                        showResetDialog = false
+                    },
+                ) {
+                    Text("Restablecer")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) {
+                    Text("Cancelar")
+                }
+            },
+        )
+    }
+
+    if (showIconEditor) {
+        IconCustomizationDialog(
+            settings = settings,
+            onUpdate = onUpdate,
+            onDismiss = { showIconEditor = false },
+        )
+    }
 }
 
+/**
+ * Status banner for the live camera-hole calibration. There is no picture inside the sheet: while this
+ * sheet is open the running overlay pins the real compact pill at the top of the display (over the real
+ * status bar and the physical camera cutout) and follows the sliders in real time. If no overlay session
+ * is running, a button opens Accessibility so the user can enable it.
+ */
 @Composable
-private fun CameraHolePreview(holeWidthDp: Float, holeHeightDp: Float, enabled: Boolean) {
-    Box(
+private fun CameraHoleLiveStatus(available: Boolean, onEnable: () -> Unit) {
+    val container = if (available) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+    val accent = if (available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp)
-            .height(66.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest),
-        contentAlignment = Alignment.Center,
+            .padding(top = 4.dp, bottom = 2.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(container)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (enabled) {
-            val item = IdleItem(time = "9:41", batteryPercent = 76)
-            val widthDp = IslandDimens.compactWidthWithHole(item, holeWidthDp)
-            Box(
-                modifier = Modifier
-                    .requiredSize(widthDp.dp, IslandDimens.COMPACT_HEIGHT.dp)
-                    .clip(RoundedCornerShape(IslandDimens.COMPACT_RADIUS.dp))
-                    .background(IslandColors.Capsule),
-            ) {
-                IslandHolePillContent(item = item, holeWidthDp = holeWidthDp)
-            }
-        } else {
+        Icon(
+            imageVector = if (available) Icons.Rounded.Visibility else Icons.Rounded.Info,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
             Text(
-                text = "El ajuste al hueco de cámara está desactivado",
+                text = if (available) "Ajuste en directo sobre la barra de estado" else "Vista en directo no disponible",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = if (available) {
+                    "La píldora real está arriba, en su sitio: mueve los sliders y obsérvala sobre la barra de estado."
+                } else {
+                    "Activa la isla flotante (Accesibilidad) para ver la píldora real arriba y ajustarla en directo."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (!available) {
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = onEnable,
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            ) {
+                Text("Activar", fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

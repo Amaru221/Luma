@@ -9,9 +9,9 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="153 tests unitarios" src="https://img.shields.io/badge/tests-153%20en%20verde-2EA043?style=flat-square">
-    <img alt="55 goldens" src="https://img.shields.io/badge/goldens-55-2EA043?style=flat-square">
-    <img alt="APK release 1,5 MB" src="https://img.shields.io/badge/APK%20release-1%2C5%20MB-7C5CFF?style=flat-square">
+    <img alt="165 tests unitarios" src="https://img.shields.io/badge/tests-165%20en%20verde-2EA043?style=flat-square">
+    <img alt="66 goldens" src="https://img.shields.io/badge/goldens-66-2EA043?style=flat-square">
+    <img alt="APK release 1,6 MB" src="https://img.shields.io/badge/APK%20release-1%2C6%20MB-7C5CFF?style=flat-square">
     <img alt="Consumo ≈ 0,10 %/h" src="https://img.shields.io/badge/consumo-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
   </p>
 </div>
@@ -49,7 +49,10 @@ inspeccionar el morphing frame a frame.
 - **Integraciones de verdad.** Notificaciones con respuesta inline, sesiones de media, linterna,
   volumen, batería, llamadas del teléfono, **WhatsApp** y **Telegram** (mensajes y llamadas VoIP),
   Tailscale, clima y avisos de estado del sistema.
-- **Rápida y ligera.** APK release con R8 de **~1,5 MB**; arranque en frío de **273,7 ms** con Baseline
+- **Iconos a tu manera.** Elige el dibujo del tic derecho (tic, destello, estrella, corazón, rayo, campana, doble tic,
+  pulgar), su cuadro (redondo, cuadrado redondeado, cuadrado, rombo o sin cuadro) y su color; y personaliza el dibujo y el
+  color de **29 iconos** de píldoras, avisos y tarjetas.
+- **Rápida y ligera.** APK release con R8 de **~1,6 MB**; arranque en frío de **273,7 ms** con Baseline
   Profile en un Nothing A065; **≈ 0,10 %/h** de batería medidos en uso real.
 
 ---
@@ -82,6 +85,14 @@ inspeccionar el morphing frame a frame.
 |:---:|:---:|:---:|:---:|
 | <img src="docs/readme/home.jpg" width="190" alt="Home de Luma" /> | <img src="docs/readme/settings.jpg" width="190" alt="Hoja de ajustes en español" /> | <img src="docs/readme/overlay.jpg" width="190" alt="Pulso de ubicación sobre el launcher" /> | <img src="docs/readme/lock.jpg" width="190" alt="Aviso de bloqueo con candado y tic" /> |
 
+### Iconos a tu manera
+
+<p align="center">
+  <img src="docs/readme/icons.png" width="860" alt="Personalización de iconos: editor de iconos, sección en Home y aviso real con tic de destello en rombo celeste" />
+</p>
+
+<p align="center"><sub>Editor de iconos (izquierda), sección «Iconos de la píldora» en Home (derecha) y un aviso real de ubicación en el launcher con el tic convertido en destello dentro de un rombo celeste (abajo).</sub></p>
+
 ### Animaciones de entrada
 
 <p align="center">
@@ -97,7 +108,7 @@ inspeccionar el morphing frame a frame.
 </p>
 </details>
 
-Más de 150 capturas del proceso (emulador y Nothing A065) en [`docs/screenshots/`](docs/screenshots).
+Más de 180 capturas del proceso (emulador y Nothing A065) en [`docs/screenshots/`](docs/screenshots).
 
 ---
 
@@ -108,15 +119,16 @@ Más de 150 capturas del proceso (emulador y Nothing A065) en [`docs/screenshots
 | **Cápsula y tarjetas** | Cápsula compacta con hueco de cámara + **14 tarjetas**: Música, Carga, Linterna, Notificación, Grabación, Timer, Quick controls, Volumen, Transferencia, Barcode, Notas, Navegación, Búsqueda de apps e Idle (reloj + clima). Pila de tarjetas con mini-tarjetas promovibles, swipe horizontal para ciclar píldoras y gestos de arrastre en seek/brillo. |
 | **Carga** | Anillo verde luminoso que empieza arriba-centro, barre a la derecha y se cierra al 100 %; la píldora de carga permanece mientras el móvil está enchufado y deja pasar música, notificaciones y HUD de volumen por encima. Avisos de **carga completa** y **batería baja**. |
 | **Notificaciones** | `NotificationListenerService` real: agrupación por app, texto largo, acciones directas, descarte real y **respuesta inline** con `RemoteInput` (`ReplyActivity`). Pulsos compactos solo con el remitente. Interruptores por tipo en Home. |
-| **WhatsApp y Telegram** | Mensajes de WhatsApp / Business y Telegram / X / Plus con identidad de color propia y respuesta inline. **Llamadas VoIP** de voz y vídeo vía `Notification.CallStyle`: píldora, tarjeta y acciones reales Responder / Rechazar / Colgar / Silenciar. |
+| **WhatsApp y Telegram** | Mensajes de WhatsApp / Business y Telegram / X / Plus con identidad de color propia y respuesta inline. **Llamadas VoIP** de voz y vídeo vía `Notification.CallStyle`: píldora con el **logo de la app** (WhatsApp / Telegram) en lugar de las siglas «WA» / «TG», tarjeta y acciones reales Responder / Rechazar / Colgar / Silenciar. |
 | **Llamadas telefónicas** | Píldora y tarjeta propias con `TelephonyCallback`; Responder, Rechazar, Colgar y Silenciar; convive con las llamadas VoIP. |
 | **Música y volumen** | `MediaSessionManager`: título, artista, carátula real, play/pausa, anterior/siguiente y seek sobre el `MediaController`. Volumen real del sistema con `AudioManager`, mute/unmute, sincronización con teclas físicas y **HUD** en el overlay. |
 | **Linterna, batería y reloj** | Linterna real con `CameraManager` (brillo por niveles si el HAL lo soporta; en Nothing A065 se indica que el brillo es fijo). Batería, carga e Idle con hora, clima y batería. |
-| **Estado del sistema** | Avisos con icono + tic animado para bloqueo/desbloqueo, Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, hotspot, NFC, ahorro de batería, silencio/vibración y datos móviles. |
-| **Tailscale, clima y quick controls** | Píldora con candado animado y tarjeta Connect / Disconnect / Open app para Tailscale. Clima real desde la app del tiempo del teléfono (temperatura, condición, sensación, H/L, UV, viento, humedad). Quick controls con panel de Internet, Bluetooth, DND y linterna. |
-| **Home, Demo, Lab y Live** | Home en español con estado del overlay, permisos y switches persistidos (DataStore). Demo interactiva con 14 toggles; Lab con scrub 0→1, rigidez, damping, slow-mo, HUD y replay; Live con el estado de cada fuente y pruebas de extremo a extremo. |
-| **Ajustes** | Hoja Material 3 en español: apariencia (Material You o 6 paletas), animación, auto-colapso, hápticos, cámara frontal, overlay, efectos de entrada y más. |
-| **Entrada y pulido visual** | 8 animaciones de entrada (Ninguna, Chispas, Radar, Ondulado, Halo, Pixels, Vice City y Halftone), `AnimatedTick`, `AnimatedPadlock`, `WaveSlider`, anillo de carga y tarjetas full-bleed alrededor del hueco. |
+| **Estado del sistema** | Avisos con icono + tic animado para bloqueo/desbloqueo (el candado se cierra al bloquear y se abre, con la animación inversa, al desbloquear, también sobre la pantalla de bloqueo), Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, hotspot, NFC, ahorro de batería, silencio/vibración y datos móviles. |
+| **Tailscale, clima y quick controls** | Píldora con candado animado y tarjeta Connect / Disconnect / Open app para Tailscale. **Con la VPN desconectada no tapa la píldora Idle**: Idle queda delante y Tailscale Off espera en la cola (a un swipe o en la pila para conectarla); conectada vuelve a ser principal. Clima real desde la app del tiempo del teléfono (temperatura, condición, sensación, H/L, UV, viento, humedad). Quick controls con panel de Internet, Bluetooth, DND y linterna. |
+| **Home, Demo, Lab y Live** | Home en español con estado del overlay, permisos y switches persistidos (DataStore) agrupados por naturaleza: Carga y batería, Isla y reposo, Mensajería, Llamadas y notificaciones, Música/linterna/volumen, Red y tiempo, Bloqueo y pantalla. Demo interactiva con 14 toggles; Lab con scrub 0→1, rigidez, damping, slow-mo, HUD y replay; Live con el estado de cada fuente y pruebas de extremo a extremo. |
+| **Ajustes** | Hoja Material 3 en español: **Hueco de cámara primero**; al abrir la hoja la **píldora real se ancla arriba sobre la barra de estado** (sin imágenes de previsualización) y se ajusta en directo con los sliders; apariencia (Material You o 6 paletas), animación, auto-colapso, hápticos, overlay, efectos de entrada, botón **Restablecer valores** con confirmación y más. |
+| **Iconos personalizables** | **Tic derecho:** 8 iconos (tic, destello, estrella, corazón, rayo, campana, doble tic y pulgar), 5 cuadros (redondo, cuadrado redondeado, cuadrado, rombo y sin cuadro) y 15 colores + Automático. **29 iconos** de píldoras, avisos y tarjetas con 2–6 dibujos alternativos cada uno y color propio; vista previa animada, restablecer por icono o todos. Se edita desde Home («Iconos de la píldora») o desde Ajustes → «Iconos», y se guarda con DataStore. |
+| **Entrada y pulido visual** | 8 animaciones de entrada (Ninguna, Chispas, Radar, Ondulado, Halo, Pixels, Vice City y Halftone) con **previsualización en vivo** encima de los chips, `AnimatedTick` personalizable, `AnimatedPadlock`, `WaveSlider`, anillo de carga y tarjetas full-bleed alrededor del hueco. |
 
 > La interfaz de usuario, los textos del sistema y los avisos están en **español**. Algunas capturas de
 > referencia y el contenido de ejemplo del laboratorio conservan textos en inglés.
@@ -195,7 +207,7 @@ solo Compose, DataStore y ProfileInstaller.
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# Tests JVM (63 del núcleo + 90 de la app = 153)
+# Tests JVM (66 del núcleo + 99 de la app = 165)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # APK debug
@@ -237,7 +249,7 @@ voz/vídeo, clima, media…) y ver el estado de cada fuente en tiempo real.
 ### Tests, goldens y rendimiento
 
 ```powershell
-# Verificar los 55 goldens en emulador/dispositivo
+# Verificar los 66 goldens en emulador/dispositivo
 $env:ANDROID_SERIAL = "emulator-5554"
 .\gradlew.bat :app:connectedDebugAndroidTest
 
@@ -260,13 +272,13 @@ python tools\perf_suite.py
 
 | Métrica | Resultado | Dónde |
 |---|---|---|
-| Tests unitarios | **153 en verde** (63 `island-core` + 90 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
-| Golden screenshots | **55** capturas de referencia Compose | `app/src/androidTest/assets/goldens/` |
+| Tests unitarios | **165 en verde** (66 `island-core` + 99 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Golden screenshots | **66** capturas de referencia Compose | `app/src/androidTest/assets/goldens/` |
 | Arranque en frío · Nothing A065 (Android 16) | **273,7 ms** con Baseline Profile vs 311,2 ms sin perfil (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animación con toques reales · Nothing A065 | 1 153 frames, **0,35 % janky**, 0 vsync perdidos, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Arranque y frames · emulador API 34 (sin GPU) | 1 354 ms de arranque; línea base comparable entre rondas | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
 | Consumo · Nothing A065 | **≈ 0,10 %/h** de media (≈ 2,4 %/día): 0,15 %/h con pantalla encendida, 0,04 %/h en reposo; solo CPU | `workflow_state.md` (R30) |
-| Tamaño APK | debug **21,3 MB** · release R8 **1,55 MB** · benchmark **1,63 MB** | `app/build/outputs/apk/` |
+| Tamaño APK | debug **21,3 MB** · release R8 **1,66 MB** · benchmark **1,63 MB** | `app/build/outputs/apk/` |
 
 El **Baseline Profile** (93 reglas de clase) va empaquetado en `assets/dexopt/baseline.prof` con
 `profileinstaller`. El módulo `:benchmark` usa Macrobenchmark oficial (`StartupTimingMetric` y
@@ -288,16 +300,16 @@ Luma/
 │       └── motion/               # IslandDimens, IslandMotionTokens
 ├── app/                          # Android + Jetpack Compose + Material 3
 │   └── src/main/java/com/floatingisland/app/
-│       ├── data/                 # IslandSettings, SettingsRepository (DataStore)
+│       ├── data/                 # IslandSettings, SettingsRepository (DataStore), IconCustomization
 │       ├── events/               # notificaciones, media, llamadas, WhatsApp/Telegram, clima, Tailscale…
 │       ├── island/               # IslandCoordinator
 │       ├── overlay/              # IslandOverlaySession, AccessibilityService, SystemUiRules, OverlayState
 │       └── ui/
 │           ├── brand/            # LumaMark
 │           ├── home/             # HomeScreen
-│           ├── island/           # IslandStage, píldoras, tarjetas, pila, animaciones
+│           ├── island/           # IslandStage, píldoras, tarjetas, pila, animaciones, IconStyle
 │           ├── demo/             # DemoDock, DemoScreen, GlassControls, AuroraWallpaper
-│           ├── settings/         # IslandSettingsSheet
+│           ├── settings/         # IslandSettingsSheet, IconCustomizationDialog
 │           └── reply/            # ReplyActivity (RemoteInput)
 ├── benchmark/                    # Macrobenchmark (Startup + FrameTiming)
 ├── docs/

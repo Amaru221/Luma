@@ -98,6 +98,17 @@ data class IslandSettings(
     val statusPulsesEnabled: Boolean = true,
     /** Entrance flourish around the capsule when an alert pulse or a card enters the stage. */
     val entranceEffect: EntranceEffect = EntranceEffect.None,
+    // Icon customization (see IconCustomization.kt). Defaults keep the original look bit for bit.
+    /** Glyph drawn inside the right-hand tick chip of every alert pulse. */
+    val tickGlyph: TickGlyph = TickGlyph.Check,
+    /** Chip (cuadro) behind the right-hand tick. */
+    val tickShape: TickShape = TickShape.Circle,
+    /** Colour override for the tick; [IconColorOption.Auto] uses the active island palette primary. */
+    val tickColor: IconColorOption = IconColorOption.Auto,
+    /** Per-slot glyph overrides (slot -> option id). Missing slots use their designed default glyph. */
+    val iconChoices: Map<IconSlot, String> = emptyMap(),
+    /** Per-slot colour overrides. Missing slots use [IconColorOption.Auto] (designed colour). */
+    val iconColors: Map<IconSlot, IconColorOption> = emptyMap(),
 ) {
     val autoCollapseMs: Long get() = autoCollapseSeconds.coerceIn(AUTO_COLLAPSE_MIN_SECONDS, AUTO_COLLAPSE_MAX_SECONDS) * 1_000L
     val normalizedTopOffsetDp: Float get() = islandTopOffsetDp.coerceIn(TOP_OFFSET_MIN_DP, TOP_OFFSET_MAX_DP)

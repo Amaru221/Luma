@@ -8,6 +8,7 @@ import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.MusicItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.TailscaleItem
 import com.floatingisland.core.model.TimerItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -465,5 +466,53 @@ class IslandReducerTest {
         val compact = assertIs<IslandState.Compact>(state)
         assertEquals(flashlight, compact.active)
         assertTrue(compact.queue.contains(paused))
+    }
+
+    // ------------------------------------------------------------ Tailscale Off vs Idle (R35)
+
+    @Test
+    fun `disconnected tailscale does not cover idle and waits in the queue`() {
+        val tailscaleOff = TailscaleItem(connected = false)
+        val state = reduce(
+            IslandState.Hidden,
+            IslandIntent.Focus(idle),
+            IslandIntent.Show(tailscaleOff),
+        )
+        // Idle stays in front; Tailscale Off is queued behind it instead of replacing it.
+        assertEquals(IslandState.Compact(idle, listOf(tailscaleOff)), state)
+        // The user can still reach Tailscale Off with a swipe (or the expanded stack) and connect it.
+        val swiped = reduce(state, IslandIntent.Cycle(SwipeDirection.Next))
+        assertEquals(IslandState.Compact(tailscaleOff, listOf(idle)), swiped)
+    }
+
+    @Test
+    fun `connected tailscale takes the front over idle and disconnected falls back below it`() {
+        val tailscaleOn = TailscaleItem(connected = true)
+        val tailscaleOff = TailscaleItem(connected = false)
+        // Connecting while Idle is in front: Tailscale On preempts Idle (which is never queued).
+        val on = reduce(IslandState.Hidden, IslandIntent.Focus(idle), IslandIntent.Show(tailscaleOn))
+        assertEquals(IslandState.Compact(tailscaleOn), on)
+        // Disconnecting is an in-place Update; once the overlay hands over, Idle returns in front with
+        // Tailscale Off queued (FocusKeeping does not queue the Idle it replaces).
+        val updated = reduce(on, IslandIntent.Update(tailscaleOff))
+        assertEquals(IslandState.Compact(tailscaleOff), updated)
+        val backToIdle = reduce(updated, IslandIntent.FocusKeeping(idle))
+        assertEquals(IslandState.Compact(idle, listOf(tailscaleOff)), backToIdle)
+    }
+
+    @Test
+    fun `a queued tailscale on outranks lower-priority pills once promoted with focusKeeping`() {
+        val tailscaleOff = TailscaleItem(connected = false)
+        val tailscaleOn = TailscaleItem(connected = true)
+        val queued = reduce(
+            IslandState.Hidden,
+            IslandIntent.Focus(idle),
+            IslandIntent.Show(tailscaleOff),
+            IslandIntent.Update(tailscaleOn),
+        )
+        // Update re-sorts the queue snapshot (On is now 19) but keeps the active content until the
+        // overlay promotes the best queued pill; FocusKeeping then swaps without dropping anything.
+        val promoted = reduce(queued, IslandIntent.FocusKeeping(tailscaleOn))
+        assertEquals(IslandState.Compact(tailscaleOn), promoted)
     }
 }

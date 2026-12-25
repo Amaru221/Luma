@@ -1,5 +1,7 @@
 package com.floatingisland.app.overlay
 
+import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.IslandAlert
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -99,5 +101,38 @@ class SystemUiRulesTest {
         assertFalse(initial.shadeOpen)
         assertTrue(initial.statusBarVisible)
         assertFalse(initial.hideIsland)
+    }
+
+    @Test
+    fun `lock screen keyguard is not mistaken for an open shade or a fullscreen app`() {
+        // Locked phone: the keyguard is a full-screen com.android.systemui window. Without the keyguard
+        // flag it would classify as an expanded shade (the pre-existing bug that hid the lock/unlock pulse).
+        val keyguard = listOf(win(title = "Keyguard", bottom = 1920), appWindow())
+        val mistaken = SystemUiRules.classify(keyguard, 1080, 1920)
+        assertTrue(mistaken.shadeOpen)
+        assertTrue(mistaken.hideIsland)
+
+        val locked = SystemUiRules.classify(keyguard, 1080, 1920, keyguardShowing = true)
+        assertFalse(locked.shadeOpen)
+        assertTrue(locked.statusBarVisible)
+        assertFalse(locked.hideIsland)
+
+        // Even if the window list is empty while the keyguard is showing (screen just woke up), the island
+        // stays available so the "Locked" pulse can appear over the lock screen.
+        val justWoke = SystemUiRules.classify(emptyList(), 1080, 1920, keyguardShowing = true)
+        assertFalse(justWoke.hideIsland)
+    }
+
+    @Test
+    fun `only the lock and unlock status pulses bypass the system UI hiding`() {
+        val locked = IslandAlert(title = "", icon = AlertIcon.Lock, accent = 0xFF9AD7FF, status = true, active = true)
+        val unlocked = IslandAlert(title = "", icon = AlertIcon.Unlock, accent = 0xFFA9E8C6, status = true, active = true)
+        val wifi = IslandAlert(title = "", icon = AlertIcon.Wifi, accent = 0xFF7FE3F0, status = true, active = true)
+        val text = IslandAlert(title = "Charger connected", icon = AlertIcon.Bolt, accent = 0xFFFFC26B)
+        assertTrue(SystemUiRules.isLockPulse(locked))
+        assertTrue(SystemUiRules.isLockPulse(unlocked))
+        assertFalse(SystemUiRules.isLockPulse(wifi))
+        assertFalse(SystemUiRules.isLockPulse(text))
+        assertFalse(SystemUiRules.isLockPulse(null))
     }
 }

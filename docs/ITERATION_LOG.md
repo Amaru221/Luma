@@ -843,3 +843,80 @@ Wi‑Fi on, avión off).
   icono de estado `ic_stat_island` de solo alfa (contorno de cápsula + destello + punto); paleta de marca en `colors.xml`.
 - Verificado en emulador y Nothing A065 (icono en el cajón de apps, Home con Luma, overlay `Luma`); 153 tests OK, 55 goldens OK; debug 21 257 055 B,
   release R8 1 553 527 B; capturas 150–155.
+
+## Ronda 37 - Ronda 32: candado al desbloquear, píldoras por naturaleza, preview de entrada y cámara primero
+
+- **Bloqueo/desbloqueo fiable:** el keyguard a pantalla completa se confundía con la persiana (`SystemUiRules.classify` con
+  `keyguardShowing`); `ACTION_USER_PRESENT` no se entregaba con `RECEIVER_NOT_EXPORTED` (pasa a `EXPORTED`); un timeout pendiente de
+  doze mataba el «Locked» al despertar (`IslandAlert.serial`, `Timeout(kind, token)` y `timerToken` en `IslandCoordinator`); y el pulso
+  «Unlocked» se adelanta a la transición con `onKeyguardDismissed()` (accesibilidad) + bypass de 800 ms y dedupe de 1500 ms con
+  `USER_PRESENT`. `key(alert.contentKey)` en `IslandStage` reinicia el candado y el tic en cada pulso: el candado se cierra al bloquear y
+  se abre (animación inversa) al desbloquear. Verificado en emulador con logcat (`pulseLock locked=true/false` → `Alert` → `Compact`
+  ~1,6 s) y frames `163`/`164`.
+- **Home por naturaleza:** 7 grupos con título y subtítulo (`Carga y batería`, `Isla y reposo`, `Mensajería`, `Llamadas y notificaciones`,
+  `Música, linterna y volumen`, `Red y tiempo`, `Bloqueo y pantalla`), mismos switches y persistencia; subtítulos ajustados a dos líneas.
+- **Preview de animación de entrada:** `EntranceEffectPreview` reutiliza `drawEntranceEffect` real bajo una cápsula falsa, en bucle y
+  reiniciándose al cambiar de chip; encima de los chips en Home y bajo «Animación de entrada» en la hoja. Verificado con Radar (`158`).
+- **Hoja de ajustes:** `Hueco de cámara` pasa a ser la primera sección (primero con un preview dentro de la hoja, sustituido en las
+  rondas 38/39 por la píldora real anclada arriba sobre la barra de estado; ver `169`–`173`) y botón `Restablecer valores`
+  con diálogo de confirmación que aplica `IslandSettings.DEFAULTS` (comprobado en DataStore; `161`/`162`).
+- **Tests/builds:** 63 core + 92 app = 155 tests OK; 55 goldens OK; debug 21 257 055 B; release R8 1 573 287 B. Capturas 156–158, 161–164,
+  167–173. Verificación física completada en las rondas 38/39 (Nothing A065).
+
+## Ronda 38 - Ronda 33: preview de cámara sin cámara simulada e iconos de WhatsApp / Telegram
+
+- **Preview «Hueco de cámara» (intermedio, sustituido en la ronda 39):** se quitó la cámara simulada (óvalo + aro + brillo) y se pintó
+  dentro de la hoja una barra de estado de muestra con la cápsula real y el hueco recortado del fondo. El usuario pidió que no hubiera
+  ninguna imagen en la hoja sino la píldora real en la barra de estado; la solución definitiva está en la ronda 39 (`169`–`173`).
+- **Iconos de marca en llamadas VoIP:** `ic_brand_whatsapp.xml` / `ic_brand_telegram.xml` (Simple Icons 24×24) + `BrandIcons.kt`
+  (`CallOriginBrandIcon`). En `HoleRightWing` las llamadas entrantes de WhatsApp/Telegram muestran su logo en el ala derecha en lugar de
+  «WA»/«TG»; la píldora clásica (`CallPill`) también usa el logo; el teléfono conserva «Tlf» y las llamadas activas el temporizador.
+  Goldens nuevos: `hole_pill_call_whatsapp_ringing`, `hole_pill_call_telegram_ringing`, `hole_pill_call_phone_ringing`,
+  `pill_call_whatsapp_ringing` → **59 goldens OK** en Nothing A065.
+- **En vivo en Nothing A065:** Live → llamada de WhatsApp Vídeo (`Alert(Llamada de WhatsApp · Diego)` → `Compact(active=call:whatsapp)`,
+  píldora con burbuja verde + logo WhatsApp, `167`) y llamada de Telegram Vídeo (`Alert(Llamada de Telegram · Javier)` →
+  `Compact(active=call:telegram)`, burbuja azul + logo Telegram, `168`); ambas rechazadas desde la tarjeta. APK final reinstalado limpio.
+- **Tests/builds:** 155 unitarios OK; 59 goldens OK; debug 21 257 215 B; release R8 1 591 487 B. Capturas 167–168 (y 161–164);
+  retiradas 159/160; las 165/166 intermedias se retiraron en la ronda 39.
+
+## Ronda 39 - Ronda 34: la píldora real en la barra de estado, sin imagen en «Hueco de cámara»
+
+- **Sin imagen en la hoja:** se elimina `CameraHoleLivePreview`; la sección muestra solo un aviso (`CameraHoleLiveStatus`): «Ajuste en
+  directo sobre la barra de estado…» o, si no hay sesión de overlay, «Vista en directo no disponible» + botón `Activar` (abre
+  Accesibilidad).
+- **Píldora real anclada arriba:** `OverlayState.holePreview` se activa con la hoja abierta (`DisposableEffect` en `IslandSettingsSheet`)
+  y la sesión (`IslandOverlaySession`) adjunta una ventana overlay independiente `Luma · hueco de cámara` (`TYPE_ACCESSIBILITY_OVERLAY`,
+  `NOT_FOCUSABLE | NOT_TOUCHABLE`, ancho completo, `WRAP_CONTENT`, `layoutInDisplayCutoutMode=ALWAYS`) cuando `holePreview && appVisible`.
+  La ventana lee `graph.settings` con `collectAsState`, pinta `IslandHolePillContent` (o `IslandPillContent` sin hueco) dentro de la
+  cápsula negra y usa el mismo `topMarginFor` anclado al cutout: es la píldora real, en su posición real sobre la barra de estado, y
+  sigue los sliders en directo. Al cerrar la hoja o salir de la app se desmonta (`hole preview detached`, 0 ventanas `Luma · hueco`).
+- **Verificado en Nothing A065 (Android 16):** con la hoja abierta y accesibilidad activa, ventana `Luma · hueco de cámara`
+  (1080×107, flags `NOT_FOCUSABLE NOT_TOUCHABLE … SHOW_WHEN_LOCKED`) y píldora real entre los iconos reales de la barra de estado
+  (`169`); arrastrar ancho → 42 dp y alto → 27 dp cambia la píldora de arriba al instante a cápsula de 110 dp (`170`); «Rodear el
+  hueco» OFF muestra la píldora clásica en vivo (`172`); «Restablecer» de la sección la devuelve a 90 dp / 22×22 (`171`); sin sesión se
+  ve el aviso con `Activar` (`173`); al cerrar la hoja desaparece la ventana de preview y la isla normal sigue en el launcher.
+- **Estado del teléfono:** APK debug final instalado, accesibilidad + acceso a notificaciones activos, `POST_NOTIFICATIONS` concedido,
+  hueco 22×22 por defecto.
+- **Tests/builds:** 155 unitarios OK; 59 goldens de la ronda 38 sin cambios de renderizado; debug 21 257 215 B; release R8 1 607 871 B.
+  Capturas 169–173; retiradas 165/166.
+## Ronda 40 - Ronda 35: Tailscale Off no tapa a Idle + tic e iconos personalizables
+
+- **Tailscale vs Idle:** `priority()` pasa a `TailscaleItem conectado = 19`, `desconectado = Idle + 1 (61)`. Con Idle activo,
+  `Show(Tailscale off)` lo deja en cola (`Compact(active=idle, queue=[tailscale(off)])`); el reconciliador del overlay promueve un
+  Tailscale conectado que esté en cola, cede el frente de un Tailscale Off activo a la primera píldora real o a Idle (si está
+  activado) y respeta a Tailscale Off cuando el usuario lo trae con swipe (Idle en cola). El interruptor Idle OFF/ON promueve o
+  devuelve la píldora correctamente y la carga ya se promueve aunque haya cola. Verificado en Nothing A065 con logs reales
+  (`unplug` → Idle + `[tailscale(off)]`; swipe → `tailscale(off)` + `[idle]`; Idle OFF → `tailscale(off)`; Idle ON → Idle +
+  `[tailscale(off)]`); capturas 180–181.
+- **Tic derecho:** 8 iconos (Tic, Destello, Estrella, Corazón, Rayo, Campana, Doble tic, Pulgar), 5 cuadros (Redondo, Cuadrado
+  redondeado, Cuadrado, Rombo, Sin cuadro) y 15 colores + Automático en `AnimatedTick`; el tic clásico mantiene su trazado exacto.
+- **Iconos y colores:** nuevo catálogo `IconSlot` con 29 ranuras y 2–6 opciones cada una + color propio (`IconColorOption`);
+  `IconStyle.kt` resuelve glifos y burbujas; aplicado a avisos (`AlertGlyph`), píldoras clásicas y con hueco, y tarjetas (Tailscale,
+  Carga, Temporizador, Quick controls, Volumen, Transferencia, Notas, Navegación, Búsqueda, clima en Idle). Editor
+  `IconCustomizationDialog` (vista previa animada, listas plegables, restablecer por ranura o todo) accesible desde la sección
+  «Iconos de la píldora» de Home y desde «Iconos» en Ajustes; persistido en DataStore (`tick_*`, `icon_choice_*`, `icon_color_*`).
+  Verificado en Nothing A065: Destello + Rombo + Cielo en un pulso real de ubicación sobre el launcher, Carga Eléctrico + Amarillo,
+  Linterna Bombilla + Ámbar, «3 activos» en Home; capturas 174–179 y asset `docs/readme/icons.png`.
+- **Tests/builds:** 66 core + 99 app = 165 unitarios OK (+3 `IslandReducerTest`, +7 `IconCustomizationTest`); 59 goldens existentes
+  verificados sin cambios y 7 nuevos grabados (66 en total) con `connectedDebugAndroidTest` en verde en Nothing A065; debug
+  **21 257 215 B**, release R8 **1 657 023 B**.
