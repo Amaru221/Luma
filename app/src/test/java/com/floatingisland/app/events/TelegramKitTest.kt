@@ -176,6 +176,77 @@ class TelegramKitTest {
     }
 
     @Test
+    fun `spanish telegram message with a Responder reply action is a message, never an incoming call`() {
+        // Telegram messages in Spanish also label the inline-reply action "Responder" (Reply): that must
+        // never be read as answering a call.
+        assertNull(
+            parse(
+                category = "msg",
+                styleName = "android.app.Notification\$MessagingStyle",
+                hasReplyRemoteInput = true,
+                title = "Marta",
+                text = "¿Vienes a la quedada?",
+                actionLabels = listOf("Responder", "Marcar como leído"),
+            )
+        )
+        assertNull(
+            parse(
+                category = "msg",
+                styleName = "android.app.Notification\$MessagingStyle",
+                hasReplyRemoteInput = false,
+                title = "Marta",
+                text = "Te escribo luego",
+                actionLabels = listOf("Responder"),
+            )
+        )
+        // A localized legacy call (no CallStyle/category) still needs and gets answer + decline/hang-up.
+        val realCall = parse(
+            category = null,
+            styleName = null,
+            title = "Llamada entrante de Marta",
+            text = "Telegram",
+            actionLabels = listOf("Rechazar", "Responder"),
+        )
+        assertNotNull(realCall)
+        assertTrue(realCall!!.ringing)
+    }
+
+    @Test
+    fun `missed telegram calls and call logs are not treated as active calls`() {
+        assertNull(
+            parse(
+                category = "call",
+                styleName = null,
+                isOngoing = false,
+                title = "Marta",
+                text = "Llamada perdida",
+                actionLabels = listOf("Devolver llamada"),
+            )
+        )
+        assertNull(
+            parse(
+                category = "call",
+                styleName = "android.app.Notification\$CallStyle",
+                isOngoing = false,
+                title = "Marta",
+                text = "Missed video call",
+                actionLabels = emptyList(),
+            )
+        )
+        // A real ongoing Telegram call with call wording is unaffected.
+        val ongoing = parse(
+            category = "call",
+            styleName = "android.app.Notification\$CallStyle",
+            isOngoing = true,
+            callTypeIncoming = false,
+            title = "Telegram video call",
+            actionLabels = listOf("Colgar", "Silenciar"),
+        )
+        assertNotNull(ongoing)
+        assertFalse(ongoing!!.ringing)
+    }
+
+    @Test
     fun `rejects generic ongoing notifications with no call signals`() {
         assertNull(
             parse(

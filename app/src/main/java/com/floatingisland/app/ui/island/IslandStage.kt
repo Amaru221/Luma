@@ -1,5 +1,6 @@
 package com.floatingisland.app.ui.island
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -27,6 +28,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -104,12 +106,42 @@ fun IslandStage(
      * channels (width/height out of sync -> a tall dark square during the collapse).
      */
     drivesMotion: Boolean = true,
+    /**
+     * Shade-close unfold. [revealGeneration] is bumped by the overlay session when the compact pill comes
+     * back after the notification shade (or hidden system bars) goes away; the first stage composition
+     * that sees the new generation and is allowed by [claimReveal] plays the pill deploying from the
+     * centre (front camera) to both sides. The animation value is read only inside the shell
+     * graphicsLayer (layer phase: zero recomposition / relayout per frame). The defaults (generation 0,
+     * never claimed) keep every other caller — Demo, Lab, goldens — completely unchanged.
+     */
+    revealGeneration: Int = 0,
+    claimReveal: (Int) -> Boolean = { false },
 ) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val expandedWidthDp = IslandDimens.expandedWidth(screenWidthDp)
     val fallback = remember { IdleItem() }
     val scrubbing = controller.scrubbing
+
+    // Shade-close unfold of the compact pill (0 = thin slit at the camera, 1 = full capsule). Runs here
+    // because the composition's frame clock drives the Animatable; the value is only read in the shell
+    // graphicsLayer, so the animation never recomposes. The reveal generation is claimed synchronously on
+    // the first composition so a freshly attached window already starts as the centre slit (no single
+    // full-pill frame before LaunchedEffect gets to run).
+    val claimedOnEnter = remember { revealGeneration > 0 && claimReveal(revealGeneration) }
+    val shadeReveal = remember { Animatable(if (claimedOnEnter) 0f else 1f) }
+    var animatedRevealGeneration by remember { mutableIntStateOf(if (claimedOnEnter) revealGeneration else 0) }
+    LaunchedEffect(revealGeneration) {
+        val animate = when {
+            revealGeneration <= 0 -> false
+            revealGeneration == animatedRevealGeneration -> true
+            else -> claimReveal(revealGeneration).also { if (it) animatedRevealGeneration = revealGeneration }
+        }
+        if (animate) {
+            if (shadeReveal.value > 0f) shadeReveal.snapTo(0f)
+            shadeReveal.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 380f))
+        }
+    }
 
     // Camera hole fit: when enabled the capsule wraps the calibrated front-camera hole, compact content
     // is laid out on the two wings and expanded cards stay full-bleed from the top while only their
@@ -416,6 +448,17 @@ fun IslandStage(
                             clip = true
                             val a = controller.appear.value.coerceIn(0f, 1f)
                             shadowElevation = (if (travel > 0.05f) 24.dp.toPx() else 14.dp.toPx()) * a
+                            // Shade-close unfold: when the compact pill returns after the notification shade
+                            // (or hidden system bars) goes away, it deploys from the centre — the front
+                            // camera — towards both sides. Only the layer is scaled (no relayout, no
+                            // recomposition); at 1 it is the ordinary capsule and nothing is overridden.
+                            if (!scrubbing && state is IslandState.Compact) {
+                                val unfold = shadeReveal.value
+                                if (unfold < 0.999f) {
+                                    scaleX = 0.04f + 0.96f * unfold
+                                    alpha = (0.40f + 0.60f * unfold).coerceIn(0f, 1f)
+                                }
+                            }
                         }
                         .drawBehind {
                             // Compact pill: flat dark-black background. Expanded card: the original capsule tone.

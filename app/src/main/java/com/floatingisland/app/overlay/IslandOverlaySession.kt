@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -133,6 +134,17 @@ class IslandOverlaySession(
     private var holePreviewView: ComposeView? = null
     private var holePreviewOwner: OverlayViewOwner? = null
     private var holePreviewAttached = false
+
+    /**
+     * Bumped every time the compact pill must unfold from the centre after the notification shade (or
+     * hidden system bars) goes away. IslandStage observes it and runs the animation with its own Compose
+     * Animatable/frame clock; each generation is claimed by exactly one stage composition.
+     */
+    private val shadeRevealGeneration = mutableIntStateOf(0)
+    private var claimedShadeRevealGeneration = 0
+    private var systemUiWasHidingIsland = false
+    /** True when the island was really on stage right before the notification shade / hidden bars took it. */
+    private var hiddenBySystemUiFromVisible = false
 
     private var currentParams: WindowManager.LayoutParams? = null
     private var currentMode: WindowMode? = null
@@ -530,8 +542,26 @@ class IslandOverlaySession(
         }
         scope.launch {
             // Notification shade open or status bar hidden (immersive / fullscreen games): hide the island
-            // until the shade closes / the status bar is back.
-            OverlayState.systemUi.collect { refreshVisibility() }
+            // until the shade closes / the status bar is back. When it comes back as the compact pill, it
+            // unfolds from the centre (front camera) to both sides instead of popping in instantly.
+            OverlayState.systemUi.collect { ui ->
+                val wasHiding = systemUiWasHidingIsland
+                systemUiWasHidingIsland = ui.hideIsland
+                if (ui.hideIsland) {
+                    // Remember whether the island was actually visible when the shade took it away (not
+                    // when our own app, the reply sheet or a stopped overlay was already hiding it).
+                    hiddenBySystemUiFromVisible = wasHiding || (
+                        !appInForeground && !OverlayState.replySurface.value && !isSuspended() &&
+                            coordinator.state.value !is IslandState.Hidden
+                        )
+                } else if (wasHiding && hiddenBySystemUiFromVisible) {
+                    hiddenBySystemUiFromVisible = false
+                    if (!isEffectivelyHidden() && coordinator.state.value is IslandState.Compact) {
+                        triggerShadeReveal()
+                    }
+                }
+                refreshVisibility()
+            }
         }
         scope.launch {
             while (true) {
@@ -572,7 +602,29 @@ class IslandOverlaySession(
         holePreviewView = null
         holePreviewOwner?.destroy()
         holePreviewOwner = null
+        shadeRevealGeneration.intValue = 0
+        claimedShadeRevealGeneration = 0
+        systemUiWasHidingIsland = false
+        hiddenBySystemUiFromVisible = false
         touchRegionInstalled = false
+    }
+
+    /**
+     * Deploys the compact pill from the centre (where the front camera / cutout is) to both sides when it
+     * comes back after the notification shade or hidden system bars go away. Only bumps a generation
+     * counter: IslandStage runs the animation with its own Compose Animatable (frame clock) and reads it
+     * only inside its shell graphicsLayer (layer phase, zero recomposition / relayout per frame).
+     */
+    private fun triggerShadeReveal() {
+        Log.i(TAG, "shade reveal: unfolding compact pill from the centre")
+        shadeRevealGeneration.intValue += 1
+    }
+
+    /** True exactly once per reveal generation (the first stage composition that sees it animates). */
+    private fun claimShadeReveal(generation: Int): Boolean {
+        if (generation == 0 || generation == claimedShadeRevealGeneration) return false
+        claimedShadeRevealGeneration = generation
+        return true
     }
 
     /** Called when the accessibility overlay toggle or [OverlayState.appVisible] changes. */
@@ -1080,6 +1132,10 @@ class IslandOverlaySession(
                             // Single motion driver: fullscreen stage for card/alert/morph, compact stage only
                             // for the steady compact pill (no duplicated animations on the shared controller).
                             drivesMotion = if (compactStage) state is IslandState.Compact else state !is IslandState.Compact,
+                            // Shade-close unfold: generation observed by the stage; claimed once so the
+                            // window that composes for the reveal animates and later windows do not replay it.
+                            revealGeneration = shadeRevealGeneration.intValue,
+                            claimReveal = ::claimShadeReveal,
                         )
                     }
                 }

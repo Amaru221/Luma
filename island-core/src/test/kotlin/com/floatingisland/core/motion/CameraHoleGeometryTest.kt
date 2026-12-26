@@ -87,6 +87,43 @@ class CameraHoleGeometryTest {
     }
 
     @Test
+    fun `idle clock with a two-digit hour widens both wings so 10 colon 05 is never ellipsized`() {
+        val singleDigit = IdleItem(time = "9:41", batteryPercent = 76)
+        val ten = IdleItem(time = "10:05", batteryPercent = 76)
+        val eleven = IdleItem(time = "11:59", batteryPercent = 76)
+        val twelve = IdleItem(time = "12:00", batteryPercent = 100)
+        // Four-character clock keeps the historical 90 dp capsule; five-character clocks add 5 dp per wing.
+        assertEquals(0f, IslandDimens.holeWingExtraWidth(singleDigit), 0f)
+        assertEquals(5f, IslandDimens.holeWingExtraWidth(ten), 0f)
+        assertEquals(5f, IslandDimens.holeWingExtraWidth(eleven), 0f)
+        assertEquals(5f, IslandDimens.holeWingExtraWidth(twelve), 0f)
+        assertEquals(90f, IslandDimens.compactWidthWithHole(singleDigit, 22f), 0f)
+        assertEquals(100f, IslandDimens.compactWidthWithHole(ten, 22f), 0f)
+        assertEquals(100f, IslandDimens.compactWidthWithHole(eleven, 22f), 0f)
+        assertEquals(100f, IslandDimens.compactWidthWithHole(twelve, 22f), 0f)
+        // Both wings grow equally: 34 dp for the clock, and the hole stays exactly centred.
+        for (item in listOf(ten, eleven, twelve)) {
+            for (hole in listOf(10f, 22f, 40f, 48f)) {
+                val width = IslandDimens.compactWidthWithHole(item, hole)
+                assertEquals(hole + IslandDimens.CAMERA_HOLE_EXTRA_WIDTH + 10f, width, 0.001f)
+                val left = IslandDimens.holeLeftInCapsule(width, hole)
+                assertEquals((width - hole) / 2f, left, 0.001f)
+                val wing = left - IslandDimens.CAMERA_HOLE_EDGE_PAD - IslandDimens.CAMERA_HOLE_CLEARANCE
+                assertEquals(IslandDimens.CAMERA_HOLE_WING_WIDTH + 5f, wing, 0.001f)
+                assertTrue(wing >= 34f)
+            }
+        }
+        // Hole width is still clamped, other items and alert pills keep their historical widths.
+        assertEquals(
+            IslandDimens.compactWidthWithHole(ten, 48f),
+            IslandDimens.compactWidthWithHole(ten, 120f),
+            0f,
+        )
+        assertEquals(90f, IslandDimens.compactWidthWithHole(ChargingItem(percent = 76), 22f), 0f)
+        assertEquals(22f + IslandDimens.CAMERA_HOLE_EXTRA_WIDTH, IslandDimens.alertWidthWithHole("", 22f), 0f)
+    }
+
+    @Test
     fun `alert width around the hole grows with the title and stays symmetric`() {
         val status = IslandDimens.alertWidthWithHole("", 22f)
         val short = IslandDimens.alertWidthWithHole("Unplugged", 22f)

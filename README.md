@@ -9,8 +9,8 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="166 tests unitarios" src="https://img.shields.io/badge/tests-166%20en%20verde-2EA043?style=flat-square">
-    <img alt="67 goldens" src="https://img.shields.io/badge/goldens-67-2EA043?style=flat-square">
+    <img alt="171 tests unitarios" src="https://img.shields.io/badge/tests-171%20en%20verde-2EA043?style=flat-square">
+    <img alt="71 goldens" src="https://img.shields.io/badge/goldens-71-2EA043?style=flat-square">
     <img alt="APK release 1,6 MB" src="https://img.shields.io/badge/APK%20release-1%2C6%20MB-7C5CFF?style=flat-square">
     <img alt="Consumo ≈ 0,10 %/h" src="https://img.shields.io/badge/consumo-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
   </p>
@@ -32,6 +32,29 @@ inspeccionar el morphing frame a frame.
 <p align="center">
   <img src="docs/readme/icon.png" width="96" alt="Icono de Luma" />
 </p>
+
+---
+
+## 📥 Descargar · Release 1.1.0
+
+| Archivo | Qué es |
+|---|---|
+| **[`releases/luma-1.1.0.apk`](releases/luma-1.1.0.apk)** | APK release **firmado** (R8 + shrinkResources, 1 665 215 B ≈ 1,67 MB), listo para instalar en Android 8.0+. |
+| [`releases/RELEASE_NOTES.md`](releases/RELEASE_NOTES.md) | Notas de la versión: novedades, instalación, permisos, firma y cómo reproducirla. |
+| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 del APK y del mapping de R8 comprimido (`luma-1.1.0-mapping.txt.gz`). |
+| [`signing/`](signing/README.md) | Clave de distribución autofirmada (`luma-release.jks` + `keystore.properties`) para regenerar la release con la misma firma. |
+
+SHA-256 del APK: `8e6e4caad1f7f926457362ad2cb2ec5349ef0ed14bdb38257875da4cf29db672`.
+Certificado de firma (SHA-256): `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`.
+
+```powershell
+adb install -r releases\luma-1.1.0.apk
+```
+
+> **¿Venís de un APK debug?** La release está firmada con la clave de Luma, no con la clave de debug:
+> Android no deja actualizar por encima de otra firma (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Desinstala
+> primero la versión anterior (se pierden sus ajustes) e instala este APK; las siguientes releases con la
+> misma clave ya se instalarán encima.
 
 ---
 
@@ -136,7 +159,7 @@ Más de 180 capturas del proceso (emulador y Nothing A065) en [`docs/screenshots
 | **Home, Demo, Lab y Live** | Home en español con estado del overlay, permisos y switches persistidos (DataStore) agrupados por naturaleza: Carga y batería, Isla y reposo, Mensajería, Llamadas y notificaciones, Música/linterna/volumen, Red y tiempo, Bloqueo y pantalla. Demo interactiva con 14 toggles; Lab con scrub 0→1, rigidez, damping, slow-mo, HUD y replay; Live con el estado de cada fuente y pruebas de extremo a extremo. |
 | **Ajustes** | Hoja Material 3 en español: **Hueco de cámara primero**; al abrir la hoja la **píldora real se ancla arriba sobre la barra de estado** (sin imágenes de previsualización) y se ajusta en directo con los sliders; apariencia (Material You o 6 paletas), animación, auto-colapso, hápticos, overlay, efectos de entrada, botón **Restablecer valores** con confirmación y más. |
 | **Iconos personalizables** | **Tic derecho:** 8 iconos (tic, destello, estrella, corazón, rayo, campana, doble tic y pulgar), 5 cuadros (redondo, cuadrado redondeado, cuadrado, rombo y sin cuadro) y 15 colores + Automático. **29 iconos** de píldoras, avisos y tarjetas con 2–6 dibujos alternativos cada uno y color propio; vista previa animada, restablecer por icono o todos. Se edita desde Home («Iconos de la píldora») o desde Ajustes → «Iconos», y se guarda con DataStore. |
-| **Entrada y pulido visual** | 8 animaciones de entrada (Ninguna, Chispas, Radar, Ondulado, Halo, Pixels, Vice City y Halftone) con **previsualización en vivo** encima de los chips, `AnimatedTick` personalizable, `AnimatedPadlock`, `WaveSlider`, anillo de carga y tarjetas full-bleed alrededor del hueco. |
+| **Entrada y pulido visual** | 8 animaciones de entrada (Ninguna, Chispas, Radar, Ondulado, Halo, Pixels, Vice City y Halftone) con **previsualización en vivo** encima de los chips, `AnimatedTick` personalizable, `AnimatedPadlock`, `WaveSlider`, anillo de carga, tarjetas full-bleed alrededor del hueco y **despliegue de la píldora desde el centro (la cámara) hacia los lados** al cerrar la persiana de notificaciones. |
 
 > La interfaz de usuario, los textos del sistema y los avisos están en **español**. Algunas capturas de
 > referencia y el contenido de ejemplo del laboratorio conservan textos en inglés.
@@ -215,16 +238,17 @@ solo Compose, DataStore y ProfileInstaller.
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# Tests JVM (66 del núcleo + 100 de la app = 166)
+# Tests JVM (67 del núcleo + 104 de la app = 171)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # APK debug
 ./gradlew :app:assembleDebug
 # → app/build/outputs/apk/debug/app-debug.apk  (~21 MB)
 
-# APK release minificado con R8 (sin firmar; hay que firmarlo para instalarlo)
+# APK release minificado con R8 y FIRMADO (firma de signing/luma-release.jks; ver signing/README.md)
 ./gradlew :app:assembleRelease
-# → app/build/outputs/apk/release/app-release-unsigned.apk  (~1,5 MB)
+# → app/build/outputs/apk/release/app-release.apk  (~1,67 MB, firmado e instalable)
+# (si falta signing/keystore.properties, el build genera app-release-unsigned.apk sin firmar)
 
 # Build release-like no debuggable para medir rendimiento
 ./gradlew :app:assembleBenchmark
@@ -234,7 +258,9 @@ cd Luma
 En Windows usa `.\gradlew.bat` con los mismos argumentos. Instalar y abrir:
 
 ```powershell
-adb install -r app\build\outputs\apk\debug\app-debug.apk
+# release empaquetada (firmada) o APK debug recién compilado
+adb install -r releases\luma-1.1.0.apk
+# adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
 
@@ -257,7 +283,7 @@ voz/vídeo, clima, media…) y ver el estado de cada fuente en tiempo real.
 ### Tests, goldens y rendimiento
 
 ```powershell
-# Verificar los 67 goldens en emulador/dispositivo
+# Verificar los 71 goldens en emulador/dispositivo
 $env:ANDROID_SERIAL = "emulator-5554"
 .\gradlew.bat :app:connectedDebugAndroidTest
 
@@ -280,13 +306,13 @@ python tools\perf_suite.py
 
 | Métrica | Resultado | Dónde |
 |---|---|---|
-| Tests unitarios | **166 en verde** (66 `island-core` + 100 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
-| Golden screenshots | **67** capturas de referencia Compose | `app/src/androidTest/assets/goldens/` |
+| Tests unitarios | **171 en verde** (67 `island-core` + 104 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Golden screenshots | **71** capturas de referencia Compose | `app/src/androidTest/assets/goldens/` |
 | Arranque en frío · Nothing A065 (Android 16) | **273,7 ms** con Baseline Profile vs 311,2 ms sin perfil (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animación con toques reales · Nothing A065 | 1 153 frames, **0,35 % janky**, 0 vsync perdidos, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Arranque y frames · emulador API 34 (sin GPU) | 1 354 ms de arranque; línea base comparable entre rondas | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
 | Consumo · Nothing A065 | **≈ 0,10 %/h** de media (≈ 2,4 %/día): 0,15 %/h con pantalla encendida, 0,04 %/h en reposo; solo CPU | `workflow_state.md` (R30) |
-| Tamaño APK | debug **21,3 MB** · release R8 **1,66 MB** · benchmark **1,63 MB** | `app/build/outputs/apk/` |
+| Tamaño APK | debug **21,3 MB** · release R8 firmado **1,67 MB** (`releases/luma-1.1.0.apk`) · benchmark **1,63 MB** | `releases/` · `app/build/outputs/apk/` |
 
 El **Baseline Profile** (93 reglas de clase) va empaquetado en `assets/dexopt/baseline.prof` con
 `profileinstaller`. El módulo `:benchmark` usa Macrobenchmark oficial (`StartupTimingMetric` y

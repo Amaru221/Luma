@@ -113,6 +113,14 @@ interface VoipKit {
 
     private fun incomingRegex(): Regex = Regex("""(?i)\b(incoming|entrante)\b""")
 
+    /**
+     * Text of a call log entry (missed / declined / cancelled / ended call), never an active or ringing
+     * call. Such notifications (often tagged category "call" by the chat app) carry no call action at all.
+     */
+    private fun callLogRegex(): Regex = Regex(
+        """(?i)\b(missed|perdida|perdido|perdidas|unanswered|no\s+contestada|canceled|cancelada|cancelled|declined|rechazada|terminada|ended)\b"""
+    )
+
     private fun videoRegex(): Regex = Regex("""(?i)\b(video|vídeo|videollamada|video\s+call)\b""")
 
     private fun fromRegex(): Regex = Regex("""(?i)\b(?:from|de)\s+([\p{L}][\p{L} .'-]{1,40})""")
@@ -122,8 +130,19 @@ interface VoipKit {
 
     /**
      * True when the notification has enough call signals to be treated as a VoIP call of this app (and not
-     * as a regular chat message that merely mentions the word "call"). Messaging notifications with a
-     * RemoteInput reply are rejected unless the platform explicitly marks them as a call.
+     * as a regular chat message that merely mentions the word "call").
+     *
+     * Careful with action labels: the Spanish reply action of WhatsApp / Telegram messages is labelled
+     * «Responder» (Reply), the same word as the answer action of a call. Treating a single such label as
+     * "Answer" turned ordinary chat messages into incoming-call pills. Therefore:
+     *  1. A notification with a free-form reply action (RemoteInput) is a message, never a call, unless the
+     *     platform explicitly marks it as a call (CallStyle, category "call", `android.callType` extras).
+     *  2. Call-log notifications ("Missed voice call" / "Llamada perdida", declined, cancelled, ended call)
+     *     are plain notifications, never an active or ringing call — even if the chat app tags them as
+     *     category "call" or attaches call-like buttons such as «Responder llamada».
+     *  3. Without explicit markers, two independent call signals are required: an answer paired with
+     *     decline/hang-up, an ongoing notification with an end action that talks about a call, or a
+     *     full-screen intent that talks about a call.
      */
     fun isCallNotification(
         packageName: String,
@@ -145,11 +164,17 @@ interface VoipKit {
         val callStyle = styleName?.contains("CallStyle") == true
         val categoryCall = category.equals("call", ignoreCase = true)
         val explicitCall = callStyle || categoryCall || callTypeKnown
-        if (hasReplyRemoteInput && !explicitCall && !hasAnswer) return false
-        if (explicitCall || hasAnswer || isOngoing && hasEnd && callWordRegex().containsMatchIn("$title $text")) {
-            return true
-        }
-        return hasFullScreenIntent && callWordRegex().containsMatchIn("$title $text")
+        val blob = "$title $text"
+        // 1. Free-form reply (RemoteInput) → chat message, even if its button says "Responder" / "Answer".
+        if (hasReplyRemoteInput && !explicitCall) return false
+        // 2. Call-log entries (missed / declined / cancelled / ended) are notifications, not live calls.
+        if (callLogRegex().containsMatchIn(blob)) return false
+        // 3. Platform call markers win.
+        if (explicitCall) return true
+        // 4. No explicit marker: require a pair / contextual call signal, never a lone answer-like label.
+        return (hasAnswer && hasEnd) ||
+            (isOngoing && hasEnd && callWordRegex().containsMatchIn(blob)) ||
+            (hasFullScreenIntent && callWordRegex().containsMatchIn(blob))
     }
 
     /**

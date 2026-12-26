@@ -171,6 +171,88 @@ class WhatsAppKitTest {
     }
 
     @Test
+    fun `spanish message with a Responder reply action is a message, never an incoming call`() {
+        // Real WhatsApp messages in Spanish expose the inline-reply action as "Responder" (Reply). The
+        // old heuristic read that label as Answer and turned ordinary messages into incoming-call pills.
+        val replyBlocked = parse(
+            category = "msg",
+            styleName = "android.app.Notification\$MessagingStyle",
+            hasReplyRemoteInput = true,
+            title = "Ana",
+            text = "¿Vienes a cenar?",
+            actionLabels = listOf("Responder", "Marcar como leída"),
+        )
+        assertNull(replyBlocked)
+        // Even without a RemoteInput, a lone "Responder" button (no decline / hang-up, no explicit call
+        // marker) is not enough evidence to call it a call.
+        val loneResponder = parse(
+            category = "msg",
+            styleName = "android.app.Notification\$MessagingStyle",
+            hasReplyRemoteInput = false,
+            title = "Ana",
+            text = "Llámame cuando puedas",
+            actionLabels = listOf("Responder"),
+        )
+        assertNull(loneResponder)
+        // A Spanish call with answer + decline labels is still recognized even without CallStyle/category.
+        val realCall = parse(
+            category = null,
+            styleName = null,
+            title = "Llamada entrante de Marta",
+            text = "WhatsApp",
+            actionLabels = listOf("Rechazar", "Responder"),
+        )
+        assertNotNull(realCall)
+        assertTrue(realCall!!.ringing)
+    }
+
+    @Test
+    fun `missed call and call log notifications are not treated as active calls`() {
+        // A missed-call notification often keeps category "call" but has no live call behind it.
+        assertNull(
+            parse(
+                category = "call",
+                styleName = null,
+                isOngoing = false,
+                title = "Marta",
+                text = "Llamada perdida",
+                actionLabels = listOf("Devolver llamada"),
+            )
+        )
+        assertNull(
+            parse(
+                category = "call",
+                styleName = "android.app.Notification\$CallStyle",
+                isOngoing = false,
+                title = "Marta",
+                text = "Missed voice call",
+                actionLabels = emptyList(),
+            )
+        )
+        assertNull(
+            parse(
+                category = "call",
+                styleName = null,
+                isOngoing = false,
+                title = "Marta",
+                text = "Llamada de voz perdida",
+                actionLabels = listOf("Responder"),
+            )
+        )
+        // A real ongoing call with call wording is unaffected.
+        val ongoing = parse(
+            category = "call",
+            styleName = "android.app.Notification\$CallStyle",
+            isOngoing = true,
+            callTypeIncoming = false,
+            title = "WhatsApp call",
+            actionLabels = listOf("Colgar", "Silenciar"),
+        )
+        assertNotNull(ongoing)
+        assertFalse(ongoing!!.ringing)
+    }
+
+    @Test
     fun `rejects generic ongoing notifications with no call signals`() {
         assertNull(
             parse(

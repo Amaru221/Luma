@@ -258,6 +258,12 @@ class GoldenScreenshotTest {
         holePill("hole_pill_charging", charging),
         holePill("hole_pill_notification", notification),
         holePill("hole_pill_idle", IdleItem(time = "9:41", batteryPercent = 76)),
+        // Idle clock with a two-digit hour ("10:05", "11:59", "12:00"): the capsule grows 5 dp per wing so
+        // the five-character time is shown in full (it used to be ellipsized as "10:…").
+        holePill("hole_pill_idle_1005", IdleItem(time = "10:05", batteryPercent = 76)),
+        holePill("hole_pill_idle_1159", IdleItem(time = "11:59", batteryPercent = 76)),
+        holePill("hole_pill_idle_1200", IdleItem(time = "12:00", batteryPercent = 100)),
+        pill("pill_idle_1005", IdleItem(time = "10:05", batteryPercent = 76)),
         holePill("hole_pill_controls", QuickControlsItem(activeToggles = setOf("wifi", "bluetooth", "flashlight"))),
         holePill(
             "hole_pill_transfer_paused",

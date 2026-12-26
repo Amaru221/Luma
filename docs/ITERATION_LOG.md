@@ -935,3 +935,62 @@ Wi‑Fi on, avión off).
   tras caducar, Idle+`[tailscale(off)]`); capturas 182–184 y `docs/readme/tailscale.png`.
 - **Tests/builds:** 66 core + 100 app = 166 unitarios OK (+1 `PresencePolicyTest`); 67 goldens OK (solo cambiaron los 2 de la
   tarjeta Tailscale + 1 nuevo); debug 21 257 215 B; release R8 1 657 023 B.
+
+## Ronda 42 - Ronda 37: hora completa en la píldora Idle con hueco (10:05, 11:59, 12:00)
+
+- **Causa:** la hora en 12 h sin cero inicial pasa de 4 a 5 caracteres a las 10, 11 y 12 («10:05»); el ala fija de 29 dp a 12,5 sp
+  SemiBold con `Ellipsis` la recortaba como «10:…» (y «100%» en el ala derecha quedaba justo).
+- **Solución:** en `IslandDimens`, `CAMERA_HOLE_IDLE_TWO_DIGIT_HOUR_EXTRA = 5f`, `holeWingExtraWidth(item)` (5 dp por ala solo para
+  `IdleItem` con `time.length > 4`) y `compactWidthWithHole = hole + 68 + 2 × extra`: 90 → **100 dp** (hueco 22), alas 29 → 34 dp,
+  hueco centrado. Alertas, `compactWidth` y demás ítems no cambian; `computeTouchableRect` ya usa `compactWidthWithHole`. La píldora
+  clásica (90 dp) también muestra «10:05» completa (golden).
+- **Tests:** nuevo caso en `CameraHoleGeometryTest`; 67 core + 100 app = **167 unitarios OK**. **4 goldens nuevos** (71 en total):
+  `hole_pill_idle_1005`, `hole_pill_idle_1159`, `hole_pill_idle_1200` y `pill_idle_1005`; grabados y verificados en emulador API 34 con
+  `am instrument` (OK, 11,7 s); los 67 anteriores sin cambios.
+- **Builds:** debug 21 257 215 B; release R8 1 657 023 B. Pendiente: instalar en Nothing A065 (no conectado). README (badges 167 tests /
+  71 goldens), `workflow_state.md` y este log actualizados.
+
+## Ronda 43 - Ronda 38: mensajes de WhatsApp/Telegram que parecían llamadas + despliegue de la píldora desde la cámara al cerrar la persiana
+
+- **Falso positivo mensaje → llamada (WhatsApp y Telegram):** `VoipKit.isCallNotification` leía la etiqueta «Responder» de la acción de
+  respuesta inline (RemoteInput) como `Answer` (la misma palabra que usa la acción de contestar una llamada en español), así que
+  mensajes normales con respuesta inline se mostraban como llamada entrante. Ahora: (1) si la notificación tiene RemoteInput es un
+  mensaje salvo que la plataforma la marque explícitamente como llamada (CallStyle, categoría `call`, extras `android.callType`);
+  (2) las notificaciones de registro de llamada («Missed voice call», «Llamada perdida», rechazada, cancelada, terminada) nunca son
+  una llamada activa/entrante aunque conserven la categoría `call` o botones como «Devolver llamada»/«Responder»; (3) sin marcador
+  explícito hacen falta dos señales (Answer + Decline/HangUp, o notificación ongoing/full-screen que hable de llamada), nunca un
+  «Responder» suelto. Tests nuevos en `WhatsAppKitTest` y `TelegramKitTest` (2 + 2).
+- **Despliegue desde el centro al cerrar la persiana:** `IslandOverlaySession` detecta la transición `hideIsland` true → false
+  (`OverlayState.systemUi`) y, si la isla estaba realmente visible antes de que la persiana la ocultara y ahora está en `Compact`,
+  incrementa `shadeRevealGeneration`. `IslandStage` reclama esa generación una sola vez (síncrono en la primera composición para que
+  la ventana recién adjuntada ya nazca como ranura central, sin fotograma previo a tamaño completo), anima un `Animatable` local
+  `0 → 1` con muelle (damping 0,78 / stiffness 380) y lo lee **solo** dentro del `graphicsLayer` de la cápsula: `scaleX` de 0,04 → 1
+  alrededor del centro y alpha 0,40 → 1. El eje del despliegue coincide con la cámara frontal y el hueco; sin recomposición ni
+  relayout por frame; al terminar el valor es 1 (sin efecto). Si la isla no está en `Compact` al volver, no hay animación. La primera
+  implementación usaba un `Animatable` en el scope del servicio y falló (`MonotonicFrameClock is not available`); se movió a la
+  composición de `IslandStage`.
+- **Verificado en emulador API 34 (`opentv_phone`):** persiana abajo (`cmd statusbar expand-notifications`) → `hide=true`, 0 ventanas
+  `Luma`; persiana arriba (`cmd statusbar collapse`) → `systemUi shadeOpen=false … hide=false` → log
+  `shade reveal: unfolding compact pill from the centre`; `screenrecord` 540×960 (24,6 fps, 63 frames) y tira de fotogramas
+  `174_emulator_shade_reveal_unfold_frames.png`: ranura vertical fina en el centro (f53–f54) → cápsula gris pequeña (f55) → crece
+  desde el centro hacia los lados (f56–f59) → cápsula completa (f60–f62), sin «pop» previo; segundo ciclo repetido sin errores ni
+  `FATAL EXCEPTION`; tras la animación la isla vuelve a `Compact(active=idle)` con sus 2 ventanas.
+- **Tests/builds:** 67 core + 104 app = **171 unitarios OK**; goldens sin cambios (71, `revealGeneration = 0` por defecto);
+  debug 21 257 215 B; release R8 1 657 023 B (contiene `shade reveal: unfolding compact pill…`). Docs y README (badges 171 tests /
+  71 goldens) actualizados. Pendiente: verificación en Nothing A065 (no conectado en esta ronda).
+
+## Ronda 44 - Ronda 39: release 1.1.0 firmada y empaquetada en el repositorio
+
+- **Versión y firma:** `versionCode 2` / `versionName 1.1.0`; `signing/luma-release.jks` (PKCS12, RSA 4096, alias `luma`, validez
+  10 000 días, SHA-256 `78F0B037…AE25`) + `signing/keystore.properties`; `app/build.gradle.kts` lee las propiedades y firma el
+  `release` build type (si faltan, cae a APK sin firmar). `signing/README.md` documenta uso y seguridad.
+- **Artefactos en `releases/`:** `luma-1.1.0.apk` (1 665 215 B; `apksigner verify` v2 OK, 1 firmante; `zipalign -c` OK; no
+  debuggable; `com.floatingisland.app` 1.1.0, minSdk 26, targetSdk 35, label Luma; SHA-256
+  `8e6e4caad1f7f926457362ad2cb2ec5349ef0ed14bdb38257875da4cf29db672`), `luma-1.1.0-mapping.txt.gz` (2,4 MB),
+  `SHA256SUMS.txt` y `RELEASE_NOTES.md` (novedades R31–R38, instalación, permisos, firma, aviso para quien viene de debug).
+- **Smoke test del release R8 en emulador API 34:** instalado tras desinstalar el debug (firma distinta), arranca, overlay
+  `Compact(active=idle)` con 2 ventanas, persiana abajo → 0 ventanas, persiana arriba → `shade reveal: unfolding compact pill from
+  the centre` + `hide=false` + 2 ventanas; sin crashes; píldora «2:33 | 100%» visible sobre el launcher.
+- **Tests/builds:** 171 unitarios OK; `:app:assembleRelease` OK (1 min 19 s). README con sección «Descargar · Release 1.1.0»,
+  contadores 171 tests / 71 goldens y tamaño release 1,67 MB. Nothing A065 no conectado: para instalar la release hay que
+  desinstalar antes el APK debug (firma distinta).

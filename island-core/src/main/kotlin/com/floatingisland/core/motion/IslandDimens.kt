@@ -146,6 +146,19 @@ object IslandDimens {
     const val CAMERA_HOLE_EXTRA_WIDTH =
         2f * (CAMERA_HOLE_EDGE_PAD + CAMERA_HOLE_WING_WIDTH + CAMERA_HOLE_CLEARANCE)
 
+    /**
+     * Extra width added to **each** wing when the idle clock needs a two-digit hour ("10:05", "11:30",
+     * "12:45"): five characters at 12.5 sp do not fit in the base 29 dp wing and the clock used to be
+     * ellipsized as "10:…". Both wings grow equally (33–34 dp) so the hole stays exactly centred.
+     */
+    const val CAMERA_HOLE_IDLE_TWO_DIGIT_HOUR_EXTRA = 5f
+
+    /** Per-wing extra width required by [item]: only the idle clock with a two-digit hour grows. */
+    fun holeWingExtraWidth(item: IslandItem): Float = when {
+        item is IdleItem && item.time.length > 4 -> CAMERA_HOLE_IDLE_TWO_DIGIT_HOUR_EXTRA
+        else -> 0f
+    }
+
     /** Clamps the hole width to the supported calibration range. */
     fun clampHoleWidth(holeWidthDp: Float): Float = holeWidthDp.coerceIn(CAMERA_HOLE_MIN, CAMERA_HOLE_MAX_WIDTH)
 
@@ -154,11 +167,12 @@ object IslandDimens {
 
     /**
      * Width of the compact capsule wrapping the hole: wings + clearance + hole + clearance + wings.
-     * Every item gets the same compact capsule (hole + 90 dp = 112 dp with a 22 dp hole).
+     * Every item gets the same compact capsule (hole + 68 dp = 90 dp with a 22 dp hole), except the idle
+     * clock with a two-digit hour, which adds [CAMERA_HOLE_IDLE_TWO_DIGIT_HOUR_EXTRA] dp per wing (+10 dp)
+     * so "10:05", "11:30" and "12:45" are shown in full instead of ellipsized.
      */
-    @Suppress("UNUSED_PARAMETER")
     fun compactWidthWithHole(item: IslandItem, holeWidthDp: Float): Float =
-        clampHoleWidth(holeWidthDp) + CAMERA_HOLE_EXTRA_WIDTH
+        clampHoleWidth(holeWidthDp) + CAMERA_HOLE_EXTRA_WIDTH + 2f * holeWingExtraWidth(item)
 
     /**
      * Width of an alert pulse pill around the hole. Both wings are symmetric about the hole: the icon sits

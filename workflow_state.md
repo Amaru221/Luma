@@ -54,6 +54,9 @@
 | R34 | **Hueco de cámara en la barra de estado real:** fuera la imagen de la hoja; al abrir la hoja, la sesión del overlay fija la **píldora real** arriba (ventana `Luma · hueco de cámara`, sobre la barra de estado y el cutout físico) y sigue los sliders en directo; aviso + botón «Activar» si no hay sesión | **Hecho** (ronda 34, Nothing A065 Android 16) |
 | R35 | **Tailscale Off ya no tapa a Idle** (prioridad dinámica: On = 19, Off = Idle+1; cola y swipe; reconexión de Idle al encender/apagar) e **iconos personalizables**: tic derecho con 8 iconos + 5 cuadros + color; **29 iconos** de píldoras, avisos y tarjetas con 2–6 dibujos y color propio; editor en Home y Ajustes | **Hecho** (ronda 35) |
 | R36 | **Tailscale Off siempre visible al deslizar** entre píldoras activas (el swipe/promoción lo fija en primer plano y ya no rebota; al vaciarse la cola cede a Idle) y **tarjeta de Tailscale minimalista** (160 → 100 dp, icono 30 dp, estado en una línea, acciones de 36 dp) | **Hecho** (ronda 36) |
+| R37 | **Hora completa en la píldora Idle con hueco:** con horas de dos dígitos («10:05», «11:59», «12:00») la cápsula crece 5 dp por ala (90 → 100 dp con hueco 22) para que la hora nunca se recorte como «10:…»; el resto de píldoras y avisos mantienen su ancho | **Hecho** (ronda 37, emulador API 34; 4 goldens nuevos) |
+| R38 | **Mensajes de WhatsApp/Telegram que se confundían con llamadas:** una acción «Responder» con RemoteInput (respuesta inline) o un «Responder» suelto ya no cuentan como Answer; las notificaciones de llamada perdida/registro de llamada tampoco son llamadas activas. **Despliegue desde el centro:** al cerrar la persiana (o volver la barra de estado) la píldora compacta se despliega desde el centro/cámara hacia los lados en vez de aparecer de golpe | **Hecho** (ronda 38, emulador API 34) |
+| R39 | **Release 1.1.0 empaquetada y firmada en el repositorio:** `versionCode 2` / `versionName 1.1.0`, firma release con `signing/luma-release.jks` (PKCS12, RSA 4096) + `signing/keystore.properties`, `releases/luma-1.1.0.apk` (1 665 215 B, v2 OK, zipalign OK), mapping R8 comprimido, `SHA256SUMS.txt` y `RELEASE_NOTES.md`; smoke test del APK release en emulador | **Hecho** (ronda 39) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2308,3 +2311,152 @@ opciones de iconos para la mayoría que sea posible.»
       de 36 dp y «Abrir app» discreto; respeta icono y color personalizados y el hueco de cámara.
 - [x] 166 tests unitarios + 67 goldens OK; debug/release compilados; capturas 182–184 y docs actualizados; Tailscale real
       conectado/desconectado verificado en Nothing A065.
+
+---
+
+## Ronda 37 — Hora completa en la píldora Idle con hueco (horas de dos dígitos)
+
+### Pedido del usuario
+> «Hay un pequeño error en la hora: cuando son las 10 (probablemente en otro momento también) aparece "10:…" porque no cabe la info en
+> la píldora. Hay que corregir la píldora de la hora para que se vean todas las horas.»
+
+### Causa
+- `IslandOverlaySession.updateIdleClock` formatea la hora en 12 h sin cero inicial (`%d:%02d`): «9:41» son 4 caracteres, pero «10:05»,
+  «11:59» y «12:00» son 5. La píldora con hueco reserva un ala fija de `CAMERA_HOLE_WING_WIDTH = 29 dp` para el reloj (12,5 sp
+  SemiBold) y `WingValue` usa `maxLines = 1, overflow = Ellipsis`; «10:05» mide ~32 dp y se recortaba como «10:…». El ala derecha con
+  «100%» también quedaba justa con 29 dp.
+
+### Solución (geometría pura, sin tocar el texto ni el resto de píldoras)
+- `IslandDimens`:
+  - `CAMERA_HOLE_IDLE_TWO_DIGIT_HOUR_EXTRA = 5f` (dp por ala).
+  - `holeWingExtraWidth(item)`: 5 dp solo si `item is IdleItem && item.time.length > 4`; 0 para todo lo demás.
+  - `compactWidthWithHole(item, hole) = hole + CAMERA_HOLE_EXTRA_WIDTH + 2 × holeWingExtraWidth(item)` → 90 dp con «9:41» y
+    **100 dp** con «10:05» / «11:59» / «12:00» (hueco 22 dp); cada ala pasa de 29 a **34 dp** y ambas crecen por igual, así que el hueco
+    sigue exactamente centrado. Se quitó el `@Suppress("UNUSED_PARAMETER")` y se corrigió el KDoc (68 dp extra, 90 dp con hueco 22).
+  - `alertWidthWithHole`, `compactWidth` y el resto de ítems no cambian; el ancho táctil (`computeTouchableRect`) y la ventana Tight ya
+    usan `compactWidthWithHole`/márgenes con holgura (100 dp caben en los 124 dp de ventana Tight con hueco 22).
+- **Píldora clásica (sin hueco):** se comprobó con golden que «10:05» y «22°» caben en sus 90 dp sin cambios de código.
+
+### Verificación (emulador API 34 `opentv_phone`; el Nothing A065 no estaba conectado en esta ronda)
+- **Test unitario nuevo** en `CameraHoleGeometryTest`: `holeWingExtraWidth` (0 / 5 / 5 / 5), anchos 90 vs 100 dp, ala de 34 dp y hueco
+  centrado para huecos 10/22/40/48, clamping del hueco, y que otros ítems (carga = 90) y alertas de estado (90) conservan su ancho.
+  `:island-core:test` **67 OK** + `:app:testDebugUnitTest` **100 OK** = **167 tests OK**.
+- **Goldens nuevos (4):** `hole_pill_idle_1005` (100 dp, «10:05» | «76%»), `hole_pill_idle_1159` (100 dp, «11:59» | «76%»),
+  `hole_pill_idle_1200` (100 dp, «12:00» | «100%» completo) y `pill_idle_1005` (clásica 90 dp, sol · «10:05» · «22°»). Revisados a ojo
+  ampliados: las tres horas de dos dígitos se ven enteras, sin puntos suspensivos. Total **71 goldens** verificados con
+  `am instrument` (1 test, OK, 11,7 s) tras grabar con `recordGoldens=true`; los 67 anteriores no cambian.
+- **Builds:** debug **21 257 215 B**; release R8 **1 657 023 B**.
+- **Pendiente:** instalar el APK en el Nothing A065 cuando vuelva a estar conectado (la corrección es de geometría pura + goldens, ya
+  verificada en emulador); no se añadieron capturas nuevas de teléfono.
+
+### Definición de Done (R37)
+- [x] Con horas de dos dígitos (10, 11, 12) la píldora Idle con hueco muestra la hora completa («10:05», «11:59», «12:00»).
+- [x] El hueco sigue centrado (ambas alas +5 dp), el ancho táctil acompaña y el resto de píldoras/avisos no cambia.
+- [x] 167 tests unitarios + 71 goldens OK; debug/release compilados; docs actualizadas.
+
+---
+
+## Ronda 38 — Mensajes de WhatsApp/Telegram que se confundían con llamadas + despliegue de la píldora desde la cámara al cerrar la persiana
+
+### Pedido del usuario
+> «Hay un problema más: a veces recibe mensaje de WhatsApp y los identifica como una llamada; está mal eso, comprueba que no ocurra
+> también con Telegram. También quiero añadir otro efecto: cuando bajo la barra de notificaciones desaparece la píldora, cuando la subo
+> aparece instantáneamente. Quiero que en lugar de que aparezca instantáneo tenga un efecto desplegado del centro (lo que sería la
+> cámara frontal) hacia los lados.»
+
+### 1. Mensajes de WhatsApp / Telegram identificados como llamada (corregido)
+- **Causa:** en español, la acción de respuesta inline de WhatsApp y Telegram se llama **«Responder»** (Reply), exactamente igual que
+  la acción de contestar una llamada. `VoipKit.callActionOf` la mapea a `Answer` (necesario para llamadas reales) y
+  `isCallNotification` aceptaba `hasAnswer` como señal suficiente; además la guarda de RemoteInput solo rechazaba si `!hasAnswer`, así
+  que un mensaje normal con respuesta inline pasaba el filtro y se convertía en píldora/tarjeta de llamada entrante
+  (`handleVoipCall` lo consumía antes de `mapNotification`). El mismo código se comparte con Telegram (`VoipKit`), por lo que el fallo
+  también le afectaba.
+- **Arreglo en `VoipKit.isCallNotification` (común a WhatsApp y Telegram):**
+  1. Si la notificación tiene una acción con **RemoteInput** (respuesta inline) es un mensaje, nunca una llamada, salvo que la
+     plataforma la marque explícitamente como llamada (`CallStyle`, categoría `call` o extras `android.callType`).
+  2. Las notificaciones de **registro de llamada** (`Missed voice call`, «Llamada perdida», rechazada, cancelada, terminada — regex
+     `callLogRegex`) nunca son una llamada activa/entrante, aunque conserven la categoría `call` o botones como «Devolver llamada» o
+     «Responder» (antes una llamada perdida podía quedar como llamada en curso).
+  3. Sin marcador explícito ya no basta una etiqueta suelta: se exige `Answer + Decline/HangUp`, o una notificación ongoing con acción
+     de colgar que hable de llamada, o un full-screen intent que hable de llamada. Un «Responder» aislado de un mensaje ya no cuenta.
+  Las llamadas reales (CallStyle, categoría call, `android.callType`, o legado con Responder + Rechazar/Colgar) siguen pasando.
+- **Tests nuevos:** en `WhatsAppKitTest` y `TelegramKitTest` (2 + 2): mensaje en español con «Responder» + RemoteInput → null;
+  «Responder» suelto sin RemoteInput → null; llamada real localizada sin marcador explícito (Rechazar + Responder) → llamada entrante;
+  llamada perdida / CallStyle «Missed …» / «Llamada de voz perdida» → null; llamada en curso real → sigue siendo llamada.
+
+### 2. Despliegue de la píldora desde el centro al cerrar la persiana
+- **Antes:** al abrir la persiana (`systemUi.hideIsland = true`) se desmontan las ventanas; al cerrarla se volvían a montar y la
+  píldora compacta aparecía de golpe.
+- **Ahora:** `IslandOverlaySession` observa `OverlayState.systemUi`: recuerda si la isla estaba realmente visible cuando la persiana la
+  ocultó (`hiddenBySystemUiFromVisible`; no cuenta si estaba oculta por la propia app, la hoja de respuesta o la isla detenida) y, al
+  pasar `hideIsland` de true a false con el estado en `Compact`, llama a `triggerShadeReveal()` →
+  `shadeRevealGeneration.intValue += 1` (log `shade reveal: unfolding compact pill from the centre`). Si el estado al volver es
+  `Alert`/`Expanded` no se anima.
+- **Animación (`IslandStage.revealGeneration` + `claimReveal`):** la generación se reclama una sola vez por sesión
+  (`claimShadeReveal`) y **de forma síncrona en la primera composición** de la ventana recién adjuntada, de modo que el primer
+  fotograma ya es la ranura central (se corrigió un «pop» de 1 fotograma a tamaño completo que ocurría al lanzar el `Animatable` en
+  `LaunchedEffect`). El `Animatable` local va de 0 → 1 con `spring(dampingRatio = 0.78f, stiffness = 380f)`; su valor se lee **solo**
+  dentro del `graphicsLayer` de la cápsula: `scaleX = 0.04 + 0.96 × progreso` (origen el centro de la cápsula, que coincide con la
+  cámara frontal / hueco) y `alpha = 0.40 + 0.60 × progreso`. Fase de capa: 0 recomposiciones y 0 relayout por frame; al terminar
+  vale 1 y no altera nada. Demo, Lab y goldens usan los valores por defecto (generación 0) y no cambian. (Un primer intento con
+  `Animatable` en el scope del servicio falló con `MonotonicFrameClock is not available`; se movió a la composición.)
+- **Verificado en emulador API 34 (`opentv_phone`):** persiana abajo → `hide=true`, 0 ventanas `Luma`; persiana arriba →
+  `systemUi shadeOpen=false statusBarVisible=true hide=false`, log `shade reveal…`, y `screenrecord` 540×960 (63 frames a 24,6 fps):
+  la tira `174_emulator_shade_reveal_unfold_frames.png` muestra ranura vertical fina en el centro (f53–f54) → cápsula gris pequeña
+  (f55) → ensanchándose hacia ambos lados (f56–f59) → cápsula completa «12:18 | 100%» (f60–f62). Segundo ciclo expandir/colapsar
+  repetido: mismo log, sin `FATAL EXCEPTION`, la isla vuelve a `Compact(active=idle)` con sus 2 ventanas.
+
+### 3. Tests y builds
+- **Unitarios:** 67 core + 104 app = **171 OK** (`:island-core:test` + `:app:testDebugUnitTest`).
+- **Goldens:** sin cambios de renderizado (71; los stages de Demo/Lab usan `revealGeneration = 0`).
+- **APKs:** debug **21 257 215 B** (instalado y probado en el emulador); release R8 **1 657 023 B** (contiene el log del despliegue).
+- **Capturas nuevas:** `174_emulator_shade_reveal_unfold_frames.png`. README (badges 171 tests / 71 goldens y fila de entrada),
+  `workflow_state.md` y `docs/ITERATION_LOG.md` actualizados.
+- **Pendiente:** verificación en Nothing A065 (no conectado en esta ronda); el APK del teléfono sigue siendo el de la ronda anterior.
+
+### Definición de Done (R38)
+- [x] Un mensaje de WhatsApp/Telegram con acción «Responder» (respuesta inline) ya no se identifica como llamada.
+- [x] Las llamadas perdidas / registros de llamada tampoco se muestran como llamada activa; las llamadas reales siguen funcionando.
+- [x] Al cerrar la persiana de notificaciones (o volver la barra de estado) la píldora compacta se despliega desde el centro/cámara hacia
+      los lados, sin aparecer de golpe ni parpadear antes de empezar.
+- [x] 171 tests unitarios OK; 71 goldens sin cambios; debug/release compilados; verificado con `screenrecord` en emulador y docs
+      actualizadas.
+
+---
+
+## Ronda 39 — Release 1.1.0 firmada y empaquetada en el repositorio
+
+### Pedido del usuario
+> «Genera una release bien montado, con todo lo necesario y su APK para Android en el repositorio.»
+
+### Qué se ha montado
+- **Versión:** `versionCode 2` · `versionName 1.1.0` (Luma) en `app/build.gradle.kts`.
+- **Firma release:** `signing/luma-release.jks` (PKCS12, RSA 4096, alias `luma`, validez 10 000 días, certificado
+  autofirmado `CN=Luma, OU=Luma Mobile, O=Luma, L=Madrid, ST=Madrid, C=ES`, SHA-256 `78F0B037…AE25`) y
+  `signing/keystore.properties` (credenciales) + `signing/README.md` (uso, huella y aviso de seguridad). `app/build.gradle.kts`
+  lee las propiedades y firma el `release` build type; si el archivo falta, el build genera un APK sin firmar.
+- **APK release:** `releases/luma-1.1.0.apk` — **1 665 215 B** (R8 + shrinkResources, no debuggable, `com.floatingisland.app`,
+  `versionCode 2`, `versionName 1.1.0`, `minSdk 26`, `targetSdk 35`, label «Luma»). Verificado con
+  `apksigner verify --verbose --print-certs` (v2 OK, 1 firmante, RSA 4096, huella `78F0B037…AE25`) y
+  `zipalign -c -v 4` (Verification successful). SHA-256: `8e6e4caad1f7f926457362ad2cb2ec5349ef0ed14bdb38257875da4cf29db672`.
+- **Artefactos de release en `releases/`:** `luma-1.1.0.apk`, `luma-1.1.0-mapping.txt.gz` (mapping R8 comprimido, 2,4 MB),
+  `SHA256SUMS.txt`, `RELEASE_NOTES.md` (novedades R31–R38, instalación por móvil/ADB, permisos, firma, aviso para quien viene del
+  APK debug y cómo reproducirla).
+- **README:** nueva sección «Descargar · Release 1.1.0» con enlaces, SHA-256, huella, instalación y aviso de firma; sección de
+  compilación actualizada (release firmada, `app-release.apk`), contadores 171 tests / 71 goldens y tamaño release 1,67 MB.
+
+### Verificación
+- **Build:** `./gradlew :island-core:test :app:testDebugUnitTest :app:assembleRelease` → BUILD SUCCESSFUL; **171 tests OK**
+  (67 core + 104 app), 0 fallos; `app/build/outputs/apk/release/app-release.apk` firmado (1 665 215 B).
+- **Smoke test del APK release en emulador API 34 (R8 real):** instalado tras desinstalar el debug previo (firma distinta);
+  `versionCode=2 versionName=1.1.0`; arranca `MainActivity`; al activar Accesibilidad el overlay pasa a `Compact(active=idle)` con
+  2 ventanas `Luma`; persiana abajo → 0 ventanas; persiana arriba → log `shade reveal: unfolding compact pill from the centre`,
+  `hide=false`, 2 ventanas de vuelta; sin `FATAL EXCEPTION`; captura de la píldora «2:33 | 100%» sobre el launcher.
+- **Nota:** el Nothing A065 no estaba conectado durante esta ronda; sigue con el APK debug de la ronda 38. Para pasar a la release
+  hay que desinstalar antes la app en el móvil (firma release distinta de la debug) e instalar `releases/luma-1.1.0.apk`.
+- **Emulador:** el APK debug que tenía instalado se sustituyó por la release durante el smoke test (queda la release 1.1.0).
+
+### Definición de Done (R39)
+- [x] Release 1.1.0 compilada con R8, firmada (v2), alineada y no debuggable; probada en emulador.
+- [x] APK, mapping, checksums y notas de versión dentro de `releases/`; clave y credenciales de firma en `signing/`.
+- [x] README, `workflow_state.md` y `docs/ITERATION_LOG.md` actualizados; 171 tests OK.
