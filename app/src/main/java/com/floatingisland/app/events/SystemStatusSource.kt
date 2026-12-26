@@ -24,6 +24,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.floatingisland.app.data.IconSlot
 
 /** System states that produce a compact status pulse (icon on one wing, animated tick on the other). */
 enum class SystemStatus {
@@ -58,6 +59,28 @@ val SystemStatus.label: String
         SystemStatus.Silent -> "Modo silencio"
         SystemStatus.Vibrate -> "Modo vibración"
         SystemStatus.MobileData -> "Datos móviles"
+    }
+
+/**
+ * Customizable icon slot of each status pulse (the glyph the user picked in the icon editor). The Home
+ * switches use it to show the real icon of every status next to its switch, exactly like the other
+ * feature switches.
+ */
+val SystemStatus.iconSlot: IconSlot
+    get() = when (this) {
+        SystemStatus.Wifi -> IconSlot.Wifi
+        SystemStatus.Headphones -> IconSlot.Headphones
+        SystemStatus.Bluetooth -> IconSlot.Bluetooth
+        SystemStatus.Airplane -> IconSlot.Airplane
+        SystemStatus.Dnd -> IconSlot.Dnd
+        SystemStatus.Location -> IconSlot.Location
+        SystemStatus.Usb -> IconSlot.Usb
+        SystemStatus.Hotspot -> IconSlot.Hotspot
+        SystemStatus.Nfc -> IconSlot.Nfc
+        SystemStatus.PowerSave -> IconSlot.PowerSave
+        SystemStatus.Silent -> IconSlot.Silent
+        SystemStatus.Vibrate -> IconSlot.Vibrate
+        SystemStatus.MobileData -> IconSlot.MobileData
     }
 
 /**

@@ -35,20 +35,20 @@ inspeccionar el morphing frame a frame.
 
 ---
 
-## 📥 Descargar · Release 1.1.1
+## 📥 Descargar · Release 1.1.2
 
 | Archivo | Qué es |
 |---|---|
-| **[`releases/luma-1.1.1.apk`](releases/luma-1.1.1.apk)** | APK release **firmado** (R8 + shrinkResources, 1 681 599 B ≈ 1,68 MB), listo para instalar en Android 8.0+. Incluye las casillas para elegir cada aviso de estado (Wi‑Fi, GPS, USB, Bluetooth…). |
+| **[`releases/luma-1.1.2.apk`](releases/luma-1.1.2.apk)** | APK release **firmado** (R8 + shrinkResources, 1 665 215 B ≈ 1,67 MB), listo para instalar en Android 8.0+. Incluye **interruptores individuales** (como el resto de switches) para elegir qué aviso de estado aparece: Wi‑Fi, GPS, USB, Bluetooth… |
 | [`releases/RELEASE_NOTES.md`](releases/RELEASE_NOTES.md) | Notas de la versión: novedades, instalación, permisos, firma y cómo reproducirla. |
-| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 del APK y del mapping de R8 comprimido (`luma-1.1.1-mapping.txt.gz`). |
+| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 del APK y del mapping de R8 comprimido (`luma-1.1.2-mapping.txt.gz`). |
 | [`signing/`](signing/README.md) | Clave de distribución autofirmada (`luma-release.jks` + `keystore.properties`) para regenerar la release con la misma firma. |
 
-SHA-256 del APK: `403fc540c49ad9a9cd7d1e11cee1fd014ab1ba3619a84d3c0b488e6c84c20726`.
+SHA-256 del APK: `168414481d823bb8ceed41dd2ea2f99a933bf3ba978c90bfb3bb21b896e35197`.
 Certificado de firma (SHA-256): `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`.
 
 ```powershell
-adb install -r releases\luma-1.1.1.apk
+adb install -r releases\luma-1.1.2.apk
 ```
 
 > **¿Venís de un APK debug?** La release está firmada con la clave de Luma, no con la clave de debug:
@@ -154,7 +154,7 @@ Más de 180 capturas del proceso (emulador y Nothing A065) en [`docs/screenshots
 | **Llamadas telefónicas** | Píldora y tarjeta propias con `TelephonyCallback`; Responder, Rechazar, Colgar y Silenciar; convive con las llamadas VoIP. |
 | **Música y volumen** | `MediaSessionManager`: título, artista, carátula real, play/pausa, anterior/siguiente y seek sobre el `MediaController`. Volumen real del sistema con `AudioManager`, mute/unmute, sincronización con teclas físicas y **HUD** en el overlay. |
 | **Linterna, batería y reloj** | Linterna real con `CameraManager` (brillo por niveles si el HAL lo soporta; en Nothing A065 se indica que el brillo es fijo). Batería, carga e Idle con hora, clima y batería. |
-| **Estado del sistema** | Avisos con icono + tic animado para bloqueo/desbloqueo (el candado se cierra al bloquear y se abre, con la animación inversa, al desbloquear, también sobre la pantalla de bloqueo), Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, hotspot, NFC, ahorro de batería, silencio/vibración y datos móviles. En Home, **casillas individuales** para elegir cuáles quieres ver (con «Quitar todos / Marcar todos»), guardadas en DataStore. |
+| **Estado del sistema** | Avisos con icono + tic animado para bloqueo/desbloqueo (el candado se cierra al bloquear y se abre, con la animación inversa, al desbloquear, también sobre la pantalla de bloqueo), Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, hotspot, NFC, ahorro de batería, silencio/vibración y datos móviles. En Home, **interruptores individuales** (mismo estilo que el resto de switches, con el icono de cada aviso) para elegir cuáles quieres ver, con «Quitar todos / Marcar todos», guardados en DataStore. |
 | **Tailscale, clima y quick controls** | Píldora con candado animado y **tarjeta minimalista de 100 dp** (estado en una línea «VPN conectada / VPN desconectada», Conectar / Desconectar y chip discreto «Abrir app»). **Con la VPN desconectada no tapa la píldora Idle**, pero sigue siendo una píldora activa: **desliza lateralmente para verla** (o promociónala desde la pila) y conéctala; al vaciarse la cola vuelve Idle. Clima real desde la app del tiempo del teléfono (temperatura, condición, sensación, H/L, UV, viento, humedad). Quick controls con panel de Internet, Bluetooth, DND y linterna. |
 | **Home, Demo, Lab y Live** | Home en español con estado del overlay, permisos y switches persistidos (DataStore) agrupados por naturaleza: Carga y batería, Isla y reposo, Mensajería, Llamadas y notificaciones, Música/linterna/volumen, Red y tiempo, Bloqueo y pantalla. Demo interactiva con 14 toggles; Lab con scrub 0→1, rigidez, damping, slow-mo, HUD y replay; Live con el estado de cada fuente y pruebas de extremo a extremo. |
 | **Ajustes** | Hoja Material 3 en español: **Hueco de cámara primero**; al abrir la hoja la **píldora real se ancla arriba sobre la barra de estado** (sin imágenes de previsualización) y se ajusta en directo con los sliders; apariencia (Material You o 6 paletas), animación, auto-colapso, hápticos, overlay, efectos de entrada, botón **Restablecer valores** con confirmación y más. |
@@ -247,7 +247,7 @@ cd Luma
 
 # APK release minificado con R8 y FIRMADO (firma de signing/luma-release.jks; ver signing/README.md)
 ./gradlew :app:assembleRelease
-# → app/build/outputs/apk/release/app-release.apk  (~1,68 MB, firmado e instalable)
+# → app/build/outputs/apk/release/app-release.apk  (~1,67 MB, firmado e instalable)
 # (si falta signing/keystore.properties, el build genera app-release-unsigned.apk sin firmar)
 
 # Build release-like no debuggable para medir rendimiento
@@ -259,7 +259,7 @@ En Windows usa `.\gradlew.bat` con los mismos argumentos. Instalar y abrir:
 
 ```powershell
 # release empaquetada (firmada) o APK debug recién compilado
-adb install -r releases\luma-1.1.1.apk
+adb install -r releases\luma-1.1.2.apk
 # adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
@@ -312,7 +312,7 @@ python tools\perf_suite.py
 | Animación con toques reales · Nothing A065 | 1 153 frames, **0,35 % janky**, 0 vsync perdidos, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Arranque y frames · emulador API 34 (sin GPU) | 1 354 ms de arranque; línea base comparable entre rondas | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
 | Consumo · Nothing A065 | **≈ 0,10 %/h** de media (≈ 2,4 %/día): 0,15 %/h con pantalla encendida, 0,04 %/h en reposo; solo CPU | `workflow_state.md` (R30) |
-| Tamaño APK | debug **~18–21 MB** · release R8 firmado **1,68 MB** (`releases/luma-1.1.1.apk`) · benchmark **1,63 MB** | `releases/` · `app/build/outputs/apk/` |
+| Tamaño APK | debug **~18–21 MB** · release R8 firmado **1,67 MB** (`releases/luma-1.1.2.apk`) · benchmark **1,63 MB** | `releases/` · `app/build/outputs/apk/` |
 
 El **Baseline Profile** (93 reglas de clase) va empaquetado en `assets/dexopt/baseline.prof` con
 `profileinstaller`. El módulo `:benchmark` usa Macrobenchmark oficial (`StartupTimingMetric` y

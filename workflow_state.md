@@ -58,6 +58,7 @@
 | R38 | **Mensajes de WhatsApp/Telegram que se confundían con llamadas:** una acción «Responder» con RemoteInput (respuesta inline) o un «Responder» suelto ya no cuentan como Answer; las notificaciones de llamada perdida/registro de llamada tampoco son llamadas activas. **Despliegue desde el centro:** al cerrar la persiana (o volver la barra de estado) la píldora compacta se despliega desde el centro/cámara hacia los lados en vez de aparecer de golpe | **Hecho** (ronda 38, emulador API 34) |
 | R39 | **Release 1.1.0 empaquetada y firmada en el repositorio:** `versionCode 2` / `versionName 1.1.0`, firma release con `signing/luma-release.jks` (PKCS12, RSA 4096) + `signing/keystore.properties`, `releases/luma-1.1.0.apk` (1 665 215 B, v2 OK, zipalign OK), mapping R8 comprimido, `SHA256SUMS.txt` y `RELEASE_NOTES.md`; smoke test del APK release en emulador | **Hecho** (ronda 39) |
 | R40 | **Casillas por aviso de estado:** en Home → Bloqueo y pantalla, 13 checkboxes (Wi‑Fi, Auriculares, Bluetooth, Modo avión, No molestar, Ubicación (GPS), USB, Punto de acceso, NFC, Ahorro de batería, Modo silencio, Modo vibración, Datos móviles) + «Quitar todos / Marcar todos», persistido en DataStore (`disabled_status_pulses`) y aplicado en `pulseStatus`. **Release 1.1.1** (versionCode 3) regenerada en `releases/luma-1.1.1.apk` | **Hecho** (ronda 40, emulador API 34) |
+| R41 | **Switches en lugar de casillas:** la selección por aviso de estado usa 13 `Switch` Material 3 con el mismo aspecto que el resto de switches de Home (burbuja con el icono real de cada aviso, nombre y switch; atenuado y glifo «off» al apagar), manteniendo maestro + «Quitar todos / Marcar todos» + DataStore. **Release 1.1.2** (versionCode 4) en `releases/luma-1.1.2.apk` | **Hecho** (ronda 41, emulador API 34) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2510,3 +2511,44 @@ opciones de iconos para la mayoría que sea posible.»
       batería, silencio, vibración y datos móviles) se puede marcar/desmarcar individualmente con checkboxes.
 - [x] «Quitar todos / Marcar todos» y maestro general; selección persistida en DataStore y aplicada al instante en `pulseStatus`.
 - [x] 173 tests unitarios OK; UI y gating verificados en emulador; release 1.1.1 firmada y actualizada en `releases/` + docs.
+
+---
+
+## Ronda 41 — Switches (en vez de casillas) para elegir los avisos de estado + release 1.1.2
+
+### Pedido del usuario
+> «Hay un pequeño cambio que quiero: no quería checkbox, quería switches como los que tenemos puestos.»
+
+### Cambios
+- **UI (`HomeScreen`):** `StatusPulseCheckList` mantiene su nombre y API, pero ahora pinta una fila por aviso con
+  `StatusPulseSwitchRow`: burbuja de 34 dp con el **icono real del aviso** a la izquierda (tinte `primary` si está encendido,
+  `onSurfaceVariant` si apagado; círculo `primary` α0,18 / 0,07), nombre en 14 sp SemiBold (atenuado si apagado), separador
+  `RowDivider` entre filas y **`Switch` Material 3** a la derecha; toda la fila es clicable (`Role.Switch`). Mismo aspecto que
+  `FeatureSwitchRow`. La cabecera «Elige qué avisos quieres ver (X/13)» + «Quitar todos / Marcar todos» se conserva.
+- **Icono por estado:** `val SystemStatus.iconSlot: IconSlot` en `SystemStatusSource.kt` mapea los 13 estados a su ranura del editor
+  de iconos; la fila usa `slotVectorFor(slot, settings.iconOptionId(slot), off = !checked)`, así que respeta el glifo elegido y
+  muestra la variante «off» (p. ej. Wi‑Fi tachado, ubicación tachada) al apagarlo.
+- **Sin cambios de modelo:** `disabledStatusPulses`, DataStore (`disabled_status_pulses`), `PillPolicy.statusPulseEnabled` y el
+  corte en `pulseStatus` siguen igual; los tests existentes cubren el gating.
+- **Release 1.1.2:** `versionCode 4` / `versionName 1.1.2`, firmada con `signing/luma-release.jks` →
+  `releases/luma-1.1.2.apk` (1 665 215 B; v2 OK, zipalign OK, no debuggable; SHA-256
+  `168414481d823bb8ceed41dd2ea2f99a933bf3ba978c90bfb3bb21b896e35197`), `luma-1.1.2-mapping.txt.gz` (2,4 MB), `SHA256SUMS.txt`,
+  `RELEASE_NOTES.md`, `signing/README.md` y README actualizados (artefactos 1.1.1 retirados de `releases/`).
+
+### Verificación (emulador API 34)
+- **Release 1.1.2 instalada en el emulador** (tras desinstalar la anterior): arranca, activa el overlay de accesibilidad y en
+  Home → Bloqueo y pantalla muestra la cabecera «Elige qué avisos quieres ver (13/13)» + «Quitar todos» y las 13 filas con su
+  icono y switch (`185_emulator_home_status_pulse_switches.png`: Wi‑Fi, Auriculares, Bluetooth, Modo avión, No molestar,
+  Ubicación (GPS)… con sus switches encendidos).
+- Al apagar los switches de **Wi‑Fi** y **Ubicación (GPS)**: contador 11/13, botón «Marcar todos», iconos y textos atenuados con
+  glifo «off» (Wi‑Fi tachado, ubicación tachada) → `186_emulator_home_status_pulse_switches_off.png`. «Marcar todos» vuelve a
+  encenderlos todos; sin `FATAL EXCEPTION`.
+- **Tests/builds:** 173 unitarios OK (67 core + 106 app); 71 goldens sin cambios; `:app:assembleRelease` OK.
+- **Pendiente:** Nothing A065 no conectado; para instalar la 1.1.2 hay que desinstalar antes la app (firma release distinta de la
+  debug) e instalar `releases/luma-1.1.2.apk`.
+
+### Definición de Done (R41)
+- [x] La selección por aviso de estado usa switches Material 3 con el mismo estilo que el resto de switches de Home (icono,
+      nombre, switch) en lugar de casillas.
+- [x] Se conservan maestro, contador, «Quitar todos / Marcar todos», persistencia DataStore y el gating en `pulseStatus`.
+- [x] 173 tests OK; verificado visualmente en emulador; release 1.1.2 firmada y publicada en `releases/` + docs.

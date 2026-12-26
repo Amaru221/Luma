@@ -1014,3 +1014,22 @@ Wi‑Fi on, avión off).
   `luma-1.1.1-mapping.txt.gz` (2,4 MB), `SHA256SUMS.txt`, `RELEASE_NOTES.md` (novedades 1.1.1 + 1.1.0) y README (1.1.1, 173 tests,
   1,68 MB; artefactos 1.1.0 retirados de `releases/`). Release instalada y probada en el emulador (arranque, overlay y lista de
   casillas visibles sin errores). Nothing A065 no conectado.
+
+## Ronda 46 - Ronda 41: switches en lugar de casillas para los avisos de estado + release 1.1.2
+
+- **UI:** `StatusPulseCheckList` pasa de casillas a **13 switches** con el mismo estilo que el resto de switches de Home
+  (`StatusPulseSwitchRow`: burbuja de 34 dp con el icono real del aviso, nombre 14 sp SemiBold, `RowDivider` entre filas y
+  `Switch` Material 3 a la derecha; fila completa clicable con `Role.Switch`; atenuado y glifo «off» al apagar). Se mantiene la
+  cabecera «Elige qué avisos quieres ver (X/13)» + «Quitar todos / Marcar todos».
+- **Iconos:** `SystemStatus.iconSlot: IconSlot` (13 estados → ranura del editor) + `slotVectorFor(slot, settings.iconOptionId(slot),
+  off = !checked)`: cada fila muestra el icono elegido por el usuario y su variante apagada (Wi‑Fi tachado, ubicación tachada…).
+  `disabledStatusPulses`, DataStore y `PillPolicy.statusPulseEnabled` no cambian.
+- **Verificado en emulador API 34 con la release 1.1.2:** 13/13 encendidos (`185_emulator_home_status_pulse_switches.png`); al
+  apagar Wi‑Fi y Ubicación (GPS) → 11/13, «Marcar todos», iconos atenuados en variante off
+  (`186_emulator_home_status_pulse_switches_off.png`); «Marcar todos» los reactiva; sin crashes. Capturas 185/186 antiguas de
+  casillas retiradas y sustituidas por las de switches.
+- **Release 1.1.2:** `versionCode 4` / `versionName 1.1.2`; `releases/luma-1.1.2.apk` (1 665 215 B, v2 OK, zipalign OK, no
+  debuggable; SHA-256 `168414481d823bb8ceed41dd2ea2f99a933bf3ba978c90bfb3bb21b896e35197`), `luma-1.1.2-mapping.txt.gz` (2,4 MB),
+  `SHA256SUMS.txt`, `RELEASE_NOTES.md` (novedades 1.1.2 + 1.1.1 + 1.1.0), `signing/README.md` y README (1.1.2, 1,67 MB);
+  artefactos 1.1.1 retirados de `releases/`. 173 tests unitarios OK; 71 goldens sin cambios; `:app:assembleRelease` OK.
+  Nothing A065 no conectado.

@@ -48,7 +48,6 @@ import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -86,13 +85,16 @@ import com.floatingisland.app.data.EntranceEffect
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IslandSettings
 import com.floatingisland.app.data.OverlayEngine
+import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.data.isSlotCustomized
 import com.floatingisland.app.data.isTickCustomized
 import com.floatingisland.app.events.PillPolicy
 import com.floatingisland.app.events.SystemStatus
+import com.floatingisland.app.events.iconSlot
 import com.floatingisland.app.events.label
 import com.floatingisland.app.overlay.OverlayState
 import com.floatingisland.app.ui.island.EntranceEffectPreview
+import com.floatingisland.app.ui.island.slotVectorFor
 import com.floatingisland.app.ui.settings.IconCustomizationDialog
 import com.floatingisland.app.ui.settings.IconTickPreview
 import com.floatingisland.app.ui.settings.IslandSettingsSheet
@@ -688,11 +690,12 @@ private fun entranceEffectDescription(effect: EntranceEffect): String = when (ef
 }
 
 /**
- * Per-status checkboxes under «Avisos de estado del sistema»: every [SystemStatus] (Wi‑Fi, auriculares,
+ * Per-status switches under «Avisos de estado del sistema»: every [SystemStatus] (Wi‑Fi, auriculares,
  * Bluetooth, modo avión, No molestar, ubicación/GPS, USB, punto de acceso, NFC, ahorro de batería, modo
- * silencio, modo vibración y datos móviles) can be enabled or disabled on its own. Checked = shown as a
- * pulse in the pill; unchecked names live in [IslandSettings.disabledStatusPulses]. «Quitar todos /
- * Marcar todos» toggles the whole list at once.
+ * silencio, modo vibración y datos móviles) has its own switch with the same look as the other feature
+ * switches (icon bubble on the left, name, Material 3 Switch on the right). On = the status shows a pulse
+ * in the pill; off names live in [IslandSettings.disabledStatusPulses]. «Quitar todos / Marcar todos»
+ * toggles the whole list at once. The icon is the status's own glyph, respecting the icon editor choice.
  */
 @Composable
 private fun StatusPulseCheckList(
@@ -702,15 +705,21 @@ private fun StatusPulseCheckList(
 ) {
     val enabledCount = SystemStatus.entries.count { PillPolicy.statusPulseEnabled(it, settings) }
     val allEnabled = enabledCount == SystemStatus.entries.size
-    Column(Modifier.padding(start = 10.dp, end = 8.dp, bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.padding(bottom = 4.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = "Elige qué avisos quieres ver ($enabledCount/${SystemStatus.entries.size})",
                 modifier = Modifier.weight(1f),
                 style = TextStyle(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.5.sp,
                 ),
             )
             TextButton(
@@ -725,40 +734,62 @@ private fun StatusPulseCheckList(
                 )
             }
         }
-        SystemStatus.entries.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                pair.forEach { status ->
-                    val checked = status.name !in settings.disabledStatusPulses
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(role = Role.Checkbox) { onToggle(status, !checked) }
-                            .padding(end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = { value -> onToggle(status, value) },
-                        )
-                        Text(
-                            text = status.label,
-                            style = TextStyle(
-                                color = if (checked) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            maxLines = 1,
-                        )
-                    }
-                }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
+        SystemStatus.entries.forEachIndexed { index, status ->
+            if (index > 0) RowDivider()
+            StatusPulseSwitchRow(
+                status = status,
+                checked = status.name !in settings.disabledStatusPulses,
+                settings = settings,
+                onCheckedChange = { value -> onToggle(status, value) },
+            )
         }
+    }
+}
+
+/** One status pulse in the list: the same icon bubble + name + Switch layout as [FeatureSwitchRow]. */
+@Composable
+private fun StatusPulseSwitchRow(
+    status: SystemStatus,
+    checked: Boolean,
+    settings: IslandSettings,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val slot = status.iconSlot
+    val icon = slotVectorFor(slot, settings.iconOptionId(slot), off = !checked)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = if (checked) 0.18f else 0.07f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = status.label,
+            modifier = Modifier.weight(1f),
+            style = TextStyle(
+                color = if (checked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            maxLines = 1,
+        )
+        Spacer(Modifier.width(8.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

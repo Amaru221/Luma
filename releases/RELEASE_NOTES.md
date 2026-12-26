@@ -1,32 +1,40 @@
-# Luma 1.1.1 — Notas de la versión
+# Luma 1.1.2 — Notas de la versión
 
-**Fecha:** 26 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 3 · **versionName:** 1.1.1
-**Archivo:** [`luma-1.1.1.apk`](luma-1.1.1.apk) (1 681 599 bytes · ~1,68 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
+**Fecha:** 26 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 4 · **versionName:** 1.1.2
+**Archivo:** [`luma-1.1.2.apk`](luma-1.1.2.apk) (1 665 215 bytes · ~1,67 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
 **Requisitos:** Android 8.0+ (API 26) · **targetSdk:** 35 (Android 15)
 
 Luma convierte el hueco de la cámara de tu móvil en una **isla dinámica**: una cápsula negra que flota
 por encima de cualquier app y se transforma en tarjetas vivas para música, carga, linterna,
 notificaciones, llamadas, clima o VPN. La 1.1.0 fue la primera **release firmada y empaquetada** del
-proyecto (marca Luma, iconos personalizables, correcciones y efectos); la **1.1.1** añade la selección
-individual de avisos de estado.
+proyecto (marca Luma, iconos personalizables, correcciones y efectos); la 1.1.1 añadió la selección
+individual de avisos de estado (con casillas) y la **1.1.2** la deja con **interruptores del mismo estilo
+que el resto de switches** de la app.
 
 ---
 
-## ✨ Novedades de la 1.1.1
+## ✨ Novedades de la 1.1.2
 
-### Elige con casillas qué avisos de estado aparecen en la píldora
-- En **Home → Bloqueo y pantalla → Avisos de estado del sistema** hay ahora una lista de **13 casillas**
-  (en dos columnas) para activar o desactivar cada aviso por separado: **Wi‑Fi, Auriculares, Bluetooth,
+### Elige con interruptores qué avisos de estado aparecen en la píldora
+- En **Home → Bloqueo y pantalla → Avisos de estado del sistema** hay ahora una lista de **13
+  interruptores** (uno por fila, con el icono real de cada aviso en su burbuja, el nombre y un `Switch`
+  Material 3 a la derecha, igual que el resto de switches de Home): **Wi‑Fi, Auriculares, Bluetooth,
   Modo avión, No molestar, Ubicación (GPS), USB, Punto de acceso, NFC, Ahorro de batería, Modo silencio,
-  Modo vibración y Datos móviles**. Marcada = aparece en la píldora; desmarcada = ese cambio de estado no
-  muestra ningún pulso.
+  Modo vibración y Datos móviles**. Encendido = aparece en la píldora; apagado = ese cambio de estado no
+  muestra ningún pulso y el icono y el texto se atenúan (el icono usa la variante «off»).
+- El icono de cada fila respeta la personalización del editor de iconos (mismo glifo y variantes que en
+  las píldoras y avisos).
 - El interruptor general «Avisos de estado del sistema» sigue actuando como maestro (si está apagado no
   aparece ninguno y la lista se oculta). La cabecera muestra el contador «Elige qué avisos quieres ver
   (13/13)» y un botón **«Quitar todos» / «Marcar todos»** para activarlos o desactivarlos de golpe.
 - La selección se guarda en DataStore (`disabled_status_pulses`, por defecto vacío = todos activados) y
-  se aplica al instante en el overlay: un aviso desmarcado no genera pulso aunque el sistema cambie.
-- Capturas: `185_emulator_home_status_pulse_checkboxes.png` (todos marcados) y
-  `186_emulator_home_status_pulse_unchecked.png` (Wi‑Fi y Ubicación desmarcados, contador 11/13).
+  se aplica al instante en el overlay: un aviso apagado no genera pulso aunque el sistema cambie.
+- Capturas: `185_emulator_home_status_pulse_switches.png` (todos encendidos, 13/13) y
+  `186_emulator_home_status_pulse_switches_off.png` (Wi‑Fi y Ubicación (GPS) apagados, contador 11/13).
+
+### Cambios de la 1.1.1
+- Selección individual de los 13 avisos de estado (en la 1.1.1 con casillas; en la 1.1.2 con interruptores
+  como el resto de la app): antes solo existía un interruptor global para todos.
 
 ---
 
@@ -92,15 +100,15 @@ individual de avisos de estado.
 
 | Archivo | Qué es |
 |---|---|
-| `luma-1.1.1.apk` | APK release firmado, minificado con R8 y alineado con zipalign. Instalable directamente. |
-| `luma-1.1.1-mapping.txt.gz` | Mapping de R8 comprimido (para desofuscar trazas de fallos de esta versión). |
+| `luma-1.1.2.apk` | APK release firmado, minificado con R8 y alineado con zipalign. Instalable directamente. |
+| `luma-1.1.2-mapping.txt.gz` | Mapping de R8 comprimido (para desofuscar trazas de fallos de esta versión). |
 | `SHA256SUMS.txt` | Hashes SHA-256 del APK y del mapping. |
 | `RELEASE_NOTES.md` | Este documento. |
 
 **SHA-256 del APK:**
 
 ```
-403fc540c49ad9a9cd7d1e11cee1fd014ab1ba3619a84d3c0b488e6c84c20726  luma-1.1.1.apk
+168414481d823bb8ceed41dd2ea2f99a933bf3ba978c90bfb3bb21b896e35197  luma-1.1.2.apk
 ```
 
 **Huella del certificado de firma (SHA-256):**
@@ -119,14 +127,14 @@ que usar una clave de subida propia. Véase `signing/README.md`.
 ## 📲 Instalación
 
 ### Desde el móvil
-1. Copia `luma-1.1.1.apk` al teléfono (o descárgalo del repositorio).
+1. Copia `luma-1.1.2.apk` al teléfono (o descárgalo del repositorio).
 2. Abre el archivo con el gestor de archivos y permite «Instalar apps desconocidas» para esa app cuando lo pida.
 3. Abre **Luma** y pulsa **Activar isla flotante sobre apps**: si lo pide, activa el servicio de
    **Accesibilidad** de Luma y concede **acceso a notificaciones** y el permiso de **notificaciones**.
 
 ### Por ADB
 ```powershell
-adb install -r releases\luma-1.1.1.apk
+adb install -r releases\luma-1.1.2.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
 
