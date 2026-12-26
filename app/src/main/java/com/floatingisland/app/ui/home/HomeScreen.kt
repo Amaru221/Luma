@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -86,6 +88,9 @@ import com.floatingisland.app.data.IslandSettings
 import com.floatingisland.app.data.OverlayEngine
 import com.floatingisland.app.data.isSlotCustomized
 import com.floatingisland.app.data.isTickCustomized
+import com.floatingisland.app.events.PillPolicy
+import com.floatingisland.app.events.SystemStatus
+import com.floatingisland.app.events.label
 import com.floatingisland.app.overlay.OverlayState
 import com.floatingisland.app.ui.island.EntranceEffectPreview
 import com.floatingisland.app.ui.settings.IconCustomizationDialog
@@ -474,10 +479,37 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                 FeatureSwitchRow(
                     icon = Icons.Rounded.Wifi,
                     title = "Avisos de estado del sistema",
-                    subtitle = "Icono + tic sin texto al conectar/desconectar Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, punto de acceso, NFC, ahorro de batería, datos móviles o modo silencio/vibración",
+                    subtitle = "Avisos con icono + tic; elige abajo cuáles quieres ver.",
                     checked = settings.statusPulsesEnabled,
                     onCheckedChange = { value -> update { it.copy(statusPulsesEnabled = value) } },
                 )
+                if (settings.statusPulsesEnabled) {
+                    StatusPulseCheckList(
+                        settings = settings,
+                        onToggle = { status, checked ->
+                            update { current ->
+                                current.copy(
+                                    disabledStatusPulses = if (checked) {
+                                        current.disabledStatusPulses - status.name
+                                    } else {
+                                        current.disabledStatusPulses + status.name
+                                    },
+                                )
+                            }
+                        },
+                        onToggleAll = { enableAll ->
+                            update { current ->
+                                current.copy(
+                                    disabledStatusPulses = if (enableAll) {
+                                        emptySet()
+                                    } else {
+                                        SystemStatus.entries.map { it.name }.toSet()
+                                    },
+                                )
+                            }
+                        },
+                    )
+                }
             }
 
             SectionTitle("Animación de entrada")
@@ -653,6 +685,81 @@ private fun entranceEffectDescription(effect: EntranceEffect): String = when (ef
     EntranceEffect.Pixels -> "Pixels: polvo de píxeles que sale empujado desde los bordes de la píldora."
     EntranceEffect.Vice -> "Vice City: neón rosa y cian, resplandor atardecer y estelas de velocidad ochenteras."
     EntranceEffect.Halftone -> "Halftone: trama de puntos tipo cómic, más grandes cerca de la cápsula y difuminados hacia fuera."
+}
+
+/**
+ * Per-status checkboxes under «Avisos de estado del sistema»: every [SystemStatus] (Wi‑Fi, auriculares,
+ * Bluetooth, modo avión, No molestar, ubicación/GPS, USB, punto de acceso, NFC, ahorro de batería, modo
+ * silencio, modo vibración y datos móviles) can be enabled or disabled on its own. Checked = shown as a
+ * pulse in the pill; unchecked names live in [IslandSettings.disabledStatusPulses]. «Quitar todos /
+ * Marcar todos» toggles the whole list at once.
+ */
+@Composable
+private fun StatusPulseCheckList(
+    settings: IslandSettings,
+    onToggle: (SystemStatus, Boolean) -> Unit,
+    onToggleAll: (Boolean) -> Unit,
+) {
+    val enabledCount = SystemStatus.entries.count { PillPolicy.statusPulseEnabled(it, settings) }
+    val allEnabled = enabledCount == SystemStatus.entries.size
+    Column(Modifier.padding(start = 10.dp, end = 8.dp, bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Elige qué avisos quieres ver ($enabledCount/${SystemStatus.entries.size})",
+                modifier = Modifier.weight(1f),
+                style = TextStyle(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+            )
+            TextButton(
+                onClick = { onToggleAll(!allEnabled) },
+                modifier = Modifier.height(32.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            ) {
+                Text(
+                    text = if (allEnabled) "Quitar todos" else "Marcar todos",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        SystemStatus.entries.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                pair.forEach { status ->
+                    val checked = status.name !in settings.disabledStatusPulses
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(role = Role.Checkbox) { onToggle(status, !checked) }
+                            .padding(end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = { value -> onToggle(status, value) },
+                        )
+                        Text(
+                            text = status.label,
+                            style = TextStyle(
+                                color = if (checked) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
 }
 
 /** One group of pill / alert switches that share a nature (battery, messaging, calls…). */

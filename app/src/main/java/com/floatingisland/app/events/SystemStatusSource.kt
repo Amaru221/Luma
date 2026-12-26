@@ -42,6 +42,24 @@ enum class SystemStatus {
     MobileData,
 }
 
+/** Spanish label of each status pulse, used by the Home checkboxes that choose which ones are shown. */
+val SystemStatus.label: String
+    get() = when (this) {
+        SystemStatus.Wifi -> "Wi‑Fi"
+        SystemStatus.Headphones -> "Auriculares"
+        SystemStatus.Bluetooth -> "Bluetooth"
+        SystemStatus.Airplane -> "Modo avión"
+        SystemStatus.Dnd -> "No molestar"
+        SystemStatus.Location -> "Ubicación (GPS)"
+        SystemStatus.Usb -> "USB"
+        SystemStatus.Hotspot -> "Punto de acceso"
+        SystemStatus.Nfc -> "NFC"
+        SystemStatus.PowerSave -> "Ahorro de batería"
+        SystemStatus.Silent -> "Modo silencio"
+        SystemStatus.Vibrate -> "Modo vibración"
+        SystemStatus.MobileData -> "Datos móviles"
+    }
+
 /**
  * Watches cheap, permission-free system signals (connectivity callbacks, audio-device callbacks,
  * protected broadcasts and two Settings.Global keys) and reports real state transitions as

@@ -1,5 +1,6 @@
 package com.floatingisland.app.data
 
+import com.floatingisland.app.events.SystemStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -102,5 +103,24 @@ class IslandSettingsTest {
         assertEquals("Lenta · 0.75×", animationSpeedLabel(0.75f))
         assertEquals("Normal · 1×", animationSpeedLabel(1f))
         assertEquals("Rápida · 1.25×", animationSpeedLabel(1.25f))
+    }
+
+    @Test
+    fun `status pulses are all enabled by default and each one can be unchecked`() {
+        val d = IslandSettings.DEFAULTS
+        assertTrue(d.statusPulsesEnabled)
+        assertTrue(d.disabledStatusPulses.isEmpty())
+        val custom = d.copy(disabledStatusPulses = setOf("Location", "Wifi"))
+        assertFalse("Location" in d.disabledStatusPulses)
+        assertEquals(setOf("Location", "Wifi"), custom.disabledStatusPulses)
+        // Adding and removing a single status behaves like a set (checkbox toggle).
+        val added = custom.copy(disabledStatusPulses = custom.disabledStatusPulses + "Usb")
+        assertEquals(setOf("Location", "Wifi", "Usb"), added.disabledStatusPulses)
+        val removed = added.copy(disabledStatusPulses = added.disabledStatusPulses - "Wifi")
+        assertEquals(setOf("Location", "Usb"), removed.disabledStatusPulses)
+        // Unchecking everything then re-enabling all restores the default.
+        val none = d.copy(disabledStatusPulses = SystemStatus.entries.map { it.name }.toSet())
+        assertEquals(13, none.disabledStatusPulses.size)
+        assertEquals(d, none.copy(disabledStatusPulses = emptySet()))
     }
 }

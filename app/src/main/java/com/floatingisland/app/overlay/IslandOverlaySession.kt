@@ -260,7 +260,8 @@ class IslandOverlaySession(
     private var lastPulseStatusAt = 0L
 
     private fun pulseStatus(status: SystemStatus, on: Boolean) {
-        if (!graph.settings.value.statusPulsesEnabled) return
+        // Master switch + per-status checkbox: an unchecked status (p. ej. GPS, Wi-Fi, USB…) never pulses.
+        if (!PillPolicy.statusPulseEnabled(status, graph.settings.value)) return
         val now = android.os.SystemClock.uptimeMillis()
         Log.i(TAG, "pulseStatus $status on=$on")
         // Many phones switch the ringer to silent/vibrate as a side effect of DND: do not let that

@@ -96,6 +96,11 @@ data class IslandSettings(
     val tailscalePillEnabled: Boolean = true,
     /** Status pulses (icon + tick, no text) when system states change: Wi-Fi, headphones, BT, airplane… */
     val statusPulsesEnabled: Boolean = true,
+    /**
+     * Names of the system status pulses (see `SystemStatus`) the user has unchecked in Home. Empty by
+     * default, so every status is shown; unknown/future names are simply ignored.
+     */
+    val disabledStatusPulses: Set<String> = emptySet(),
     /** Entrance flourish around the capsule when an alert pulse or a card enters the stage. */
     val entranceEffect: EntranceEffect = EntranceEffect.None,
     // Icon customization (see IconCustomization.kt). Defaults keep the original look bit for bit.

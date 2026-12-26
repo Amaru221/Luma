@@ -57,6 +57,7 @@
 | R37 | **Hora completa en la píldora Idle con hueco:** con horas de dos dígitos («10:05», «11:59», «12:00») la cápsula crece 5 dp por ala (90 → 100 dp con hueco 22) para que la hora nunca se recorte como «10:…»; el resto de píldoras y avisos mantienen su ancho | **Hecho** (ronda 37, emulador API 34; 4 goldens nuevos) |
 | R38 | **Mensajes de WhatsApp/Telegram que se confundían con llamadas:** una acción «Responder» con RemoteInput (respuesta inline) o un «Responder» suelto ya no cuentan como Answer; las notificaciones de llamada perdida/registro de llamada tampoco son llamadas activas. **Despliegue desde el centro:** al cerrar la persiana (o volver la barra de estado) la píldora compacta se despliega desde el centro/cámara hacia los lados en vez de aparecer de golpe | **Hecho** (ronda 38, emulador API 34) |
 | R39 | **Release 1.1.0 empaquetada y firmada en el repositorio:** `versionCode 2` / `versionName 1.1.0`, firma release con `signing/luma-release.jks` (PKCS12, RSA 4096) + `signing/keystore.properties`, `releases/luma-1.1.0.apk` (1 665 215 B, v2 OK, zipalign OK), mapping R8 comprimido, `SHA256SUMS.txt` y `RELEASE_NOTES.md`; smoke test del APK release en emulador | **Hecho** (ronda 39) |
+| R40 | **Casillas por aviso de estado:** en Home → Bloqueo y pantalla, 13 checkboxes (Wi‑Fi, Auriculares, Bluetooth, Modo avión, No molestar, Ubicación (GPS), USB, Punto de acceso, NFC, Ahorro de batería, Modo silencio, Modo vibración, Datos móviles) + «Quitar todos / Marcar todos», persistido en DataStore (`disabled_status_pulses`) y aplicado en `pulseStatus`. **Release 1.1.1** (versionCode 3) regenerada en `releases/luma-1.1.1.apk` | **Hecho** (ronda 40, emulador API 34) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2460,3 +2461,52 @@ opciones de iconos para la mayoría que sea posible.»
 - [x] Release 1.1.0 compilada con R8, firmada (v2), alineada y no debuggable; probada en emulador.
 - [x] APK, mapping, checksums y notas de versión dentro de `releases/`; clave y credenciales de firma en `signing/`.
 - [x] README, `workflow_state.md` y `docs/ITERATION_LOG.md` actualizados; 171 tests OK.
+
+---
+
+## Ronda 40 — Elegir con casillas qué avisos de estado aparecen (GPS, Wi‑Fi, USB…) + release 1.1.1
+
+### Pedido del usuario
+> «¿Está puesto que podamos seleccionar si queremos que el gps, wifi, usb, etc. que aparezca en la píldora si queremos?» →
+> «Quiero poder elegir todo si queremos con los checkbox.»
+
+### Qué se ha hecho
+- **Modelo y persistencia:** `IslandSettings.disabledStatusPulses: Set<String> = emptySet()` (nombres de `SystemStatus` desmarcados;
+  vacío = todos activados, compatible con ajustes existentes). DataStore: clave `stringSetPreferencesKey("disabled_status_pulses")` en
+  `SettingsRepository` (lectura y escritura). Nombres desconocidos se ignoran.
+- **Política pura:** `PillPolicy.statusPulseEnabled(status, settings) = settings.statusPulsesEnabled && status.name !in
+  settings.disabledStatusPulses`. `IslandOverlaySession.pulseStatus` la usa al entrar: si el aviso está desmarcado no se emite ningún
+  pulso (ni se registra `pulseStatus`), aunque `SystemStatusSource` siga detectando el cambio.
+- **Etiquetas:** `val SystemStatus.label` en `SystemStatusSource.kt` con los 13 nombres en español (Wi‑Fi, Auriculares, Bluetooth,
+  Modo avión, No molestar, Ubicación (GPS), USB, Punto de acceso, NFC, Ahorro de batería, Modo silencio, Modo vibración, Datos móviles).
+- **UI Home (`StatusPulseCheckList`, dentro de «Bloqueo y pantalla»):** bajo el interruptor maestro «Avisos de estado del sistema»
+  (subtítulo «Avisos con icono + tic; elige abajo cuáles quieres ver.») aparece, si el maestro está activo, la cabecera «Elige qué
+  avisos quieres ver (X/13)» con botón **«Quitar todos» / «Marcar todos»** y una rejilla de 2 columnas con un `Checkbox` Material 3
+  por aviso (fila completa clicable, rol `Checkbox`, texto atenuado si está desmarcado). Marcar/desmarcar actualiza
+  `disabledStatusPulses` en DataStore al instante; el maestro apagado oculta la lista y silencia todo.
+- **Release 1.1.1:** `versionCode 3` / `versionName 1.1.1`, `:app:assembleRelease` firmado con `signing/luma-release.jks`
+  (`releases/luma-1.1.1.apk`, 1 681 599 B; v2 OK, zipalign OK, no debuggable), mapping comprimido `luma-1.1.1-mapping.txt.gz`,
+  `SHA256SUMS.txt` (APK `403fc540c49ad9a9cd7d1e11cee1fd014ab1ba3619a84d3c0b488e6c84c20726`), `RELEASE_NOTES.md` y README actualizados
+  (se retiraron los artefactos 1.1.0 de `releases/`).
+
+### Verificación (emulador API 34 `opentv_phone`)
+- **Tests:** 67 core + 106 app = **173 unitarios OK**. Nuevos: `PillPolicyTest` (maestro + casillas: GPS/Wi‑Fi desmarcados solo
+  silencian esos dos, maestro off silencia todos, «quitar todos» = ninguno, nombres desconocidos ignorados, 13 etiquetas distintas) e
+  `IslandSettingsTest` (por defecto vacío, alta/baja de un nombre, 13 desmarcados → vacío restaura default).
+- **UI:** capturas `185_emulator_home_status_pulse_checkboxes.png` (13/13 marcados, botón «Quitar todos») y
+  `186_emulator_home_status_pulse_unchecked.png` (Wi‑Fi y Ubicación (GPS) desmarcados, contador 11/13, botón «Marcar todos»). El
+  DataStore contiene `disabled_status_pulses = [Wifi, Location]` tras desmarcarlos.
+- **Aplicación real:** con Wi‑Fi desmarcado, `cmd wifi set-wifi-enabled disabled` → `IslandStatus: Wifi -> false` pero **sin**
+  `pulseStatus Wifi`; al volver a marcarlo y reactivar Wi‑Fi → `IslandStatus: Wifi -> true` + `IslandOverlay: pulseStatus Wifi on=true`
+  y el DataStore queda solo con `Location` desmarcado.
+- **Release 1.1.1:** instalada en el emulador tras desinstalar el debug; arranca, activa Accesibilidad/overlay, la lista de casillas se
+  renderiza en Home («Elige qué avisos quieres ver (13/13)», «Quitar todos», 13 checkboxes) sin `FATAL EXCEPTION`.
+- **Pendiente:** el Nothing A065 no estaba conectado; sigue con el APK debug de la ronda 38. Para la release 1.1.1 hay que desinstalar
+  la app antes (firma release distinta de la debug) e instalar `releases/luma-1.1.1.apk`; las siguientes releases con la misma clave
+  actualizarán encima.
+
+### Definición de Done (R40)
+- [x] Cada aviso de estado (Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, GPS/ubicación, USB, hotspot, NFC, ahorro de
+      batería, silencio, vibración y datos móviles) se puede marcar/desmarcar individualmente con checkboxes.
+- [x] «Quitar todos / Marcar todos» y maestro general; selección persistida en DataStore y aplicada al instante en `pulseStatus`.
+- [x] 173 tests unitarios OK; UI y gating verificados en emulador; release 1.1.1 firmada y actualizada en `releases/` + docs.

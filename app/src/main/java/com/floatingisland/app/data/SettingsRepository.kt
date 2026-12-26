@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +62,7 @@ class SettingsRepository(
         val lockPills = booleanPreferencesKey("lock_pills_enabled")
         val pillTailscale = booleanPreferencesKey("pill_tailscale_enabled")
         val statusPulses = booleanPreferencesKey("status_pulses_enabled")
+        val disabledStatusPulses = stringSetPreferencesKey("disabled_status_pulses")
         val entranceEffect = stringPreferencesKey("entrance_effect")
         val tickGlyph = stringPreferencesKey("tick_glyph")
         val tickShape = stringPreferencesKey("tick_shape")
@@ -110,6 +112,7 @@ class SettingsRepository(
                         lockPillsEnabled = prefs[Keys.lockPills] ?: IslandSettings.DEFAULTS.lockPillsEnabled,
                         tailscalePillEnabled = prefs[Keys.pillTailscale] ?: IslandSettings.DEFAULTS.tailscalePillEnabled,
                         statusPulsesEnabled = prefs[Keys.statusPulses] ?: IslandSettings.DEFAULTS.statusPulsesEnabled,
+                        disabledStatusPulses = prefs[Keys.disabledStatusPulses].orEmpty(),
                         entranceEffect = prefs[Keys.entranceEffect].toEnum(EntranceEffect.None),
                         tickGlyph = prefs[Keys.tickGlyph].toEnum(TickGlyph.Check),
                         tickShape = prefs[Keys.tickShape].toEnum(TickShape.Circle),
@@ -178,6 +181,7 @@ class SettingsRepository(
                     prefs[Keys.lockPills] = next.lockPillsEnabled
                     prefs[Keys.pillTailscale] = next.tailscalePillEnabled
                     prefs[Keys.statusPulses] = next.statusPulsesEnabled
+                    prefs[Keys.disabledStatusPulses] = next.disabledStatusPulses
                     prefs[Keys.entranceEffect] = next.entranceEffect.name
                     prefs[Keys.tickGlyph] = next.tickGlyph.name
                     prefs[Keys.tickShape] = next.tickShape.name

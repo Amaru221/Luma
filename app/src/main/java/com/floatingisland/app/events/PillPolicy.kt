@@ -78,6 +78,13 @@ object PillPolicy {
         }
     }
 
+    /**
+     * True when [status] may be shown as a compact pulse: the master «Avisos de estado del sistema»
+     * switch is on and the user has not unchecked that particular status in the Home checkbox list.
+     */
+    fun statusPulseEnabled(status: SystemStatus, settings: IslandSettings): Boolean =
+        settings.statusPulsesEnabled && status.name !in settings.disabledStatusPulses
+
     /** True when a live [item] corresponds to a pill type enabled on the home page. */
     fun isItemEnabled(item: IslandItem, settings: IslandSettings): Boolean = when (item) {
         is com.floatingisland.core.model.CallItem -> settings.pillCallsEnabled && when (item.origin) {

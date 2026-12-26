@@ -994,3 +994,23 @@ Wi‑Fi on, avión off).
 - **Tests/builds:** 171 unitarios OK; `:app:assembleRelease` OK (1 min 19 s). README con sección «Descargar · Release 1.1.0»,
   contadores 171 tests / 71 goldens y tamaño release 1,67 MB. Nothing A065 no conectado: para instalar la release hay que
   desinstalar antes el APK debug (firma distinta).
+
+## Ronda 45 - Ronda 40: casillas para elegir cada aviso de estado (GPS, Wi‑Fi, USB…) + release 1.1.1
+
+- **Ajustes:** `IslandSettings.disabledStatusPulses: Set<String>` (vacío por defecto = todos); DataStore
+  `stringSetPreferencesKey("disabled_status_pulses")`; `PillPolicy.statusPulseEnabled(status, settings) =
+  statusPulsesEnabled && status.name !in disabledStatusPulses`; `IslandOverlaySession.pulseStatus` sale por esa función antes de
+  emitir/loguear. `SystemStatus.label` con los 13 nombres en español.
+- **Home:** `StatusPulseCheckList` bajo «Avisos de estado del sistema»: cabecera «Elige qué avisos quieres ver (X/13)» + botón
+  «Quitar todos / Marcar todos» + rejilla de 2 columnas con `Checkbox` por aviso (Wi‑Fi, Auriculares, Bluetooth, Modo avión, No
+  molestar, Ubicación (GPS), USB, Punto de acceso, NFC, Ahorro de batería, Modo silencio, Modo vibración, Datos móviles). El maestro
+  apagado oculta la lista. Subtítulo del maestro acortado para que quepa en dos líneas.
+- **Verificado en emulador API 34:** capturas `185_emulator_home_status_pulse_checkboxes.png` (13/13) y
+  `186_emulator_home_status_pulse_unchecked.png` (Wi‑Fi + GPS desmarcados, 11/13). DataStore `disabled_status_pulses=[Wifi, Location]`.
+  Con Wi‑Fi desmarcado: `IslandStatus: Wifi -> false` sin `pulseStatus Wifi`; al marcarlo de nuevo: `pulseStatus Wifi on=true`.
+- **Tests/builds:** 67 core + 106 app = **173 unitarios OK** (+1 `PillPolicyTest`, +1 `IslandSettingsTest`); 71 goldens sin cambios.
+- **Release 1.1.1:** `versionCode 3` / `versionName 1.1.1`, firmada con la misma clave; `releases/luma-1.1.1.apk` (1 681 599 B, v2 OK,
+  zipalign OK, no debuggable; SHA-256 `403fc540c49ad9a9cd7d1e11cee1fd014ab1ba3619a84d3c0b488e6c84c20726`),
+  `luma-1.1.1-mapping.txt.gz` (2,4 MB), `SHA256SUMS.txt`, `RELEASE_NOTES.md` (novedades 1.1.1 + 1.1.0) y README (1.1.1, 173 tests,
+  1,68 MB; artefactos 1.1.0 retirados de `releases/`). Release instalada y probada en el emulador (arranque, overlay y lista de
+  casillas visibles sin errores). Nothing A065 no conectado.

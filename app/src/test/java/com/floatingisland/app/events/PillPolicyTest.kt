@@ -95,6 +95,42 @@ class PillPolicyTest {
     }
 
     @Test
+    fun `status pulse master switch and per-status checkboxes gate each status on its own`() {
+        val defaults = IslandSettings.DEFAULTS
+        // Defaults: every status pulse is enabled (empty unchecked set).
+        assertTrue(defaults.disabledStatusPulses.isEmpty())
+        for (status in SystemStatus.entries) assertTrue(PillPolicy.statusPulseEnabled(status, defaults))
+
+        // Uncheck GPS and Wi-Fi: only those two are silenced, the rest keep pulsing.
+        val custom = defaults.copy(
+            disabledStatusPulses = setOf(SystemStatus.Location.name, SystemStatus.Wifi.name),
+        )
+        assertFalse(PillPolicy.statusPulseEnabled(SystemStatus.Location, custom))
+        assertFalse(PillPolicy.statusPulseEnabled(SystemStatus.Wifi, custom))
+        assertTrue(PillPolicy.statusPulseEnabled(SystemStatus.Usb, custom))
+        assertTrue(PillPolicy.statusPulseEnabled(SystemStatus.Bluetooth, custom))
+        assertTrue(PillPolicy.statusPulseEnabled(SystemStatus.Headphones, custom))
+
+        // Master switch off silences everything, even statuses that are not unchecked individually.
+        val masterOff = custom.copy(statusPulsesEnabled = false)
+        for (status in SystemStatus.entries) assertFalse(PillPolicy.statusPulseEnabled(status, masterOff))
+
+        // "Quitar todos" (every name disabled): none pulses while the master switch stays on.
+        val none = defaults.copy(disabledStatusPulses = SystemStatus.entries.map { it.name }.toSet())
+        for (status in SystemStatus.entries) assertFalse(PillPolicy.statusPulseEnabled(status, none))
+
+        // Unknown/stale names never break anything; every status has its own non-blank Spanish label.
+        val stale = defaults.copy(disabledStatusPulses = setOf("NotAStatus"))
+        assertTrue(PillPolicy.statusPulseEnabled(SystemStatus.Usb, stale))
+        assertEquals(13, SystemStatus.entries.size)
+        assertEquals(13, SystemStatus.entries.map { it.label }.toSet().size)
+        assertTrue(SystemStatus.entries.all { it.label.isNotBlank() })
+        assertEquals("Ubicación (GPS)", SystemStatus.Location.label)
+        assertEquals("Wi‑Fi", SystemStatus.Wifi.label)
+        assertEquals("USB", SystemStatus.Usb.label)
+    }
+
+    @Test
     fun `whatsapp switches gate only whatsapp messages and calls`() {
         val defaults = IslandSettings.DEFAULTS
         assertFalse(PillPolicy.notificationAllowed("com.whatsapp", defaults.copy(whatsappMessagesEnabled = false)))
