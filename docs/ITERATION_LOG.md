@@ -1033,3 +1033,50 @@ Wi‑Fi on, avión off).
   `SHA256SUMS.txt`, `RELEASE_NOTES.md` (novedades 1.1.2 + 1.1.1 + 1.1.0), `signing/README.md` y README (1.1.2, 1,67 MB);
   artefactos 1.1.1 retirados de `releases/`. 173 tests unitarios OK; 71 goldens sin cambios; `:app:assembleRelease` OK.
   Nothing A065 no conectado.
+
+## Ronda 47 - Ronda 42: «Acerca de la versión» + actualizaciones desde GitHub Releases (release 1.1.3)
+
+- **Nuevo `update/UpdatePolicy.kt` (puro, `org.json`):** `parseVersion`, `compareVersions` (numérica: 1.10.0 > 1.9.9), `parseReleases`
+  (descarta draft/prerelease/sin APK; elige el asset cuyo nombre coincide con el tag), `bestRelease`, `check` (elige la versión más
+  alta publicada, no el orden de GitHub). Fuente: `https://api.github.com/repos/Amaru221/Luma/releases?per_page=30`.
+- **Nuevo `update/UpdateManager.kt` + `UpdateInstallReceiver`:** `check()` (API con User-Agent y timeouts, errores amigables: sin
+  red, rate limit 403, 404, 5xx); `downloadAndInstall()`: comprueba `canRequestPackageInstalls` y, si falta, pide el ajuste
+  «Permitir desde esta fuente» y reintenta en `onAppResumed()`; descarga a `cacheDir/updates/luma-X.Y.Z.apk` con progreso; verifica
+  tamaño, SHA-256 `digest` de GitHub, `getPackageArchiveInfo` (paquete Luma, `versionCode` mayor) y **misma huella de firma** que la
+  app instalada (evita `INSTALL_FAILED_UPDATE_INCOMPATIBLE`); instala con sesión `PackageInstaller` + PendingIntent mutable al
+  receptor, que lanza el diálogo del sistema (`STATUS_PENDING_USER_ACTION` → `Intent.EXTRA_INTENT`) y traduce éxito/fallo
+  (`onInstallSuccess` / `onInstallFailed` con mensajes claros).
+- **UI:** `AboutVersionDialog` (Material 3) con versión instalada (`versionName` + `versionCode`), comprobación automática al abrir,
+  «Comprobar de nuevo», estados Última versión / Sin releases / Error / Nueva versión (tamaño, fecha, notas con scroll, «Ver en
+  GitHub») / Descargando (progreso) / Instalando; botón «Descargar e instalar» o «Permitir instalación». Botón «Acerca de la
+  versión» al final de Home. Manifest: `INTERNET`, `REQUEST_INSTALL_PACKAGES` y receptor `UpdateInstallReceiver` (exported=false).
+- **Tests:** `UpdatePolicyTest` (7 tests con `org.json:json:20240303` de testImplementation): parseo de versiones, comparación
+  numérica, parseo de releases (drafts/prereleases/sin APK fuera, asset que coincide con el tag, digest inválido), elección de la
+  más nueva independiente del orden, sin releases / JSON inválido / versiones más antiguas, `bestRelease` estricto. Total
+  **67 core + 113 app = 180 unitarios OK**; 71 goldens sin cambios.
+- **Release 1.1.3:** `versionCode 5` / `versionName 1.1.3`; `releases/luma-1.1.3.apk` (1 698 079 B, v2 OK, zipalign OK, no
+  debuggable; SHA-256 `420757a2c4d021861e64c5012380d3865a7f11df05ba166df25646dd9cfa459b`), build reproducible (mismo hash al
+  reconstruir), `luma-1.1.3-mapping.txt.gz` (2,4 MB), `SHA256SUMS.txt`, `RELEASE_NOTES.md` (novedades 1.1.3 + historial),
+  `signing/README.md` y README actualizados. Artefactos 1.1.2 retirados de `releases/`.
+- **Publicación en GitHub:** commits subidos a `origin/main` (`4ceb337`) y release **`v1.1.3`** creada con `gh release create`
+  (`https://github.com/Amaru221/Luma/releases/tag/v1.1.3`, asset `luma-1.1.3.apk` con `digest` SHA-256 coincidente).
+- **Verificación en emulador API 34 (extremo a extremo):**
+  - Con GitHub sin releases: el diálogo muestra «Versión 1.1.3 · código 5» y «Todavía no hay ninguna release publicada en GitHub»
+    (log `GitHub releases fetched (2 chars)`).
+  - Para probar la actualización real se creó una release temporal `v1.1.4` (mismo código con `versionCode 6`) con su APK; la app
+    1.1.3 la detectó (`update available: v1.1.4`), mostró «Nueva versión v1.1.4 disponible», 1.62 MB, fecha, notas y botón
+    «Descargar e instalar». Sin permiso: mensaje + botón «Permitir instalación» → ajuste «Install unknown apps → Luma» → activar
+    «Allow from this source» → volver: `onAppResumed()` descargó solo (`downloaded luma-1.1.4.apk (1698079 bytes)`), verificó y
+    abrió el diálogo de Android «Do you want to update this app?»; tras «Update» apareció el diálogo de Google Play Protect del
+    emulador («App scan recommended») → «Install without scanning» → **instalada 1.1.4 (`versionCode 6`, 16:46:46)** y log
+    `LumaUpdate: update installed successfully` en el proceso nuevo, sin crashes. La release temporal `v1.1.4` y su tag se
+    borraron después.
+  - Estado final: release `v1.1.3` instalada en el emulador; «Acerca de la versión» → «Tienes la última versión publicada
+    (v1.1.3). No hay actualizaciones disponibles.» (log `up to date: latest 1.1.3`), captura
+    `187_emulator_about_version_uptodate.png`.
+  - Nota: el diálogo extra de Play Protect («App scan recommended» / «Install without scanning») lo muestra Google Play Protect
+    para apps desconocidas en algunos dispositivos; no lo controla Luma y la instalación continúa al elegir «Instalar sin
+    analizar» o «Analizar».
+- **Pendiente:** Nothing A065 no conectado; para tener actualizaciones automáticas en el móvil hay que instalar una vez la release
+  1.1.3 (desinstalando antes el APK debug por la firma) desde `releases/luma-1.1.3.apk` o GitHub Releases; a partir de ahí las
+  próximas releases publicadas en GitHub se detectan e instalan desde «Acerca de la versión».
