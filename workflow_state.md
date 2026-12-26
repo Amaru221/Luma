@@ -2617,9 +2617,11 @@ opciones de iconos para la mayoría que sea posible.»
 - **Nota Play Protect:** el diálogo adicional «App scan recommended / Install without scanning» lo muestra Google Play Protect
   para apps desconocidas en algunos dispositivos; no lo controla Luma y la instalación continúa al elegir «Instalar sin
   analizar» o «Analizar».
-- **Pendiente:** Nothing A065 no conectado; para tener actualizaciones automáticas en el móvil hay que instalar una vez la 1.1.3
-  (desinstalando antes el APK debug por la firma) desde `releases/luma-1.1.3.apk` o GitHub Releases; a partir de ahí las
-  próximas releases publicadas se detectan e instalan desde «Acerca de la versión».
+- **Nothing A065 (verificado tras conectar el móvil):** se desinstaló el APK debug (firma distinta) y se instaló
+  `releases/luma-1.1.3.apk` (`versionCode 5`, `lastUpdateTime 17:56:59`); Accesibilidad, acceso a notificaciones,
+  `POST_NOTIFICATIONS` y `REQUEST_INSTALL_PACKAGES` activos; overlay en el launcher (2 ventanas `Luma`, píldora de carga) y
+  «Acerca de la versión» → «Versión 1.1.3 · código 5» + «Tienes la última versión publicada (v1.1.3)» (log `up to date: latest
+  1.1.3`). A partir de ahora las próximas releases publicadas se detectan e instalan desde la app.
 
 ### Definición de Done (R42)
 - [x] Botón «Acerca de la versión» en Home con versión instalada (nombre + código) y comprobación de actualizaciones contra las

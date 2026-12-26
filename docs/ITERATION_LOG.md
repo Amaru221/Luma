@@ -1077,6 +1077,9 @@ Wi‑Fi on, avión off).
   - Nota: el diálogo extra de Play Protect («App scan recommended» / «Install without scanning») lo muestra Google Play Protect
     para apps desconocidas en algunos dispositivos; no lo controla Luma y la instalación continúa al elegir «Instalar sin
     analizar» o «Analizar».
-- **Pendiente:** Nothing A065 no conectado; para tener actualizaciones automáticas en el móvil hay que instalar una vez la release
-  1.1.3 (desinstalando antes el APK debug por la firma) desde `releases/luma-1.1.3.apk` o GitHub Releases; a partir de ahí las
-  próximas releases publicadas en GitHub se detectan e instalan desde «Acerca de la versión».
+- **Nothing A065 (verificado tras conectar el móvil):** se desinstaló el APK debug previo (firma distinta) y se instaló
+  `releases/luma-1.1.3.apk` (`versionCode 5`, `lastUpdateTime 17:56:59`); se activaron Accesibilidad, acceso a notificaciones,
+  `POST_NOTIFICATIONS` y `REQUEST_INSTALL_PACKAGES`; overlay funcionando en el launcher (2 ventanas `Luma`, píldora de carga) y
+  «Acerca de la versión» → «Versión 1.1.3 · código 5» + «Tienes la última versión publicada (v1.1.3). No hay actualizaciones
+  disponibles.» (log `LumaUpdate: GitHub releases fetched (16309 chars)` → `up to date: latest 1.1.3`). El móvil queda listo para
+  recibir las próximas releases desde la propia app.
