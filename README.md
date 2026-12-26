@@ -9,7 +9,7 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="173 tests unitarios" src="https://img.shields.io/badge/tests-173%20en%20verde-2EA043?style=flat-square">
+    <img alt="180 tests unitarios" src="https://img.shields.io/badge/tests-180%20en%20verde-2EA043?style=flat-square">
     <img alt="71 goldens" src="https://img.shields.io/badge/goldens-71-2EA043?style=flat-square">
     <img alt="APK release 1,6 MB" src="https://img.shields.io/badge/APK%20release-1%2C6%20MB-7C5CFF?style=flat-square">
     <img alt="Consumo ≈ 0,10 %/h" src="https://img.shields.io/badge/consumo-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
@@ -35,20 +35,26 @@ inspeccionar el morphing frame a frame.
 
 ---
 
-## 📥 Descargar · Release 1.1.2
+## 📥 Descargar · Release 1.1.3
 
 | Archivo | Qué es |
 |---|---|
-| **[`releases/luma-1.1.2.apk`](releases/luma-1.1.2.apk)** | APK release **firmado** (R8 + shrinkResources, 1 665 215 B ≈ 1,67 MB), listo para instalar en Android 8.0+. Incluye **interruptores individuales** (como el resto de switches) para elegir qué aviso de estado aparece: Wi‑Fi, GPS, USB, Bluetooth… |
-| [`releases/RELEASE_NOTES.md`](releases/RELEASE_NOTES.md) | Notas de la versión: novedades, instalación, permisos, firma y cómo reproducirla. |
-| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 del APK y del mapping de R8 comprimido (`luma-1.1.2-mapping.txt.gz`). |
+| **[`releases/luma-1.1.3.apk`](releases/luma-1.1.3.apk)** | APK release **firmado** (R8 + shrinkResources, 1 698 079 B ≈ 1,70 MB), listo para instalar en Android 8.0+. Incluye **«Acerca de la versión»** con **actualizaciones automáticas desde GitHub Releases** (`Amaru221/Luma`), además de los interruptores por aviso de estado. |
+| [`releases/RELEASE_NOTES.md`](releases/RELEASE_NOTES.md) | Notas de la versión: novedades, instalación, permisos, firma y cómo reproducirla. Es también el cuerpo de la release de GitHub. |
+| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 del APK y del mapping de R8 comprimido (`luma-1.1.3-mapping.txt.gz`). |
 | [`signing/`](signing/README.md) | Clave de distribución autofirmada (`luma-release.jks` + `keystore.properties`) para regenerar la release con la misma firma. |
 
-SHA-256 del APK: `168414481d823bb8ceed41dd2ea2f99a933bf3ba978c90bfb3bb21b896e35197`.
+SHA-256 del APK: `420757a2c4d021861e64c5012380d3865a7f11df05ba166df25646dd9cfa459b`.
+
+**Actualizaciones in-app:** en Home → **Acerca de la versión** se comprueba la última release publicada en
+[GitHub Releases](https://github.com/Amaru221/Luma/releases) y se descarga e instala en un toque (con permiso
+«Instalar apps desconocidas»). Para publicar una nueva versión: sube `versionCode`/`versionName`, compila
+`.\gradlew.bat :app:assembleRelease`, copia el APK a `releases/luma-X.Y.Z.apk` y crea la release de GitHub con
+el tag `vX.Y.Z` y ese APK como asset (`gh release create vX.Y.Z releases/luma-X.Y.Z.apk --notes-file releases/RELEASE_NOTES.md`).
 Certificado de firma (SHA-256): `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`.
 
 ```powershell
-adb install -r releases\luma-1.1.2.apk
+adb install -r releases\luma-1.1.3.apk
 ```
 
 > **¿Venís de un APK debug?** La release está firmada con la clave de Luma, no con la clave de debug:
@@ -238,7 +244,7 @@ solo Compose, DataStore y ProfileInstaller.
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# Tests JVM (67 del núcleo + 106 de la app = 173)
+# Tests JVM (67 del núcleo + 113 de la app = 180)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # APK debug
@@ -247,7 +253,7 @@ cd Luma
 
 # APK release minificado con R8 y FIRMADO (firma de signing/luma-release.jks; ver signing/README.md)
 ./gradlew :app:assembleRelease
-# → app/build/outputs/apk/release/app-release.apk  (~1,67 MB, firmado e instalable)
+# → app/build/outputs/apk/release/app-release.apk  (~1,70 MB, firmado e instalable)
 # (si falta signing/keystore.properties, el build genera app-release-unsigned.apk sin firmar)
 
 # Build release-like no debuggable para medir rendimiento
@@ -259,7 +265,7 @@ En Windows usa `.\gradlew.bat` con los mismos argumentos. Instalar y abrir:
 
 ```powershell
 # release empaquetada (firmada) o APK debug recién compilado
-adb install -r releases\luma-1.1.2.apk
+adb install -r releases\luma-1.1.3.apk
 # adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
@@ -306,13 +312,13 @@ python tools\perf_suite.py
 
 | Métrica | Resultado | Dónde |
 |---|---|---|
-| Tests unitarios | **173 en verde** (67 `island-core` + 106 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Tests unitarios | **180 en verde** (67 `island-core` + 113 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
 | Golden screenshots | **71** capturas de referencia Compose | `app/src/androidTest/assets/goldens/` |
 | Arranque en frío · Nothing A065 (Android 16) | **273,7 ms** con Baseline Profile vs 311,2 ms sin perfil (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animación con toques reales · Nothing A065 | 1 153 frames, **0,35 % janky**, 0 vsync perdidos, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Arranque y frames · emulador API 34 (sin GPU) | 1 354 ms de arranque; línea base comparable entre rondas | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
 | Consumo · Nothing A065 | **≈ 0,10 %/h** de media (≈ 2,4 %/día): 0,15 %/h con pantalla encendida, 0,04 %/h en reposo; solo CPU | `workflow_state.md` (R30) |
-| Tamaño APK | debug **~18–21 MB** · release R8 firmado **1,67 MB** (`releases/luma-1.1.2.apk`) · benchmark **1,63 MB** | `releases/` · `app/build/outputs/apk/` |
+| Tamaño APK | debug **~18–21 MB** · release R8 firmado **1,70 MB** (`releases/luma-1.1.3.apk`) · benchmark **1,63 MB** | `releases/` · `app/build/outputs/apk/` |
 
 El **Baseline Profile** (93 reglas de clase) va empaquetado en `assets/dexopt/baseline.prof` con
 `profileinstaller`. El módulo `:benchmark` usa Macrobenchmark oficial (`StartupTimingMetric` y

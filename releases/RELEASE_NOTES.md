@@ -1,15 +1,46 @@
-# Luma 1.1.2 — Notas de la versión
+# Luma 1.1.3 — Notas de la versión
 
-**Fecha:** 26 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 4 · **versionName:** 1.1.2
-**Archivo:** [`luma-1.1.2.apk`](luma-1.1.2.apk) (1 665 215 bytes · ~1,67 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
+**Fecha:** 26 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 5 · **versionName:** 1.1.3
+**Archivo:** [`luma-1.1.3.apk`](luma-1.1.3.apk) (1 698 079 bytes · ~1,70 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
 **Requisitos:** Android 8.0+ (API 26) · **targetSdk:** 35 (Android 15)
 
 Luma convierte el hueco de la cámara de tu móvil en una **isla dinámica**: una cápsula negra que flota
 por encima de cualquier app y se transforma en tarjetas vivas para música, carga, linterna,
 notificaciones, llamadas, clima o VPN. La 1.1.0 fue la primera **release firmada y empaquetada** del
-proyecto (marca Luma, iconos personalizables, correcciones y efectos); la 1.1.1 añadió la selección
-individual de avisos de estado (con casillas) y la **1.1.2** la deja con **interruptores del mismo estilo
-que el resto de switches** de la app.
+proyecto; la 1.1.1 y la 1.1.2 añadieron la selección individual de avisos de estado (interruptores) y la
+**1.1.3** estrena **«Acerca de la versión»** con **actualizaciones automáticas conectadas a las releases de
+GitHub**.
+
+---
+
+## ✨ Novedades de la 1.1.3
+
+### «Acerca de la versión» + actualizaciones desde GitHub Releases
+- **Botón «Acerca de la versión»** al final de Home. Abre un diálogo que muestra la versión instalada
+  (`versionName` y `versionCode`) y **comprueba automáticamente** si hay una release más nueva en
+  [`github.com/Amaru221/Luma/releases`](https://github.com/Amaru221/Luma/releases).
+- Estados del diálogo: «Buscando actualizaciones…», «Tienes la última versión publicada (vX.Y.Z)», «Todavía
+  no hay ninguna release publicada», «Nueva versión vX.Y.Z disponible» con tamaño, fecha, **notas de la
+  release**, enlace «Ver en GitHub», barra de progreso durante la descarga, aviso del instalador de
+  Android y mensajes de error claros (sin conexión, límite de la API de GitHub, etc.).
+- **«Descargar e instalar» en un toque:** pide el permiso «Instalar apps desconocidas» (abre el ajuste
+  «Permitir desde esta fuente» y al volver continúa solo), descarga el APK de la release, lo verifica y
+  lanza el instalador del sistema.
+- **Siempre engancha la release nueva:** lee `releases?per_page=30`, descarta borradores y
+  prereleases, exige un APK y elige la **versión más alta** comparando versiones numéricas
+  (`v1.10.0` > `v1.9.9`), nunca el orden de la lista de GitHub. Convención de publicación: tag
+  `vX.Y.Z` y asset `luma-X.Y.Z.apk` (si hay varios APKs, prefiere el que coincide con el tag).
+- **Instalación a prueba de fallos:** antes de instalar comprueba el tamaño y el **SHA-256** publicado por
+  GitHub (`digest`), que el APK sea de Luma y tenga un `versionCode` mayor y que esté **firmado con la
+  misma clave** que la app instalada (evita `INSTALL_FAILED_UPDATE_INCOMPATIBLE`), usa una sesión
+  `PackageInstaller` con receptor de resultado y muestra mensajes claros si Android rechaza la instalación.
+  Si vienes de un APK de depuración (otra firma), el updater te lo dice: desinstala e instala la release de
+  GitHub una vez; a partir de ahí las actualizaciones funcionan solas.
+- **Permisos nuevos:** `INTERNET` (consultar GitHub y descargar el APK) y `REQUEST_INSTALL_PACKAGES`
+  (instalar la actualización; el usuario debe activar «Permitir desde esta fuente»).
+- **Cómo publicar la próxima release:** sube `versionCode`/`versionName` en `app/build.gradle.kts`, compila
+  `.\gradlew.bat :app:assembleRelease`, copia el APK a `releases/luma-X.Y.Z.apk` y crea la release de GitHub
+  con el tag `vX.Y.Z` y ese APK adjunto; las apps instaladas la detectarán al momento.
 
 ---
 
@@ -89,7 +120,7 @@ que el resto de switches** de la app.
   vibración táctil, motor de overlay Auto / Sistema / Accesibilidad, etc.
 
 ### Base
-- **173 tests unitarios** en verde (67 `island-core` + 106 `:app`), **71 goldens** de referencia.
+- **180 tests unitarios** en verde (67 `island-core` + 113 `:app`), **71 goldens** de referencia.
 - **R8 + shrinkResources**, Baseline Profile de clases empaquetado (`assets/dexopt/baseline.prof`).
 - Consumo medido en Nothing A065 (Android 16): **≈ 0,10 %/h** de media en uso mixto (≈ 0,04 %/h con la
   pantalla apagada).
@@ -100,15 +131,15 @@ que el resto de switches** de la app.
 
 | Archivo | Qué es |
 |---|---|
-| `luma-1.1.2.apk` | APK release firmado, minificado con R8 y alineado con zipalign. Instalable directamente. |
-| `luma-1.1.2-mapping.txt.gz` | Mapping de R8 comprimido (para desofuscar trazas de fallos de esta versión). |
+| `luma-1.1.3.apk` | APK release firmado, minificado con R8 y alineado con zipalign. Instalable directamente. También es el asset que descarga el actualizador in-app. |
+| `luma-1.1.3-mapping.txt.gz` | Mapping de R8 comprimido (para desofuscar trazas de fallos de esta versión). |
 | `SHA256SUMS.txt` | Hashes SHA-256 del APK y del mapping. |
-| `RELEASE_NOTES.md` | Este documento. |
+| `RELEASE_NOTES.md` | Este documento (se usa como cuerpo de la release de GitHub). |
 
 **SHA-256 del APK:**
 
 ```
-168414481d823bb8ceed41dd2ea2f99a933bf3ba978c90bfb3bb21b896e35197  luma-1.1.2.apk
+420757a2c4d021861e64c5012380d3865a7f11df05ba166df25646dd9cfa459b  luma-1.1.3.apk
 ```
 
 **Huella del certificado de firma (SHA-256):**
@@ -127,14 +158,14 @@ que usar una clave de subida propia. Véase `signing/README.md`.
 ## 📲 Instalación
 
 ### Desde el móvil
-1. Copia `luma-1.1.2.apk` al teléfono (o descárgalo del repositorio).
+1. Copia `luma-1.1.3.apk` al teléfono (o descárgalo del repositorio / de la release de GitHub).
 2. Abre el archivo con el gestor de archivos y permite «Instalar apps desconocidas» para esa app cuando lo pida.
 3. Abre **Luma** y pulsa **Activar isla flotante sobre apps**: si lo pide, activa el servicio de
    **Accesibilidad** de Luma y concede **acceso a notificaciones** y el permiso de **notificaciones**.
 
 ### Por ADB
 ```powershell
-adb install -r releases\luma-1.1.2.apk
+adb install -r releases\luma-1.1.3.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
 
@@ -151,6 +182,10 @@ adb shell am start -n com.floatingisland.app/.MainActivity
 - **Notificaciones**: aviso permanente del servicio de overlay en primer plano.
 - **Teléfono** (`READ_PHONE_STATE`, `ANSWER_PHONE_CALLS`, `READ_CALL_LOG`): píldora/tarjeta de llamadas
   telefónicas. Opcional; la app funciona sin concederlo (las llamadas del teléfono no aparecerán).
+- **Internet** (`INTERNET`): solo para consultar las releases de GitHub y descargar la actualización cuando
+  el usuario pulsa «Comprobar» / «Descargar e instalar».
+- **Instalar apps desconocidas** (`REQUEST_INSTALL_PACKAGES`): para instalar el APK de una actualización;
+  Android pide activarlo en «Permitir desde esta fuente» la primera vez.
 
 ---
 

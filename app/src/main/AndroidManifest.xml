@@ -10,6 +10,10 @@
     <!-- WhatsApp call test helper: CallStyle incoming calls need a full-screen intent on API 31+. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- In-app updates: check GitHub Releases and download the APK of a newer release. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- In-app updates: install the downloaded APK (the user must also allow "install unknown apps"). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Phone call pill: call state, answer/end and optional caller name from the call log. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
@@ -127,6 +131,11 @@
         <!-- Telegram test helper receiver: inline reply + call actions (Answer/Decline/Hang up/Mute). -->
         <receiver
             android:name=".events.TelegramTestReceiver"
+            android:exported="false" />
+
+        <!-- In-app updater: result of the PackageInstaller session (system confirmation + final status). -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
             android:exported="false" />
     </application>
 

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MusicNote
@@ -95,6 +96,7 @@ import com.floatingisland.app.events.label
 import com.floatingisland.app.overlay.OverlayState
 import com.floatingisland.app.ui.island.EntranceEffectPreview
 import com.floatingisland.app.ui.island.slotVectorFor
+import com.floatingisland.app.ui.settings.AboutVersionDialog
 import com.floatingisland.app.ui.settings.IconCustomizationDialog
 import com.floatingisland.app.ui.settings.IconTickPreview
 import com.floatingisland.app.ui.settings.IslandSettingsSheet
@@ -123,6 +125,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
     var awaitingOverlayPermission by remember { mutableStateOf(false) }
     var awaitingAccessibilityEnable by remember { mutableStateOf(false) }
     var showAppearance by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
     var showIconEditor by remember { mutableStateOf(false) }
     val iconCustomCount = IconSlot.entries.count { settings.isSlotCustomized(it) } + if (settings.isTickCustomized()) 1 else 0
 
@@ -657,6 +660,18 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                 Spacer(Modifier.width(8.dp))
                 Text("Apariencia, cámara y overlay", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { showAbout = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = RoundedCornerShape(50),
+            ) {
+                Icon(imageVector = Icons.Rounded.Info, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Acerca de la versión", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
             Spacer(Modifier.height(28.dp))
         }
     }
@@ -667,6 +682,10 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
             onUpdate = { transform -> update(transform) },
             onDismiss = { showAppearance = false },
         )
+    }
+
+    if (showAbout) {
+        AboutVersionDialog(onDismiss = { showAbout = false })
     }
 
     if (showIconEditor) {
