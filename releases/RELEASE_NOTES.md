@@ -1,12 +1,45 @@
-# Luma 1.3.2 — Notas de la versión
+# Luma 1.3.3 — Notas de la versión
 
-**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 9 · **versionName:** 1.3.2
-**Archivo:** [`luma-1.3.2.apk`](luma-1.3.2.apk) (1 669 143 bytes · ~1,67 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
+**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 10 · **versionName:** 1.3.3
+**Archivo:** [`luma-1.3.3.apk`](luma-1.3.3.apk) (1 669 163 bytes · ~1,67 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
 **Requisitos:** Android 8.0+ (API 26) · **targetSdk:** 35 (Android 15)
 
-La **1.3.2** optimiza el espacio de todos los selectores de opciones: **carrusel horizontal** para los ticks
-(dibujo, cuadro y color), los iconos de cada píldora, los colores, los estilos de píldora, las animaciones
-de entrada, las paletas de acento y el resto de selectores de opciones.
+La **1.3.3** corrige el logo de WhatsApp, deja por defecto solo las píldoras/avisos esenciales, centra las
+tarjetas cuando la píldora está desplazada y mantiene el hueco de cámara al mover la píldora para encajarlo
+con la cámara frontal de cualquier dispositivo.
+
+---
+
+## ✨ Novedades de la 1.3.3
+
+### 💬 Logo de WhatsApp corregido
+- El vector de WhatsApp usa `fillType="evenOdd"`: el globo se dibuja con el teléfono recortado en su
+  interior (antes se rellenaba como una mancha sólida). El logo de Telegram se mantiene igual. Goldens de
+  marca actualizados y verificados.
+
+### 🎯 Solo lo esencial activado por defecto
+- **Activados de fábrica:** Píldora de carga, Aviso de batería baja, Píldora en reposo (Idle),
+  Mensajes de WhatsApp, Mensajes de Telegram, Llamadas, Reproductor (música y vídeo), Linterna, Volumen,
+  Bloqueo/desbloqueo y Avisos de estado (solo Wi‑Fi, Auriculares, Bluetooth, Modo avión y No molestar).
+- **Desactivados por defecto (se activan en un toque):** Aviso de carga completa, Llamadas de WhatsApp y
+  Telegram, Notificaciones genéricas, Navegador, Navegación, Tiempo, Tailscale y los avisos de estado de
+  Ubicación, USB, Punto de acceso, NFC, Ahorro de batería, Silencio, Vibración y Datos móviles.
+- **Categorías de notificación independientes:** los mensajes de WhatsApp/Telegram ya no dependen del
+  interruptor genérico «Notificaciones»; Navegador y Navegación tampoco. Cada categoría tiene su propio
+  switch y las apps de chat funcionan con su switch aunque Notificaciones esté apagado.
+
+### 🃏 Tarjetas siempre centradas aunque la píldora esté desplazada
+- El desplazamiento de las flechas se aplica a la **píldora compacta y avisos**; al expandirse en tarjeta,
+  el desplazamiento se desvanece con la animación de apertura (horizontal y vertical) y la tarjeta queda
+  **perfectamente centrada** en pantalla (también la del tiempo y el resto), sin salirse por los lados.
+  El efecto de entrada acompaña la misma trayectoria.
+
+### 📷 El hueco de cámara sigue a la píldora al moverla
+- «Rodear el hueco de la cámara» y su calibración (ancho/alto) **se conservan al mover la píldora**; el
+  hueco y la guía roja con aro blanco se desplazan con ella en la vista previa, de modo que puedes encajar
+  la cápsula con la cámara frontal aunque en tu dispositivo esté en otra posición (esquina, lateral…).
+- **Restablecer** devuelve la píldora arriba al centro con su hueco calibrado. Al expandirse, la tarjeta
+  se centra y mantiene el margen superior calculado para el alto del hueco.
 
 ---
 

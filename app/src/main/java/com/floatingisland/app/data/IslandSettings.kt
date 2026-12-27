@@ -81,36 +81,37 @@ data class IslandSettings(
     val idlePillEnabled: Boolean = true,
     /** Lock / unlock pulses (with the sweep effect) when the phone locks and unlocks. */
     val lockPillsEnabled: Boolean = true,
-    // Feature toggles (home page): which real pills/alerts the overlay may show.
+    // Feature toggles (home page): only the essentials are on by default; the rest are opt-in.
     val pillChargingEnabled: Boolean = true,
-    val alertFullChargeEnabled: Boolean = true,
+    val alertFullChargeEnabled: Boolean = false,
     val alertLowBatteryEnabled: Boolean = true,
     val pillMediaEnabled: Boolean = true,
     val pillFlashlightEnabled: Boolean = true,
-    val pillNotificationsEnabled: Boolean = true,
+    val pillNotificationsEnabled: Boolean = false,
     val pillVolumeEnabled: Boolean = true,
-    val pillWeatherEnabled: Boolean = true,
-    val pillBrowserEnabled: Boolean = true,
-    val pillNavigationEnabled: Boolean = true,
+    val pillWeatherEnabled: Boolean = false,
+    val pillBrowserEnabled: Boolean = false,
+    val pillNavigationEnabled: Boolean = false,
     /** Real phone calls: handset glyph + elapsed time; expands into answer / hang up / mute controls. */
     val pillCallsEnabled: Boolean = true,
     /** WhatsApp / WhatsApp Business message notifications (chat pill + inline reply). */
     val whatsappMessagesEnabled: Boolean = true,
     /** WhatsApp voice/video call pill (resolve from the WhatsApp call notification actions). */
-    val whatsappCallsEnabled: Boolean = true,
+    val whatsappCallsEnabled: Boolean = false,
     /** Telegram message notifications (Telegram, Telegram X, Plus Messenger: chat pill + inline reply). */
     val telegramMessagesEnabled: Boolean = true,
     /** Telegram voice/video call pill (resolve from the Telegram call notification actions). */
-    val telegramCallsEnabled: Boolean = true,
+    val telegramCallsEnabled: Boolean = false,
     /** Pinned Tailscale control pill (On/Off): stays available to connect / disconnect Tailscale. */
-    val tailscalePillEnabled: Boolean = true,
+    val tailscalePillEnabled: Boolean = false,
     /** Status pulses (icon + tick, no text) when system states change: Wi-Fi, headphones, BT, airplane… */
     val statusPulsesEnabled: Boolean = true,
     /**
-     * Names of the system status pulses (see `SystemStatus`) the user has unchecked in Home. Empty by
-     * default, so every status is shown; unknown/future names are simply ignored.
+     * Names of the system status pulses (see `SystemStatus`) the user has unchecked in Home. Only a
+     * handful of essential statuses are enabled by default; the rest are opt-in. Unknown/future names
+     * are simply ignored.
      */
-    val disabledStatusPulses: Set<String> = emptySet(),
+    val disabledStatusPulses: Set<String> = DEFAULT_DISABLED_STATUS_PULSES,
     /** Entrance flourish around the capsule when an alert pulse or a card enters the stage. */
     val entranceEffect: EntranceEffect = EntranceEffect.None,
     /** Normal mirror-black capsule or the Liquid Glass finish (user selectable). */
@@ -163,16 +164,22 @@ data class IslandSettings(
         const val POSITION_OFFSET_Y_MIN = -24f
         const val POSITION_OFFSET_Y_MAX = 320f
         val ANIMATION_SPEEDS = listOf(0.75f, 1f, 1.25f)
+        /** Status pulses enabled out of the box (the essential ones); the rest are opt-in. */
+        val DEFAULT_ENABLED_STATUS_PULSES = setOf("Wifi", "Headphones", "Bluetooth", "Airplane", "Dnd")
+        val DEFAULT_DISABLED_STATUS_PULSES: Set<String> = setOf(
+            "Location", "Usb", "Hotspot", "Nfc", "PowerSave", "Silent", "Vibrate", "MobileData",
+        )
         val DEFAULTS = IslandSettings()
     }
 }
 
 /**
- * True when the capsule wraps the physical camera cutout. The hole is only physically at the top-centre
- * of the display, so the hole fit applies there; any other placement uses the classic capsule.
+ * True when the capsule wraps the camera hole. It stays active (and moves with the capsule via the
+ * movement arrows) wherever the front camera sits on the device; only the "Rodear el hueco" switch
+ * disables it.
  */
 val IslandSettings.cameraHoleActive: Boolean
-    get() = cameraHoleEnabled && normalizedIslandOffsetXDp == 0f && normalizedIslandOffsetYDp == 0f
+    get() = cameraHoleEnabled
 
 /** True when the user hasn't moved the island away from its default top-centre position. */
 val IslandSettings.isDefaultPosition: Boolean

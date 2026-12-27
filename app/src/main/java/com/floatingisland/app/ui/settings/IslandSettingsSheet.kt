@@ -220,7 +220,7 @@ fun IslandSettingsSheet(
             )
             SettingsLabel(
                 "Mover la isla",
-                "Flechas para situarla a izquierda, derecha, arriba o abajo (paso de %.0f dp). Al moverla se usa la cápsula clásica; «Restablecer» la devuelve arriba al centro."
+                "Flechas para situarla a izquierda, derecha, arriba o abajo (paso de %.0f dp). El hueco de cámara se mueve contigo para encajarlo con la cámara de tu dispositivo; «Restablecer» la devuelve arriba al centro."
                     .format(Locale.US, IslandSettings.POSITION_STEP_DP),
             )
             MoveIslandArrows(
@@ -234,22 +234,19 @@ fun IslandSettingsSheet(
                 Text(
                     text = when {
                         !settings.cameraHoleEnabled -> "Rodear el hueco de la cámara está desactivado"
-                        !settings.cameraHoleActive ->
+                        else -> {
+                            val moved = settings.normalizedIslandOffsetXDp != 0f || settings.normalizedIslandOffsetYDp != 0f
                             String.format(
                                 Locale.US,
-                                "Cápsula de %.1f × %.1f dp · movida (%+.0f, %+.0f) dp · cápsula clásica sin hueco",
+                                "Cápsula de %.0f × %.0f dp · margen de tarjetas %.0f dp" +
+                                    if (moved) " · movida (%+.0f, %+.0f) dp" else "",
                                 IslandDimens.compactWidthWithHole(IdleItem(), settings.normalizedCameraHoleWidthDp),
                                 IslandDimens.compactHeightWithHole(settings.normalizedCameraHoleHeightDp),
+                                IslandDimens.cardHoleTopInset(settings.normalizedCameraHoleHeightDp),
                                 settings.normalizedIslandOffsetXDp,
                                 settings.normalizedIslandOffsetYDp,
                             )
-                        else -> String.format(
-                            Locale.US,
-                            "Cápsula de %.0f × %.0f dp · margen superior de tarjetas %.0f dp",
-                            IslandDimens.compactWidthWithHole(IdleItem(), settings.normalizedCameraHoleWidthDp),
-                            IslandDimens.compactHeightWithHole(settings.normalizedCameraHoleHeightDp),
-                            IslandDimens.cardHoleTopInset(settings.normalizedCameraHoleHeightDp),
-                        )
+                        }
                     },
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall,

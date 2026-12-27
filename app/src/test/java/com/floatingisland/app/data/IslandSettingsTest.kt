@@ -21,22 +21,28 @@ class IslandSettingsTest {
         assertTrue(d.hapticsEnabled)
         assertTrue(d.systemPanelsEnabled)
         assertEquals(OverlayEngine.Auto, d.overlayEngine)
-        // Home-page pill and alert switches default to enabled so existing behaviour is preserved.
+        // R48: only the essential pills/alerts are on by default; the rest are opt-in.
         assertTrue(d.pillChargingEnabled)
-        assertTrue(d.alertFullChargeEnabled)
+        assertFalse(d.alertFullChargeEnabled)
         assertTrue(d.alertLowBatteryEnabled)
         assertTrue(d.pillMediaEnabled)
         assertTrue(d.pillFlashlightEnabled)
-        assertTrue(d.pillNotificationsEnabled)
+        assertFalse(d.pillNotificationsEnabled)
         assertTrue(d.pillVolumeEnabled)
-        assertTrue(d.pillWeatherEnabled)
-        assertTrue(d.pillBrowserEnabled)
-        assertTrue(d.pillNavigationEnabled)
+        assertFalse(d.pillWeatherEnabled)
+        assertFalse(d.pillBrowserEnabled)
+        assertFalse(d.pillNavigationEnabled)
         assertTrue(d.pillCallsEnabled)
         assertTrue(d.whatsappMessagesEnabled)
-        assertTrue(d.whatsappCallsEnabled)
+        assertFalse(d.whatsappCallsEnabled)
         assertTrue(d.telegramMessagesEnabled)
-        assertTrue(d.telegramCallsEnabled)
+        assertFalse(d.telegramCallsEnabled)
+        assertFalse(d.tailscalePillEnabled)
+        // Essentials on, the rest off for the individual status pulses.
+        assertEquals(
+            setOf("Wifi", "Headphones", "Bluetooth", "Airplane", "Dnd"),
+            SystemStatus.entries.map { it.name }.toSet() - d.disabledStatusPulses,
+        )
         // R27: status pulses on by default; the entrance animation defaults to "None" (current behaviour).
         assertTrue(d.statusPulsesEnabled)
         assertEquals(EntranceEffect.None, d.entranceEffect)
@@ -67,10 +73,15 @@ class IslandSettingsTest {
         assertEquals(-2f * step, moved.normalizedIslandOffsetXDp, 0f)
         assertEquals(step, moved.normalizedIslandOffsetYDp, 0f)
         assertTrue(!moved.isDefaultPosition)
-        // Any displacement means the physical cutout is no longer wrapped: classic capsule.
-        assertTrue(!moved.cameraHoleActive)
-        assertTrue(!d.copy(islandOffsetXDp = 4f).cameraHoleActive)
-        assertTrue(!d.copy(islandOffsetYDp = -4f).cameraHoleActive)
+        // R48: moving the pill keeps the "Rodear el hueco" setting and its calibration active, so the
+        // hole follows the capsule to wherever the front camera is on this device.
+        assertTrue(moved.cameraHoleActive)
+        assertTrue(moved.cameraHoleEnabled)
+        assertEquals(d.normalizedCameraHoleWidthDp, moved.normalizedCameraHoleWidthDp, 0f)
+        assertEquals(d.normalizedCameraHoleHeightDp, moved.normalizedCameraHoleHeightDp, 0f)
+        assertTrue(d.copy(islandOffsetXDp = 4f).cameraHoleActive)
+        assertTrue(d.copy(islandOffsetYDp = -4f).cameraHoleActive)
+        assertTrue(!moved.copy(cameraHoleEnabled = false).cameraHoleActive)
         // Displacement is clamped to the supported range, never unbounded.
         val farLeft = d.copy(islandOffsetXDp = -9999f)
         assertEquals(IslandSettings.POSITION_OFFSET_X_MIN, farLeft.normalizedIslandOffsetXDp, 0f)
@@ -151,21 +162,23 @@ class IslandSettingsTest {
     }
 
     @Test
-    fun `status pulses are all enabled by default and each one can be unchecked`() {
+    fun `status pulses default to the essentials and each one can be toggled`() {
         val d = IslandSettings.DEFAULTS
         assertTrue(d.statusPulsesEnabled)
-        assertTrue(d.disabledStatusPulses.isEmpty())
+        assertFalse(d.disabledStatusPulses.isEmpty())
+        assertTrue("Wifi" !in d.disabledStatusPulses)
+        assertTrue("Location" in d.disabledStatusPulses)
         val custom = d.copy(disabledStatusPulses = setOf("Location", "Wifi"))
-        assertFalse("Location" in d.disabledStatusPulses)
-        assertEquals(setOf("Location", "Wifi"), custom.disabledStatusPulses)
-        // Adding and removing a single status behaves like a set (checkbox toggle).
+        assertTrue("Wifi" in custom.disabledStatusPulses)
+        assertTrue("Location" in custom.disabledStatusPulses)
+        // Adding and removing a single status behaves like a set (switch toggle).
         val added = custom.copy(disabledStatusPulses = custom.disabledStatusPulses + "Usb")
         assertEquals(setOf("Location", "Wifi", "Usb"), added.disabledStatusPulses)
         val removed = added.copy(disabledStatusPulses = added.disabledStatusPulses - "Wifi")
         assertEquals(setOf("Location", "Usb"), removed.disabledStatusPulses)
-        // Unchecking everything then re-enabling all restores the default.
+        // "Marcar todos" enables every status (empty disabled set).
         val none = d.copy(disabledStatusPulses = SystemStatus.entries.map { it.name }.toSet())
         assertEquals(13, none.disabledStatusPulses.size)
-        assertEquals(d, none.copy(disabledStatusPulses = emptySet()))
+        assertTrue(none.copy(disabledStatusPulses = emptySet()).disabledStatusPulses.isEmpty())
     }
 }

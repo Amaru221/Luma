@@ -67,14 +67,22 @@ object PillPolicy {
         return NotificationCategory.Other
     }
 
-    /** True when notifications from [packageName] may be shown with the current feature switches. */
+    /** Chat apps have their own message switch and never depend on the generic Notifications toggle. */
+    fun isChatPackage(packageName: String): Boolean =
+        WhatsAppKit.isWhatsAppPackage(packageName) || TelegramKit.isTelegramPackage(packageName)
+
+    /**
+     * True when notifications from [packageName] may be shown with the current feature switches.
+     * Each category has its own switch: WhatsApp/Telegram messages, browser, navigation and generic
+     * notifications ("Notificaciones"); chat apps work even when the generic Notifications switch is off.
+     */
     fun notificationAllowed(packageName: String, settings: IslandSettings): Boolean {
-        if (WhatsAppKit.isWhatsAppPackage(packageName) && !settings.whatsappMessagesEnabled) return false
-        if (TelegramKit.isTelegramPackage(packageName) && !settings.telegramMessagesEnabled) return false
+        if (WhatsAppKit.isWhatsAppPackage(packageName)) return settings.whatsappMessagesEnabled
+        if (TelegramKit.isTelegramPackage(packageName)) return settings.telegramMessagesEnabled
         return when (categoryOf(packageName)) {
             NotificationCategory.Browser -> settings.pillBrowserEnabled
             NotificationCategory.Navigation -> settings.pillNavigationEnabled
-            NotificationCategory.Other -> true
+            NotificationCategory.Other -> settings.pillNotificationsEnabled
         }
     }
 
@@ -97,8 +105,7 @@ object PillPolicy {
         is MusicItem -> settings.pillMediaEnabled
         is FlashlightItem -> settings.pillFlashlightEnabled
         is VolumeItem -> settings.pillVolumeEnabled
-        is NotificationItem -> settings.pillNotificationsEnabled &&
-            notificationAllowed(item.key.removePrefix("notification:"), settings)
+        is NotificationItem -> notificationAllowed(item.key.removePrefix("notification:"), settings)
         else -> true
     }
 }

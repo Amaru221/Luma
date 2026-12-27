@@ -157,7 +157,7 @@ fun IslandStage(
     // content is inset below the hole (no black strip).
     val settings = LocalIslandSettings.current
     val glassStyle = settings.pillStyle == PillStyle.LiquidGlass
-    // The hole fit only applies at the physical cutout (top-centre); any other placement uses the classic capsule.
+    // The hole fit stays active wherever the pill is moved (arrows), so it can match cameras anywhere.
     val holeEnabled = settings.cameraHoleActive
     val holeWidthDp = settings.normalizedCameraHoleWidthDp
     val holeHeightDp = settings.normalizedCameraHoleHeightDp
@@ -369,6 +369,7 @@ fun IslandStage(
             }
 
             IslandPlacement(
+                controller = controller,
                 topMarginPx = with(density) { topMarginDp.dp.toPx() },
                 offsetXPx = with(density) { stageOffsetXDp.dp.toPx() },
                 offsetYPx = with(density) { stageOffsetYDp.dp.toPx() },
@@ -788,6 +789,7 @@ private fun Modifier.stackFade(controller: IslandStageController, stackWidthDp: 
  */
 @Composable
 private fun IslandPlacement(
+    controller: IslandStageController,
     topMarginPx: Float,
     offsetXPx: Float,
     offsetYPx: Float,
@@ -801,9 +803,12 @@ private fun IslandPlacement(
         val placeables = measurables.map { it.measure(loose) }
         layout(parentW, parentH) {
             val shell = placeables.firstOrNull() ?: return@layout
-            // Default top-centre position + the free displacement from the movement arrows.
-            val x = ((parentW - shell.width) / 2f + offsetXPx).roundToInt()
-            val y = (topMarginPx + offsetYPx).roundToInt()
+            // The free displacement applies to the compact pill/alerts; as the shell expands into a
+            // card the offset fades to 0 so every expanded card is perfectly centred on screen.
+            val travel = controller.effectiveTravel().coerceIn(0f, 1f)
+            val offsetFactor = 1f - travel
+            val x = ((parentW - shell.width) / 2f + offsetXPx * offsetFactor).roundToInt()
+            val y = (topMarginPx + offsetYPx * offsetFactor).roundToInt()
             shell.place(x, y)
             val stack = placeables.getOrNull(1)
             if (stack != null && stack.height > 0) {

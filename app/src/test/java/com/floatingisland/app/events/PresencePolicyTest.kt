@@ -95,8 +95,11 @@ class PresencePolicyTest {
         assertTrue(PresencePolicy.isPrincipal(tailscaleOn))
         assertTrue(PresencePolicy.isPrincipal(tailscaleOff))
         assertNull(PresencePolicy.autoReleaseMs(tailscaleOn))
-        assertTrue(PillPolicy.isItemEnabled(tailscaleOn, IslandSettings.DEFAULTS))
-        assertFalse(PillPolicy.isItemEnabled(tailscaleOn, IslandSettings.DEFAULTS.copy(tailscalePillEnabled = false)))
+        // R48: Tailscale is opt-in by default; enabling the switch shows it.
+        assertFalse(PillPolicy.isItemEnabled(tailscaleOn, IslandSettings.DEFAULTS))
+        val tailscaleOnSettings = IslandSettings.DEFAULTS.copy(tailscalePillEnabled = true)
+        assertTrue(PillPolicy.isItemEnabled(tailscaleOn, tailscaleOnSettings))
+        assertFalse(PillPolicy.isItemEnabled(tailscaleOn, tailscaleOnSettings.copy(tailscalePillEnabled = false)))
         assertTrue(PillPolicy.isItemEnabled(charging, IslandSettings.DEFAULTS.copy(tailscalePillEnabled = false)))
         assertTrue(call.priority() < tailscaleOn.priority())
         assertTrue(tailscaleOn.priority() < charging.priority())

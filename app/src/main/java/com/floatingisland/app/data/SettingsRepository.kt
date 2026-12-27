@@ -118,7 +118,7 @@ class SettingsRepository(
                         lockPillsEnabled = prefs[Keys.lockPills] ?: IslandSettings.DEFAULTS.lockPillsEnabled,
                         tailscalePillEnabled = prefs[Keys.pillTailscale] ?: IslandSettings.DEFAULTS.tailscalePillEnabled,
                         statusPulsesEnabled = prefs[Keys.statusPulses] ?: IslandSettings.DEFAULTS.statusPulsesEnabled,
-                        disabledStatusPulses = prefs[Keys.disabledStatusPulses].orEmpty(),
+                        disabledStatusPulses = prefs[Keys.disabledStatusPulses] ?: IslandSettings.DEFAULTS.disabledStatusPulses,
                         entranceEffect = prefs[Keys.entranceEffect].toEnum(EntranceEffect.None),
                         pillStyle = prefs[Keys.pillStyle].toEnum(PillStyle.Solid),
                         islandOffsetXDp = prefs[Keys.islandOffsetX] ?: 0f,

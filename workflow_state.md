@@ -65,6 +65,7 @@
 | R45 | **Hueco de cámara:** guía **roja con aro blanco** sobre la píldora real en Ajustes, **alto real** (la cápsula crece con el hueco: 30 dp → 38 dp y margen de tarjetas 27 dp), **flechas ↑ ↓ ← →** bajo los sliders para mover la isla en pasos de 2 dp con **Restablecer** (DataStore `island_offset_x_dp`/`island_offset_y_dp`; cápsula clásica al moverla) | **Hecho** (ronda 45; goldens de hueco alto + verificación en hoja de Ajustes con emulador) |
 | R46 | **Liquid Glass más cristalino** (translúcido ~0,4, cáusticas/gotas/halo/borde luminoso, +luminancia); **movimiento arreglado** (params de ventana compacta siempre reconstruidos + vista previa sigue las flechas); **tic individual por píldora** (`TickSlot`/`TickStyle` en DataStore, fuera de Ajustes → Iconos); **logos WhatsApp/Telegram en filas de Inicio**; **hoja de Ajustes con diálogo propio** que no se cierra al hacer scroll | **Hecho** (ronda 46; verificado: ventana compacta x 360→414 px con X +18 dp, goldens 82 y 195 tests; release 1.3.1) |
 | R47 | **Selectores en carrusel horizontal:** `ChoiceCarousel` sustituye `FlowRow` en ticks (dibujo/cuadro/color), iconos, colores, estilos de píldora, animaciones de entrada, paletas y resto de selectores de Ajustes/Inicio/editor por píldora para ahorrar espacio | **Hecho** (ronda 47; builds y 195 tests OK; release 1.3.2) |
+| R48 | **Logo WhatsApp corregido** (`evenOdd`); **defaults solo esenciales** (píldoras/avisos/estados y categorías de notificación independientes); **tarjetas centradas** al desplazar la píldora (`offset × (1−travel)`); **el hueco de cámara sigue a la píldora** al moverla (sigue activo para cámaras en otras posiciones del dispositivo) | **Hecho** (ronda 48; 195 tests, 82 goldens; release 1.3.3) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2767,3 +2768,34 @@ opciones de iconos para la mayoría que sea posible.»
 ### Definición de Done (R47) — todas las casillas cumplidas
 - [x] Ticks y selectores de opciones en carrusel horizontal en editor por píldora, «Otros iconos», Ajustes e Inicio.
 - [x] Compilación debug/release y 195 tests OK; release 1.3.2 publicada (`v1.3.2`).
+
+## Ronda 48: logo de WhatsApp, defaults esenciales, tarjetas centradas y hueco que sigue a la píldora (cerrado, release 1.3.3)
+
+### Pedido del usuario
+> «El icono de telegram está bien, el de wasap está mal, se ve mal. Y por defecto, no vendrán todas las opciones
+> activadas, vendrán las más esenciales. (Tampoco vendrán todas las notificaciones activadas por defecto.) Asegúrate de
+> cuando decidimos que la isla se sitúe a la derecha o izquierda (descentrada de como viene por defecto), las tarjetas
+> sí estén centradas en la pantalla (he visto que la tarjeta del tiempo por ejemplo, sale fuera de la pantalla la
+> mitad) y las demás tarjetas están un poco desalineadas. También si el usuario desea mover la píldora, pero mantiene
+> que tiene hueco para cámara etc., esto se debe mantener; solo aparece el hueco de la cámara cuando está por defecto,
+> en cuanto lo movemos desaparece. Pule todo esto.»
+> «Ten en cuenta que la mayoría de ajustes está diseñado para nuestro teléfono pero queremos máxima personalización
+> y que dependiendo del dispositivo la cámara frontal puede estar situada en lugares distintos al nuestro.»
+
+### Evidencia
+- **WhatsApp:** `fillType="evenOdd"` en `ic_brand_whatsapp.xml`; 7 goldens con logo WhatsApp re-grabados y los 82
+  goldens verificados (`connectedDebugAndroidTest` OK).
+- **Defaults:** solo esenciales activados; `DEFAULT_DISABLED_STATUS_PULSES`; `PillPolicy` con categorías de notificación
+  independientes (chats/Navegador/Navegación/Notificaciones genéricas); tests actualizados y 195 unitarios OK.
+- **Tarjetas centradas:** `IslandPlacement` y `IslandEntranceEffect` aplican `offset × (1 − travel)`.
+- **Hueco móvil:** `cameraHoleActive = cameraHoleEnabled`; hueco/guía/ventana/vista previa siguen el desplazamiento y
+  vuelven al centro con Restablecer; calibración intacta al mover (tests).
+- **Release 1.3.3** (versionCode 10), SHA-256 `1ccfaeabc622763f6f461072aa42f1a2358365b61cb3931473dd965ce818c674`; tag
+  `v1.3.3` en GitHub.
+
+### Definición de Done (R48) — todas las casillas cumplidas
+- [x] Icono de WhatsApp arreglado (Telegram intacto).
+- [x] Defaults solo con lo esencial y notificaciones no todas activas, con categorías independientes.
+- [x] Tarjetas siempre centradas aunque la píldora esté desplazada.
+- [x] El hueco de cámara se conserva y acompaña a la píldora al moverla (para cámaras en cualquier posición).
+- [x] 195 tests + 82 goldens + release 1.3.3 publicada y docs actualizadas.

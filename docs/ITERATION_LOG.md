@@ -1229,3 +1229,25 @@ Wi‑Fi on, avión off).
   `RELEASE_NOTES.md`, `signing/README.md`, README y `docs/ITERATION_LOG.md`; publicada en GitHub como `v1.3.2`.
   Nota: el emulador host volvió a cerrarse por un APPCRASH de qemu durante la comprobación visual; el cambio es solo de
   disposición Compose y queda cubierto por compilación, tests y goldens.
+
+## Ronda 52 - Ronda 48: logo de WhatsApp corregido, defaults esenciales, tarjetas centradas y hueco que sigue a la píldora (release 1.3.3)
+
+- **WhatsApp:** `ic_brand_whatsapp.xml` con `android:fillType="evenOdd"` (globo con teléfono recortado; antes se
+  rellenaba como mancha). Goldens de marca WhatsApp re-grabados (pill/hole/call/alert/glass) y los 82 goldens
+  verificados en emulador.
+- **Defaults esenciales:** `IslandSettings.DEFAULTS` activa solo Carga, Batería baja, Idle, Mensajes WhatsApp/Telegram,
+  Llamadas, Reproductor, Linterna, Volumen, Bloqueo y Avisos de estado esenciales (Wi‑Fi, Auriculares, Bluetooth, Avión,
+  No molestar); apaga Carga completa, llamadas WhatsApp/Telegram, Notificaciones genéricas, Navegador, Navegación, Tiempo,
+  Tailscale y 8 estados no esenciales. `SettingsRepository` usa `DEFAULT_DISABLED_STATUS_PULSES` cuando no hay clave.
+  `PillPolicy` desacopla categorías: WhatsApp/Telegram usan su switch, Navegador/Navegación el suyo, y «Notificaciones»
+  solo aplica a notificaciones genéricas; overlay ya no exige `pillNotificationsEnabled` para chats. Tests de defaults/
+  gating actualizados.
+- **Tarjetas centradas:** `IslandPlacement` lee `controller.effectiveTravel()` en layout y multiplica offsetX/offsetY por
+  `(1 - travel)`; `IslandEntranceEffect` hace lo mismo en draw. La píldora/avisos se desplazan, las tarjetas expandidas
+  quedan centradas (y arriba) sin salirse de pantalla.
+- **Hueco móvil:** `cameraHoleActive = cameraHoleEnabled` (se mantiene al mover; antes solo en 0,0). Hueco, guía roja/aro
+  blanco, ventana compacta y vista previa siguen la posición; sirve para cámaras frontales en otras posiciones del
+  dispositivo. Resumen de la hoja actualizado («movida (+x,+y) dp»).
+- **Tests/builds:** 195 unitarios OK; 82 goldens OK; release 1.3.3 (versionCode 10): `releases/luma-1.3.3.apk`
+  (1 669 163 B, v2 + zipalign OK, SHA-256 `1ccfaeabc622763f6f461072aa42f1a2358365b61cb3931473dd965ce818c674`), mapping gz,
+  notas, README y `workflow_state.md`; tag/release `v1.3.3`.

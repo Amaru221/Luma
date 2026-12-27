@@ -80,8 +80,10 @@ internal fun IslandEntranceEffect(
         val travelW = minOf(controller.effectiveWidthTravel(), travel).coerceIn(0f, 1f)
         val w = lerp(controller.compactWidth.value, expandedWidthDp, travelW).dp.toPx()
         val h = lerp(compactHeightDp, controller.expandedHeight.value, travel).dp.toPx()
-        val top = topMarginDp.dp.toPx() + offsetYDp.dp.toPx()
-        val left = (size.width - w) / 2f + offsetXDp.dp.toPx()
+        // The pill displacement fades out with travel, matching the placement of expanded cards (centred).
+        val offsetFactor = 1f - travel.coerceIn(0f, 1f)
+        val top = topMarginDp.dp.toPx() + offsetYDp.dp.toPx() * offsetFactor
+        val left = (size.width - w) / 2f + offsetXDp.dp.toPx() * offsetFactor
         val rect = Rect(left, top, left + w, top + h)
         val radius = lerp(
             compactRadiusDp,

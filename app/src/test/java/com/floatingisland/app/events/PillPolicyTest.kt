@@ -17,6 +17,18 @@ import org.junit.Test
 
 class PillPolicyTest {
 
+    /** Every optional pill/notification switch on (defaults only keep the essentials). */
+    private val allOn = IslandSettings(
+        pillNotificationsEnabled = true,
+        pillBrowserEnabled = true,
+        pillNavigationEnabled = true,
+        whatsappMessagesEnabled = true,
+        whatsappCallsEnabled = true,
+        telegramMessagesEnabled = true,
+        telegramCallsEnabled = true,
+        tailscalePillEnabled = true,
+    )
+
     private val music = MusicItem(
         title = "Song", artist = "Artist", positionMs = 0L, durationMs = 180_000L, isPlaying = true,
         accent = 0xFF000000, accentSecondary = 0xFF000000,
@@ -41,15 +53,16 @@ class PillPolicyTest {
         val off = IslandSettings(pillBrowserEnabled = false, pillNavigationEnabled = false)
         assertFalse(PillPolicy.notificationAllowed("com.android.chrome", off))
         assertFalse(PillPolicy.notificationAllowed("com.google.android.apps.maps", off))
-        assertTrue(PillPolicy.notificationAllowed("com.whatsapp", off))
+        assertTrue(PillPolicy.notificationAllowed("com.whatsapp", off.copy(whatsappMessagesEnabled = true)))
 
-        val browserOnly = IslandSettings(pillBrowserEnabled = false, pillNavigationEnabled = true)
+        val browserOnly = allOn.copy(pillBrowserEnabled = false, pillNavigationEnabled = true)
         assertFalse(PillPolicy.notificationAllowed("com.android.chrome", browserOnly))
         assertTrue(PillPolicy.notificationAllowed("com.google.android.apps.maps", browserOnly))
 
+        // R48 defaults: both notification categories are opt-in (off by default).
         val defaults = IslandSettings.DEFAULTS
-        assertTrue(PillPolicy.notificationAllowed("com.android.chrome", defaults))
-        assertTrue(PillPolicy.notificationAllowed("com.google.android.apps.maps", defaults))
+        assertFalse(PillPolicy.notificationAllowed("com.android.chrome", defaults))
+        assertFalse(PillPolicy.notificationAllowed("com.google.android.apps.maps", defaults))
     }
 
     @Test
@@ -84,22 +97,32 @@ class PillPolicyTest {
         val chrome = NotificationItem(key = "notification:com.android.chrome", sender = "S", message = "M")
         val maps = NotificationItem(key = "notification:com.google.android.apps.maps", sender = "S", message = "M")
         val chat = NotificationItem(key = "notification:com.whatsapp", sender = "S", message = "M")
-        val defaults = IslandSettings.DEFAULTS
+        val defaults = allOn
 
         assertTrue(PillPolicy.isItemEnabled(chrome, defaults))
         assertFalse(PillPolicy.isItemEnabled(chrome, defaults.copy(pillBrowserEnabled = false)))
-        assertFalse(PillPolicy.isItemEnabled(chrome, defaults.copy(pillNotificationsEnabled = false)))
+        // Each category has its own switch: generic Notifications never gates browser, navigation or chat.
+        assertTrue(PillPolicy.isItemEnabled(chrome, defaults.copy(pillNotificationsEnabled = false)))
         assertFalse(PillPolicy.isItemEnabled(maps, defaults.copy(pillNavigationEnabled = false)))
-        assertFalse(PillPolicy.isItemEnabled(chat, defaults.copy(pillNotificationsEnabled = false)))
+        assertTrue(PillPolicy.isItemEnabled(maps, defaults.copy(pillNotificationsEnabled = false)))
+        assertTrue(PillPolicy.isItemEnabled(chat, defaults.copy(pillNotificationsEnabled = false)))
         assertTrue(PillPolicy.isItemEnabled(chat, defaults.copy(pillBrowserEnabled = false, pillNavigationEnabled = false)))
+        // Generic ("Other") notifications depend on the Notificaciones switch.
+        val generic = NotificationItem(key = "notification:com.android.shell", sender = "S", message = "M")
+        assertTrue(PillPolicy.isItemEnabled(generic, defaults))
+        assertFalse(PillPolicy.isItemEnabled(generic, defaults.copy(pillNotificationsEnabled = false)))
     }
 
     @Test
     fun `status pulse master switch and per-status checkboxes gate each status on its own`() {
         val defaults = IslandSettings.DEFAULTS
-        // Defaults: every status pulse is enabled (empty unchecked set).
-        assertTrue(defaults.disabledStatusPulses.isEmpty())
-        for (status in SystemStatus.entries) assertTrue(PillPolicy.statusPulseEnabled(status, defaults))
+        // R48 defaults: only the essentials pulse; the rest are opt-in.
+        for (status in listOf(SystemStatus.Wifi, SystemStatus.Headphones, SystemStatus.Bluetooth, SystemStatus.Airplane, SystemStatus.Dnd)) {
+            assertTrue("${status.name} should pulse by default", PillPolicy.statusPulseEnabled(status, defaults))
+        }
+        for (status in listOf(SystemStatus.Location, SystemStatus.Usb, SystemStatus.MobileData)) {
+            assertFalse("${status.name} should be opt-in", PillPolicy.statusPulseEnabled(status, defaults))
+        }
 
         // Uncheck GPS and Wi-Fi: only those two are silenced, the rest keep pulsing.
         val custom = defaults.copy(
@@ -120,8 +143,10 @@ class PillPolicyTest {
         for (status in SystemStatus.entries) assertFalse(PillPolicy.statusPulseEnabled(status, none))
 
         // Unknown/stale names never break anything; every status has its own non-blank Spanish label.
+        val allEnabled = defaults.copy(disabledStatusPulses = emptySet())
         val stale = defaults.copy(disabledStatusPulses = setOf("NotAStatus"))
         assertTrue(PillPolicy.statusPulseEnabled(SystemStatus.Usb, stale))
+        for (status in SystemStatus.entries) assertTrue(PillPolicy.statusPulseEnabled(status, allEnabled))
         assertEquals(13, SystemStatus.entries.size)
         assertEquals(13, SystemStatus.entries.map { it.label }.toSet().size)
         assertTrue(SystemStatus.entries.all { it.label.isNotBlank() })
@@ -135,23 +160,27 @@ class PillPolicyTest {
         val defaults = IslandSettings.DEFAULTS
         assertFalse(PillPolicy.notificationAllowed("com.whatsapp", defaults.copy(whatsappMessagesEnabled = false)))
         assertFalse(PillPolicy.notificationAllowed("com.whatsapp.w4b", defaults.copy(whatsappMessagesEnabled = false)))
-        assertTrue(PillPolicy.notificationAllowed("com.android.chrome", defaults.copy(whatsappMessagesEnabled = false)))
-        assertTrue(PillPolicy.notificationAllowed("com.whatsapp.w4b", defaults.copy(whatsappMessagesEnabled = true)))
+        assertTrue(PillPolicy.notificationAllowed("com.android.chrome", allOn.copy(whatsappMessagesEnabled = false)))
+        assertTrue(PillPolicy.notificationAllowed("com.whatsapp.w4b", allOn.copy(whatsappMessagesEnabled = true)))
 
         val waMessage = NotificationItem(key = "notification:com.whatsapp", sender = "S", message = "M")
         assertFalse(PillPolicy.isItemEnabled(waMessage, defaults.copy(whatsappMessagesEnabled = false)))
-        assertFalse(PillPolicy.isItemEnabled(waMessage, defaults.copy(pillNotificationsEnabled = false)))
+        // WhatsApp messages work even with the generic Notificaciones switch off.
+        assertTrue(PillPolicy.isItemEnabled(waMessage, defaults.copy(pillNotificationsEnabled = false)))
 
         val phoneCall = CallItem(key = "call", state = CallState.Ringing)
         val waCall = CallItem(key = "call:whatsapp", origin = CallOrigin.WhatsApp, state = CallState.Ringing)
-        assertTrue(PillPolicy.isItemEnabled(phoneCall, defaults))
-        assertTrue(PillPolicy.isItemEnabled(waCall, defaults))
-        assertFalse(PillPolicy.isItemEnabled(phoneCall, defaults.copy(pillCallsEnabled = false)))
-        assertFalse(PillPolicy.isItemEnabled(waCall, defaults.copy(pillCallsEnabled = false)))
-        assertFalse(PillPolicy.isItemEnabled(waCall, defaults.copy(whatsappCallsEnabled = false)))
+        assertTrue(PillPolicy.isItemEnabled(phoneCall, allOn))
+        assertTrue(PillPolicy.isItemEnabled(waCall, allOn))
+        assertFalse(PillPolicy.isItemEnabled(phoneCall, allOn.copy(pillCallsEnabled = false)))
+        assertFalse(PillPolicy.isItemEnabled(waCall, allOn.copy(pillCallsEnabled = false)))
+        assertFalse(PillPolicy.isItemEnabled(waCall, allOn.copy(whatsappCallsEnabled = false)))
         // Turning WhatsApp messages off must not hide WhatsApp calls (and vice versa).
-        assertTrue(PillPolicy.isItemEnabled(waCall, defaults.copy(whatsappMessagesEnabled = false)))
-        assertTrue(PillPolicy.isItemEnabled(phoneCall, defaults.copy(whatsappCallsEnabled = false)))
+        assertTrue(PillPolicy.isItemEnabled(waCall, allOn.copy(whatsappMessagesEnabled = false)))
+        assertTrue(PillPolicy.isItemEnabled(phoneCall, allOn.copy(whatsappCallsEnabled = false)))
+        // R48: WhatsApp calls are opt-in by default, WhatsApp messages are on.
+        assertFalse(PillPolicy.isItemEnabled(waCall, defaults))
+        assertTrue(PillPolicy.isItemEnabled(NotificationItem(key = "notification:com.whatsapp", sender = "S", message = "M"), defaults))
     }
 
     @Test
@@ -165,17 +194,19 @@ class PillPolicyTest {
         assertTrue(PillPolicy.isItemEnabled(NotificationItem(key = "notification:org.telegram.messenger", sender = "S", message = "M"), defaults))
         assertFalse(PillPolicy.isItemEnabled(NotificationItem(key = "notification:org.telegram.messenger", sender = "S", message = "M"), defaults.copy(telegramMessagesEnabled = false)))
         // The Telegram switch never affects WhatsApp or other apps (and vice versa).
-        assertTrue(PillPolicy.notificationAllowed("com.whatsapp", defaults.copy(telegramMessagesEnabled = false)))
-        assertTrue(PillPolicy.notificationAllowed("com.android.chrome", defaults.copy(telegramMessagesEnabled = false)))
-        assertTrue(PillPolicy.notificationAllowed("org.telegram.messenger", defaults.copy(whatsappMessagesEnabled = false)))
+        assertTrue(PillPolicy.notificationAllowed("com.whatsapp", allOn.copy(telegramMessagesEnabled = false)))
+        assertTrue(PillPolicy.notificationAllowed("com.android.chrome", allOn.copy(telegramMessagesEnabled = false)))
+        assertTrue(PillPolicy.notificationAllowed("org.telegram.messenger", allOn.copy(whatsappMessagesEnabled = false)))
 
         val phoneCall = CallItem(key = "call", state = CallState.Ringing)
         val telegramCall = CallItem(key = "call:telegram", origin = CallOrigin.Telegram, state = CallState.Ringing)
-        assertTrue(PillPolicy.isItemEnabled(telegramCall, defaults))
-        assertFalse(PillPolicy.isItemEnabled(telegramCall, defaults.copy(pillCallsEnabled = false)))
-        assertFalse(PillPolicy.isItemEnabled(telegramCall, defaults.copy(telegramCallsEnabled = false)))
+        assertTrue(PillPolicy.isItemEnabled(telegramCall, allOn))
+        assertFalse(PillPolicy.isItemEnabled(telegramCall, allOn.copy(pillCallsEnabled = false)))
+        assertFalse(PillPolicy.isItemEnabled(telegramCall, allOn.copy(telegramCallsEnabled = false)))
         // Turning Telegram messages off must not hide Telegram calls (and vice versa).
-        assertTrue(PillPolicy.isItemEnabled(telegramCall, defaults.copy(telegramMessagesEnabled = false)))
-        assertTrue(PillPolicy.isItemEnabled(phoneCall, defaults.copy(telegramCallsEnabled = false)))
+        assertTrue(PillPolicy.isItemEnabled(telegramCall, allOn.copy(telegramMessagesEnabled = false)))
+        assertTrue(PillPolicy.isItemEnabled(phoneCall, allOn.copy(telegramCallsEnabled = false)))
+        // R48: Telegram calls are opt-in by default, Telegram messages are on.
+        assertFalse(PillPolicy.isItemEnabled(telegramCall, defaults))
     }
 }

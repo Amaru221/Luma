@@ -748,7 +748,9 @@ class IslandOverlaySession(
                 coordinator.send(IslandIntent.Remove(item.key))
             }
         }
-        if (!settings.pillNotificationsEnabled) {
+        if (!settings.pillNotificationsEnabled && !settings.whatsappMessagesEnabled &&
+            !settings.telegramMessagesEnabled && !settings.pillBrowserEnabled && !settings.pillNavigationEnabled
+        ) {
             notificationHideJobs.values.forEach { it.cancel() }
             notificationHideJobs.clear()
         }
@@ -811,9 +813,7 @@ class IslandOverlaySession(
 
             is IslandEvent.NotificationGroupChanged -> {
                 val group = event.group
-                if (!settings.pillNotificationsEnabled ||
-                    !PillPolicy.notificationAllowed(group.packageName, settings)
-                ) {
+                if (!PillPolicy.notificationAllowed(group.packageName, settings)) {
                     cancelNotificationHide("notification:${group.packageName}")
                     coordinator.send(IslandIntent.Remove("notification:${group.packageName}"))
                     return
@@ -1263,8 +1263,8 @@ class IslandOverlaySession(
                     LocalIslandPalette provides palette,
                 ) {
                     val item = remember { IdleItem(time = "9:41", batteryPercent = 76) }
-                    // While the island is displaced with the arrows the hole is no longer wrapped: the
-                    // preview shows the real classic capsule at the displaced position (live feedback).
+                    // The preview always shows the real capsule (with the camera hole when enabled) at the
+                    // current arrow displacement, so calibration works for cameras located anywhere.
                     val holeEnabled = settings.cameraHoleActive
                     val holeWidthDp = settings.normalizedCameraHoleWidthDp
                     val holeHeightDp = settings.normalizedCameraHoleHeightDp
