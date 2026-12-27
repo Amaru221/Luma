@@ -9,8 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -105,6 +103,7 @@ import com.floatingisland.app.ui.island.brandTint
 import com.floatingisland.app.ui.island.PillStylePreview
 import com.floatingisland.app.ui.island.slotVectorFor
 import com.floatingisland.app.ui.settings.AboutVersionDialog
+import com.floatingisland.app.ui.settings.ChoiceCarousel
 import com.floatingisland.app.ui.settings.IconSlotEditorDialog
 import com.floatingisland.app.ui.settings.IslandSettingsSheet
 import com.floatingisland.app.ui.theme.IslandColors
@@ -115,7 +114,6 @@ import com.floatingisland.core.model.TickSlot
  * Normal home page shown when the app opens. It centralises the overlay status, the switches for which
  * real pills/alerts the island may show, the appearance settings and the entry to the demo/test screen.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -609,10 +607,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                         effect = settings.entranceEffect,
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
+                    ChoiceCarousel {
                         EntranceEffect.entries.forEach { effect ->
                             FilterChip(
                                 selected = settings.entranceEffect == effect,
@@ -652,10 +647,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                         style = settings.pillStyle,
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
+                    ChoiceCarousel {
                         PillStyle.entries.forEach { style ->
                             FilterChip(
                                 selected = settings.pillStyle == style,

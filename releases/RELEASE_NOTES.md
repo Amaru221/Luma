@@ -1,13 +1,26 @@
-# Luma 1.3.1 — Notas de la versión
+# Luma 1.3.2 — Notas de la versión
 
-**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 8 · **versionName:** 1.3.1
-**Archivo:** [`luma-1.3.1.apk`](luma-1.3.1.apk) (1 669 139 bytes · ~1,67 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
+**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 9 · **versionName:** 1.3.2
+**Archivo:** [`luma-1.3.2.apk`](luma-1.3.2.apk) (1 669 143 bytes · ~1,67 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
 **Requisitos:** Android 8.0+ (API 26) · **targetSdk:** 35 (Android 15)
 
-La **1.3.1** pule la 1.3.0: **Liquid Glass** mucho más cristalino y luminoso (menos negro), las **flechas de
-movimiento** ya mueven de verdad la isla (también en la vista previa), el **tic derecho es individual de
-cada píldora** fuera de Ajustes → Iconos, los logos de **WhatsApp/Telegram** aparecen también en las filas
-de Inicio, y la hoja de **Apariencia, cámara y overlay** ya no se cierra al hacer scroll en el fondo.
+La **1.3.2** optimiza el espacio de todos los selectores de opciones: **carrusel horizontal** para los ticks
+(dibujo, cuadro y color), los iconos de cada píldora, los colores, los estilos de píldora, las animaciones
+de entrada, las paletas de acento y el resto de selectores de opciones.
+
+---
+
+## ✨ Novedades de la 1.3.2
+
+### 🎠 Selectores en carrusel horizontal
+- Nuevo componente reutilizable **`ChoiceCarousel`**: una sola fila desplazable en horizontal (con
+  separación uniforme y desplazamiento suave) en lugar de chips que se parten en varias líneas.
+- **Editor por píldora** (`IconSlotEditorDialog` y «Otros iconos»): los **iconos**, los **colores**, los
+  **ticks** (dibujo y cuadro) y el **color del tic** van en carrusel horizontal; el editor queda más
+  compacto y con menos scroll vertical.
+- **Ajustes de la isla:** paleta de acento, **estilo de la píldora**, widget en reposo, velocidad de
+  animación, animación de entrada y motor del overlay también usan carrusel horizontal.
+- **Inicio:** los chips de **estilo de la píldora** y de **animación de entrada** van en carrusel.
 
 ---
 

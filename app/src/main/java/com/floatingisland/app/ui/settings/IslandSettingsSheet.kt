@@ -7,8 +7,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -96,7 +94,7 @@ import kotlin.math.roundToInt
  * (Switch, Slider, FilterChip, Button, ModalBottomSheet) so Material You dynamic colour and the selected
  * accent palette are visible right inside the sheet.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IslandSettingsSheet(
     settings: IslandSettings,
@@ -293,7 +291,7 @@ fun IslandSettingsSheet(
                 "Paleta de acento",
                 if (settings.dynamicColor && dynamicAvailable) "Toca un color para cambiar del dinámico a una paleta fija" else "Se usa en botones, interruptores y la hoja de ajustes",
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceCarousel {
                 AccentPalette.entries.forEach { palette ->
                     val active = !(settings.dynamicColor && dynamicAvailable) && settings.accentPalette == palette
                     FilterChip(
@@ -311,7 +309,7 @@ fun IslandSettingsSheet(
                 style = settings.pillStyle,
                 modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceCarousel {
                 PillStyle.entries.forEach { style ->
                     FilterChip(
                         selected = settings.pillStyle == style,
@@ -342,7 +340,7 @@ fun IslandSettingsSheet(
 
             SettingsSection("Isla")
             SettingsLabel("Widget en reposo", "Qué muestra la tarjeta en reposo")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceCarousel {
                 IdleWidgetStyle.entries.forEach { style ->
                     FilterChip(
                         selected = settings.idleWidget == style,
@@ -359,7 +357,7 @@ fun IslandSettingsSheet(
                 onValueChange = { value -> onUpdate { it.copy(islandTopOffsetDp = value) } },
             )
             SettingsLabel("Velocidad de animación", "Escala la rigidez de los muelles de cada transición")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceCarousel {
                 IslandSettings.ANIMATION_SPEEDS.forEach { speed ->
                     FilterChip(
                         selected = kotlin.math.abs(settings.animationSpeed - speed) < 0.01f,
@@ -432,7 +430,7 @@ fun IslandSettingsSheet(
                 effect = settings.entranceEffect,
                 modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceCarousel {
                 EntranceEffect.entries.forEach { effect ->
                     FilterChip(
                         selected = settings.entranceEffect == effect,
@@ -456,7 +454,7 @@ fun IslandSettingsSheet(
                     OverlayEngine.Accessibility -> "Overlay por AccessibilityService: dibuja sobre la barra de estado y en la pantalla de bloqueo"
                 },
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceCarousel {
                 OverlayEngine.entries.forEach { engine ->
                     FilterChip(
                         selected = settings.overlayEngine == engine,

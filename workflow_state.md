@@ -64,6 +64,7 @@
 | R44 | **Logos de WhatsApp y Telegram por defecto** en píldoras de mensaje (con y sin hueco), tarjetas y pulsos + **Liquid Glass**: estilo de cápsula opcional (Normal / Liquid Glass) con cristal translúcido, cáusticas del tema, brillo líquido y borde luminoso, seleccionable con vista previa en Inicio y Ajustes (DataStore `pill_style`) | **Hecho** (ronda 44; goldens de marca y Liquid Glass + preview en emulador) |
 | R45 | **Hueco de cámara:** guía **roja con aro blanco** sobre la píldora real en Ajustes, **alto real** (la cápsula crece con el hueco: 30 dp → 38 dp y margen de tarjetas 27 dp), **flechas ↑ ↓ ← →** bajo los sliders para mover la isla en pasos de 2 dp con **Restablecer** (DataStore `island_offset_x_dp`/`island_offset_y_dp`; cápsula clásica al moverla) | **Hecho** (ronda 45; goldens de hueco alto + verificación en hoja de Ajustes con emulador) |
 | R46 | **Liquid Glass más cristalino** (translúcido ~0,4, cáusticas/gotas/halo/borde luminoso, +luminancia); **movimiento arreglado** (params de ventana compacta siempre reconstruidos + vista previa sigue las flechas); **tic individual por píldora** (`TickSlot`/`TickStyle` en DataStore, fuera de Ajustes → Iconos); **logos WhatsApp/Telegram en filas de Inicio**; **hoja de Ajustes con diálogo propio** que no se cierra al hacer scroll | **Hecho** (ronda 46; verificado: ventana compacta x 360→414 px con X +18 dp, goldens 82 y 195 tests; release 1.3.1) |
+| R47 | **Selectores en carrusel horizontal:** `ChoiceCarousel` sustituye `FlowRow` en ticks (dibujo/cuadro/color), iconos, colores, estilos de píldora, animaciones de entrada, paletas y resto de selectores de Ajustes/Inicio/editor por píldora para ahorrar espacio | **Hecho** (ronda 47; builds y 195 tests OK; release 1.3.2) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2748,3 +2749,21 @@ opciones de iconos para la mayoría que sea posible.»
 - [x] Logos de WhatsApp y Telegram por defecto en píldora y también en las filas de Inicio.
 - [x] La hoja «Apariencia, cámara y overlay» no se cierra al hacer scroll en el fondo.
 - [x] Tests (195), goldens (82), builds debug/release, release 1.3.1 firmada y publicada; docs actualizadas.
+
+## Ronda 47: carrusel horizontal para ticks y selectores de opciones (cerrado, release 1.3.2)
+
+### Pedido del usuario
+> «Para los ticks y opciones que tienen un choice selector, estarán en carrusel horizontal, para optimizar el espacio.»
+
+### Evidencia
+- **`ui/settings/ChoiceCarousel.kt`:** `Row` con `horizontalScroll` + `spacedBy` + padding lateral, reemplaza los
+  `FlowRow` de opciones en `IconCustomizationDialog` (iconos, colores, ticks y cuadros de tic), `IslandSettingsSheet`
+  (acento, estilo de píldora, widget en reposo, velocidad, animación de entrada, motor de overlay) y `HomeScreen`
+  (estilo de píldora y animación de entrada).
+- **Tests/builds:** 195 unitarios y 82 goldens sin cambios; `assembleDebug` y `assembleRelease` OK. Release 1.3.2
+  (versionCode 9), `releases/luma-1.3.2.apk` (1 669 143 B, SHA-256
+  `a35ce6e8482f15d7e941740d45c0d1caf785b44f2827a66647f3f549468e789f`), mapping gz y docs actualizados.
+
+### Definición de Done (R47) — todas las casillas cumplidas
+- [x] Ticks y selectores de opciones en carrusel horizontal en editor por píldora, «Otros iconos», Ajustes e Inicio.
+- [x] Compilación debug/release y 195 tests OK; release 1.3.2 publicada (`v1.3.2`).

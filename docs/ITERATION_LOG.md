@@ -1215,3 +1215,17 @@ Wi‑Fi on, avión off).
   **Release 1.3.1** (versionCode 8): `releases/luma-1.3.1.apk` (1 669 139 B, v2 + zipalign OK, SHA-256
   `c41fcb7378d94cd704936358465bd606bf5b113de6f76de9a391a9a14c61890a`), mapping gz, `SHA256SUMS.txt`,
   `RELEASE_NOTES.md`, `signing/README.md`, README y `docs/ITERATION_LOG.md` actualizados; tag/release `v1.3.1`.
+
+## Ronda 51 - Ronda 47: selectores de opciones en carrusel horizontal (release 1.3.2)
+
+- **Nuevo `ui/settings/ChoiceCarousel.kt`:** fila única con `horizontalScroll` + `spacedBy`, padding lateral y
+  alineación centrada; sustituye `FlowRow` en los selectores de opciones para no ocupar varias líneas.
+- **Aplicado en:** editor por píldora/aviso (`IconCustomizationDialog`: opciones de icono, colores, iconos de tic, cuadros
+  de tic, color del tic), «Otros iconos», hoja de Ajustes (paleta de acento, estilo de píldora, widget en reposo,
+  velocidad, animación de entrada, motor de overlay) e Inicio (chips de estilo de píldora y animación de entrada).
+- **Tests/builds:** 195 unitarios OK; 82 goldens sin cambios; `assembleDebug`/`assembleRelease` OK. **Release 1.3.2**
+  (versionCode 9): `releases/luma-1.3.2.apk` (1 669 143 B, v2 + zipalign OK, SHA-256
+  `a35ce6e8482f15d7e941740d45c0d1caf785b44f2827a66647f3f549468e789f`), mapping gz, `SHA256SUMS.txt`,
+  `RELEASE_NOTES.md`, `signing/README.md`, README y `docs/ITERATION_LOG.md`; publicada en GitHub como `v1.3.2`.
+  Nota: el emulador host volvió a cerrarse por un APPCRASH de qemu durante la comprobación visual; el cambio es solo de
+  disposición Compose y queda cubierto por compilación, tests y goldens.

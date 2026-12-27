@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -90,7 +88,6 @@ import com.floatingisland.core.model.IslandAlert
  * section (glyph, chip shape, colour). Every tap calls [onUpdate] immediately, so the real pill and
  * the Home row change live. The Home row itself shows the chosen glyph and colour.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IconSlotEditorDialog(
     target: IconEditTarget,
@@ -202,7 +199,6 @@ fun IconSlotEditorDialog(
 }
 
 /** Glyph options and colour swatches for one [slot], with a live preview chip of the resolved look. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SlotEditorSection(
     slot: IconSlot,
@@ -247,10 +243,7 @@ private fun SlotEditorSection(
         }
     }
     PickerLabel("Icono")
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
-    ) {
+    ChoiceCarousel {
         slot.options.forEach { opt ->
             FilterChip(
                 selected = optionId == opt.id,
@@ -287,7 +280,6 @@ private fun SlotEditorSection(
 }
 
 /** Per-pill right-hand tick editor: glyph, chip shape and colour stored only for [tickSlot]. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TickEditorSection(
     tickSlot: TickSlot,
@@ -298,7 +290,7 @@ private fun TickEditorSection(
     SectionHeader("Tic derecho de ${tickSlot.label}", "Solo cambia el tic de esta píldora o aviso; el resto conserva el suyo.")
     IconTickPreview(settings, tickSlot = tickSlot)
     PickerLabel("Icono")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    ChoiceCarousel {
         TickGlyph.entries.forEach { glyph ->
             FilterChip(
                 selected = style.glyph == glyph,
@@ -311,7 +303,7 @@ private fun TickEditorSection(
         }
     }
     PickerLabel("Cuadro")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    ChoiceCarousel {
         TickShape.entries.forEach { shape ->
             FilterChip(
                 selected = style.shape == shape,
@@ -486,7 +478,6 @@ internal fun tickSummary(settings: IslandSettings, tickSlot: TickSlot = TickSlot
 
 // ------------------------------------------------------------------------------------------------ slot row
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SlotCustomizationRow(
     slot: IconSlot,
@@ -602,7 +593,6 @@ private fun PickerLabel(text: String) {
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorSwatches(
     selected: IconColorOption,
@@ -610,10 +600,7 @@ private fun ColorSwatches(
     onSelect: (IconColorOption) -> Unit,
 ) {
     val palette = LocalIslandPalette.current
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
+    ChoiceCarousel(spacing = 7.dp) {
         IconColorOption.entries.forEach { option ->
             val active = option == selected
             val label = if (option == IconColorOption.Auto) autoDescription else "Color ${option.label}"
