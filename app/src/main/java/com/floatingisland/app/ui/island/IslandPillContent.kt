@@ -181,6 +181,7 @@ internal fun AlertGlyph(alert: IslandAlert, modifier: Modifier = Modifier, size:
     val slot = alertSlot(alert.icon)
     val off = alertIconOff(alert.icon)
     val dim = alert.status && !alert.active
+    val brand = alert.brand
     when {
         // Charging bolt: bare glyph, green by default; a custom colour tints the bolt itself.
         alert.icon == AlertIcon.Bolt -> {
@@ -222,6 +223,19 @@ internal fun AlertGlyph(alert: IslandAlert, modifier: Modifier = Modifier, size:
                     iconSize = size * 0.58f,
                 )
             }
+        }
+        // WhatsApp / Telegram message pulses: the brand logo by default (the user can still swap the
+        // Message glyph in the inline icon editor; a custom Message colour tints the logo).
+        alert.icon == AlertIcon.Message && brand != null &&
+            settings.iconOptionId(IconSlot.Message) == IconSlot.Message.defaultOption -> {
+            val custom = settings.iconColorOption(IconSlot.Message).argb?.let { Color(it) }
+            val base = custom ?: brandTint(brand)
+            BrandGlyphBubble(
+                brand = brand,
+                tint = if (dim) base.copy(alpha = 0.58f) else base,
+                container = base.copy(alpha = if (dim) 0.14f else 0.26f),
+                size = size,
+            )
         }
         // Every semantic slot (battery, volume, timer, message, call, Wi‑Fi, Bluetooth, DND, location…).
         slot != null -> {
@@ -444,8 +458,13 @@ private fun FlashlightPill(item: FlashlightItem, modifier: Modifier) {
 
 @Composable
 private fun NotificationPill(item: NotificationItem, modifier: Modifier) {
+    val brand = item.brand
     PillRow(modifier, horizontalPadding = 8.dp) {
-        AvatarBubble(text = item.avatarText, accent = Color(item.accent), size = 22.dp, fontSize = 11.sp)
+        if (brand != null) {
+            BrandAvatarBubble(brand = brand, size = 22.dp)
+        } else {
+            AvatarBubble(text = item.avatarText, accent = Color(item.accent), size = 22.dp, fontSize = 11.sp)
+        }
         Spacer(Modifier.width(6.dp))
         Text(
             text = item.sender,

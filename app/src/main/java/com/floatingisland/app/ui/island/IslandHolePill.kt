@@ -253,12 +253,19 @@ private fun HoleLeftWing(item: IslandItem) {
             )
         }
 
-        is NotificationItem -> AvatarBubble(
-            text = item.avatarText,
-            accent = Color(item.accent),
-            size = 24.dp,
-            fontSize = 11.sp,
-        )
+        is NotificationItem -> {
+            val brand = item.brand
+            if (brand != null) {
+                BrandAvatarBubble(brand = brand, size = 24.dp)
+            } else {
+                AvatarBubble(
+                    text = item.avatarText,
+                    accent = Color(item.accent),
+                    size = 24.dp,
+                    fontSize = 11.sp,
+                )
+            }
+        }
 
         is RecordingItem -> {
             val settings = LocalIslandSettings.current

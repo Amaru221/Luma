@@ -40,10 +40,55 @@ class IslandSettingsTest {
         // R27: status pulses on by default; the entrance animation defaults to "None" (current behaviour).
         assertTrue(d.statusPulsesEnabled)
         assertEquals(EntranceEffect.None, d.entranceEffect)
+        // R44: the original mirror-black capsule is the default; Liquid Glass is opt-in.
+        assertEquals(PillStyle.Solid, d.pillStyle)
+        assertEquals(listOf("Normal", "Liquid Glass"), PillStyle.entries.map { it.label })
+        assertTrue(PillStyle.entries.all { it.description.isNotBlank() })
+        assertEquals(PillStyle.LiquidGlass, d.copy(pillStyle = PillStyle.LiquidGlass).pillStyle)
         assertEquals(
             listOf("Ninguna", "Chispas", "Radar", "Ondulado", "Halo", "Pixels", "Vice City", "Halftone"),
             EntranceEffect.entries.map { it.label },
         )
+    }
+
+    @Test
+    fun `movement arrows displace the island from top centre and reset restores it`() {
+        val d = IslandSettings.DEFAULTS
+        assertEquals(0f, d.islandOffsetXDp, 0f)
+        assertEquals(0f, d.islandOffsetYDp, 0f)
+        assertTrue(d.isDefaultPosition)
+        assertTrue(d.cameraHoleActive)
+        val step = IslandSettings.POSITION_STEP_DP
+        // Arrows move in 2 dp steps: left/right on X, up/down on Y.
+        val moved = d
+            .nudgeIslandPosition(-step, 0f)
+            .nudgeIslandPosition(-step, 0f)
+            .nudgeIslandPosition(0f, step)
+        assertEquals(-2f * step, moved.normalizedIslandOffsetXDp, 0f)
+        assertEquals(step, moved.normalizedIslandOffsetYDp, 0f)
+        assertTrue(!moved.isDefaultPosition)
+        // Any displacement means the physical cutout is no longer wrapped: classic capsule.
+        assertTrue(!moved.cameraHoleActive)
+        assertTrue(!d.copy(islandOffsetXDp = 4f).cameraHoleActive)
+        assertTrue(!d.copy(islandOffsetYDp = -4f).cameraHoleActive)
+        // Displacement is clamped to the supported range, never unbounded.
+        val farLeft = d.copy(islandOffsetXDp = -9999f)
+        assertEquals(IslandSettings.POSITION_OFFSET_X_MIN, farLeft.normalizedIslandOffsetXDp, 0f)
+        val farDown = d.copy(islandOffsetYDp = 9999f)
+        assertEquals(IslandSettings.POSITION_OFFSET_Y_MAX, farDown.normalizedIslandOffsetYDp, 0f)
+        assertEquals(
+            IslandSettings.POSITION_OFFSET_Y_MAX,
+            d.copy(islandOffsetYDp = 9999f).nudgeIslandPosition(0f, step).normalizedIslandOffsetYDp,
+            0f,
+        )
+        // Reset restores top-centre, zero displacement and the default vertical adjustment.
+        val reset = moved.copy(islandTopOffsetDp = 24f).resetIslandPosition()
+        assertEquals(0f, reset.islandOffsetXDp, 0f)
+        assertEquals(0f, reset.islandOffsetYDp, 0f)
+        assertEquals(12f, reset.islandTopOffsetDp, 0f)
+        assertTrue(reset.isDefaultPosition)
+        assertTrue(reset.cameraHoleActive)
+        assertTrue(!d.copy(islandTopOffsetDp = 20f).isDefaultPosition)
     }
 
     @Test

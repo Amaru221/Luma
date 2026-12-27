@@ -124,8 +124,20 @@ object IslandDimens {
     const val CAMERA_HOLE_MAX_WIDTH = 48f
     const val CAMERA_HOLE_MAX_HEIGHT = 30f
 
-    /** Vertical distance from the capsule top to the hole centre (the capsule is centred on the cutout). */
+    /** Vertical distance from the default capsule top to the hole centre (the capsule is centred on the cutout). */
     const val CAMERA_HOLE_TOP = COMPACT_HEIGHT / 2f
+
+    /** Vertical padding left above and below the hole when a tall hole makes the capsule grow. */
+    const val CAMERA_HOLE_VERTICAL_PAD = 4f
+
+    /** Small extra margin kept around the compact capsule inside its tight overlay window. */
+    const val CAPSULE_WINDOW_EXTRA = 10f
+
+    /** Distance from the screen side edge to the capsule when positioned left / right. */
+    const val EDGE_MARGIN = 8f
+
+    /** Distance from the screen bottom edge to the capsule when positioned at the bottom. */
+    const val BOTTOM_MARGIN = 20f
 
     /** Outer horizontal padding of the hole-aware capsule (hugging the camera hole). */
     const val CAMERA_HOLE_EDGE_PAD = 3f
@@ -164,6 +176,20 @@ object IslandDimens {
 
     /** Clamps the hole height to the supported calibration range. */
     fun clampHoleHeight(holeHeightDp: Float): Float = holeHeightDp.coerceIn(CAMERA_HOLE_MIN, CAMERA_HOLE_MAX_HEIGHT)
+
+    /**
+     * Height of the compact capsule wrapping the hole: the default 34 dp capsule until the hole is taller
+     * than 26 dp ([CAMERA_HOLE_VERTICAL_PAD] above and below), then it grows with the hole so the camera
+     * never touches the capsule edges (30 dp hole → 38 dp capsule, radius 19 dp).
+     */
+    fun compactHeightWithHole(holeHeightDp: Float): Float =
+        max(COMPACT_HEIGHT, clampHoleHeight(holeHeightDp) + 2f * CAMERA_HOLE_VERTICAL_PAD)
+
+    /** Corner radius of the hole-aware compact capsule: always half its height (full capsule). */
+    fun compactRadiusWithHole(holeHeightDp: Float): Float = compactHeightWithHole(holeHeightDp) / 2f
+
+    /** Vertical distance from the hole-aware capsule top to the hole centre (capsule centred on the cutout). */
+    fun holeCenterInCapsule(holeHeightDp: Float): Float = compactHeightWithHole(holeHeightDp) / 2f
 
     /**
      * Width of the compact capsule wrapping the hole: wings + clearance + hole + clearance + wings.
@@ -205,7 +231,8 @@ object IslandDimens {
      * 22 dp hole (hole bottom 28 dp + 6 dp gap − 13 dp base card padding).
      */
     fun cardHoleTopInset(holeHeightDp: Float): Float =
-        (CAMERA_HOLE_TOP + clampHoleHeight(holeHeightDp) / 2f + CAMERA_HOLE_CARD_GAP - CAMERA_HOLE_CARD_BASE_PAD)
+        (holeCenterInCapsule(holeHeightDp) + clampHoleHeight(holeHeightDp) / 2f +
+            CAMERA_HOLE_CARD_GAP - CAMERA_HOLE_CARD_BASE_PAD)
             .coerceAtLeast(0f)
 
     /** Total expanded shell height when the camera hole is respected: full-bleed card + content inset. */

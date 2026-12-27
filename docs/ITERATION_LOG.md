@@ -1132,3 +1132,53 @@ Wi‑Fi on, avión off).
   (2 480 184 B; SHA-256 `934437aba66e8a785b35872764bdf9bb0fb6fb089130c62ed679d9d1fc7b8ccd`), `SHA256SUMS.txt`,
   `RELEASE_NOTES.md` (novedades 1.2.0 + historial), `signing/README.md` y README (1.2.0, 190 tests, 71 goldens). Artefactos
   1.1.3 retirados de `releases/`. Publicada en GitHub como tag `v1.2.0` con el APK y el mapping como assets.
+
+## Ronda 49 - Rondas 44 y 45: logos de WhatsApp/Telegram, Liquid Glass, guía del hueco, alto real y flechas de movimiento (release 1.3.0)
+
+- **Logos de WhatsApp y Telegram por defecto (R44):** `ChatBrand { WhatsApp, Telegram }` en `island-core`
+  (`NotificationItem.brand` e `IslandAlert.brand`), helper puro `events/ChatBrandKit.kt`
+  (`chatBrandForPackage`: paquetes de WhatsApp / Business y Telegram / X / Plus → marca) conectado en
+  `IslandOverlaySession` (item de notificación y pulso compacto). Nuevo `BrandAvatarBubble`/`BrandGlyphBubble`
+  en `BrandIcons.kt`: la cápsula normal, la cápsula con hueco, la tarjeta de notificación y el pulso de
+  mensaje muestran el logo de la app por defecto en lugar de la inicial (si el usuario cambia el dibujo
+  del icono «Mensaje» manda su elección; el color personalizado tiñe el logo). `ChatBrandKitTest` (3).
+- **Liquid Glass (R44):** `PillStyle { Solid (Normal), LiquidGlass }` en `IslandSettings` (DataStore
+  `pill_style`). `ui/island/LiquidGlass.kt`: `drawLiquidGlassBase` (cuerpo esmerilado translúcido, cáusticas
+  radiales del tema + acento del aviso, sombra interior, brillo diagonal, óvalos cáusticos) y
+  `drawLiquidGlassOverlay` (banda de brillo superior, borde luminoso con gradiente, línea interior de
+  refracción, destellos especulares y luz de lente inferior). Integrado en `IslandStage` (drawBehind +
+  drawWithContent, radio del morph), `IslandStackCard`, `EntranceEffectPreview` y nuevo `PillStylePreview`
+  (cápsula sobre fondo de colores). UI en Home → «Estilo de la píldora» (preview + chips Normal/Liquid
+  Glass) y Ajustes → Apariencia. Por defecto Normal (goldens existentes intactos).
+- **Hueco de cámara (R45):** la vista previa viva de la hoja (`buildHolePreviewView`) dibuja el hueco
+  **relleno en rojo (#FF2438) con aro blanco + halo** sobre la píldora real, siguiendo ancho/alto en
+  directo. Geometría: `IslandDimens.compactHeightWithHole` (máx(34, alto + 8): 30 dp → 38 dp),
+  `compactRadiusWithHole`, `holeCenterInCapsule`; `cardHoleTopInset` usa el centro de la cápsula
+  (22 dp → 21, 30 dp → 27). `IslandStage` usa `compactHeightDp`/`compactRadiusDp` en shell, cristal,
+  contenido, `ChargingRing`, `IslandEntranceEffect`, `IslandPlacement`; el overlay recalcula margen
+  superior contra el cutout, ventana compacta, altura de tarjetas y zona táctil. `IslandOverlaySession`
+  aplica el inset del hueco a las tarjetas (`cardTopInsetDp = cardHoleTopInset`).
+- **Flechas de movimiento (R45):** `IslandSettings.islandOffsetXDp/YDp` (+ `nudgeIslandPosition`,
+  `resetIslandPosition`, `isDefaultPosition`, `cameraHoleActive` solo con desplazamiento 0), DataStore
+  `island_offset_x_dp`/`island_offset_y_dp`. En Ajustes, **justo debajo de los sliders de ancho y alto**,
+  panel «Mover la isla» con flechas ↑ ↓ ← → (paso 2 dp), indicador `X · Y dp` y botón **Restablecer**.
+  `IslandPlacement` (Stage), `IslandEntranceEffect`, ventana compacta, zona táctil y margen superior
+  aplican el desplazamiento; fuera del centro-arriba se usa la cápsula clásica.
+- **Tests:** `CameraHoleGeometryTest` actualizado (+alto dinámico 30→38, radio 19, inset 27),
+  `IslandSettingsTest` (+desplazamiento/flechas/límites/reset), `ChatBrandKitTest`, `MediaSessionPolicyTest`,
+  `IconCustomizationTest` → **67 core + 127 app = 194 unitarios OK**. **80 goldens** (9 nuevos: 4 de marca
+  WhatsApp/Telegram, 3 Liquid Glass, 2 de hueco alto 30 dp) grabados y verificados en emulador API 34.
+- **Verificación en emulador API 34:** Home con secciones «Estilo de la píldora» y preview Liquid Glass
+  (`199`–`200`); hoja de Ajustes con la píldora real arriba y el hueco rojo con aro blanco
+  (`203_emulator_settings_hole_guide.png`); slider de alto 22 → 30 dp y resumen «Cápsula de 90 × 38 dp ·
+  margen superior de tarjetas 27 dp» (`206_emulator_hole_arrows_tall.png`); flechas mueven a `X +2 dp · Y +2 dp`
+  con «cápsula clásica sin hueco» y **Restablecer** vuelve a `X +0 · Y +0` y al resumen con hueco
+  (`207`, `208`). El host del emulador sufrió cierres de `qemu-system-x86_64` (APPCRASH) en algunas sesiones
+  con la vista previa de cristal; el dibujo de Liquid Glass, los logos y la cápsula alta quedan cubiertos
+  por los goldens y los tests puros, y la hoja/flechas se verificaron en una sesión estable.
+- **Release 1.3.0:** `versionCode 7` / `versionName 1.3.0`; `releases/luma-1.3.0.apk` (1 714 463 B, v2 OK,
+  zipalign OK, no debuggable; SHA-256 `2387415bd6f39241b56f29752bdcb8ad6597863be1bbd4275df37791b5ceb090`),
+  `luma-1.3.0-mapping.txt.gz` (2 506 275 B; SHA-256
+  `d8e2985d77e85fd999f5b37187d3f991e07e36986fe94a3465939da5fecbe067`), `SHA256SUMS.txt`,
+  `RELEASE_NOTES.md` (novedades 1.3.0 + historial), `signing/README.md` y README (1.3.0, 194 tests,
+  80 goldens). Artefactos 1.2.0 retirados de `releases/`. Publicada en GitHub como `v1.3.0`.

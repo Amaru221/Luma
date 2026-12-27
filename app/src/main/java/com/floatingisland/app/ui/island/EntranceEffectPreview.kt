@@ -28,8 +28,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.floatingisland.app.data.EntranceEffect
+import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandPalette
+import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AlertIcon
 import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.motion.IslandDimens
@@ -53,6 +55,7 @@ internal fun EntranceEffectPreview(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalIslandPalette.current
+    val glass = LocalIslandSettings.current.pillStyle == PillStyle.LiquidGlass
     val accent = Color(PREVIEW_ALERT_ACCENT.toInt())
     val progress = remember { Animatable(0f) }
     var replay by remember { mutableIntStateOf(0) }
@@ -104,12 +107,19 @@ internal fun EntranceEffectPreview(
                 )
             }
             // The capsule sits on top of the flourish, just like the real shell over the effect layer.
-            drawRoundRect(
-                color = IslandColors.CapsulePill,
-                topLeft = rect.topLeft,
-                size = Size(rect.width, rect.height),
-                cornerRadius = CornerRadius(radius, radius),
-            )
+            if (glass) {
+                withRoundedClip(rect, radius) {
+                    drawLiquidGlassBase(rect, radius, palette, accent)
+                    drawLiquidGlassOverlay(rect, radius, travel = 0f, palette = palette, accent = accent)
+                }
+            } else {
+                drawRoundRect(
+                    color = IslandColors.CapsulePill,
+                    topLeft = rect.topLeft,
+                    size = Size(rect.width, rect.height),
+                    cornerRadius = CornerRadius(radius, radius),
+                )
+            }
         }
         Box(
             modifier = Modifier
@@ -117,7 +127,7 @@ internal fun EntranceEffectPreview(
                 .padding(top = PREVIEW_PILL_TOP_DP.dp)
                 .requiredSize(PREVIEW_PILL_WIDTH_DP.dp, IslandDimens.COMPACT_HEIGHT.dp)
                 .clip(RoundedCornerShape(IslandDimens.COMPACT_RADIUS.dp))
-                .background(IslandColors.CapsulePill),
+                .background(if (glass) Color.Transparent else IslandColors.CapsulePill),
             contentAlignment = Alignment.Center,
         ) {
             key(replay) {

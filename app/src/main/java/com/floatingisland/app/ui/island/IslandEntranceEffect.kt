@@ -58,6 +58,10 @@ internal fun IslandEntranceEffect(
     secondary: Color,
     tertiary: Color,
     modifier: Modifier = Modifier,
+    offsetXDp: Float = 0f,
+    offsetYDp: Float = 0f,
+    compactHeightDp: Float = IslandDimens.COMPACT_HEIGHT,
+    compactRadiusDp: Float = IslandDimens.COMPACT_RADIUS,
 ) {
     if (effect == EntranceEffect.None) return
     val progress = remember { Animatable(1f) }
@@ -75,12 +79,12 @@ internal fun IslandEntranceEffect(
         val travel = controller.effectiveTravel().coerceIn(0f, 1f)
         val travelW = minOf(controller.effectiveWidthTravel(), travel).coerceIn(0f, 1f)
         val w = lerp(controller.compactWidth.value, expandedWidthDp, travelW).dp.toPx()
-        val h = lerp(IslandDimens.COMPACT_HEIGHT, controller.expandedHeight.value, travel).dp.toPx()
-        val top = topMarginDp.dp.toPx()
-        val left = (size.width - w) / 2f
+        val h = lerp(compactHeightDp, controller.expandedHeight.value, travel).dp.toPx()
+        val top = topMarginDp.dp.toPx() + offsetYDp.dp.toPx()
+        val left = (size.width - w) / 2f + offsetXDp.dp.toPx()
         val rect = Rect(left, top, left + w, top + h)
         val radius = lerp(
-            IslandDimens.COMPACT_RADIUS,
+            compactRadiusDp,
             IslandDimens.EXPANDED_RADIUS,
             controller.effectiveRadiusTravel().coerceIn(0f, 1f),
         ).dp.toPx()

@@ -44,6 +44,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,7 +55,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.ui.theme.IslandColors
+import com.floatingisland.app.ui.theme.LocalIslandPalette
+import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.BarcodeItem
 import com.floatingisland.core.model.CallItem
@@ -155,14 +160,26 @@ internal fun IslandStackCard(item: IslandItem, onClick: () -> Unit, onDismiss: (
     val summary = stackSummary(item)
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(23.dp)
+    val glass = LocalIslandSettings.current.pillStyle == PillStyle.LiquidGlass
+    val palette = LocalIslandPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(IslandDimens.STACK_MINI_HEIGHT.dp)
             .pressScale(interaction, pressedScale = 0.97f)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF1B1C24), Color(0xFF101116))))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .then(
+                if (glass) {
+                    Modifier.drawBehind {
+                        val rect = Rect(0f, 0f, size.width, size.height)
+                        drawLiquidGlassBase(rect, 23.dp.toPx(), palette)
+                        drawLiquidGlassOverlay(rect, 23.dp.toPx(), travel = 1f, palette = palette)
+                    }
+                } else {
+                    Modifier.background(Brush.verticalGradient(listOf(Color(0xFF1B1C24), Color(0xFF101116))))
+                }
+            )
+            .border(1.dp, Color.White.copy(alpha = if (glass) 0.34f else 0.08f), shape)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,

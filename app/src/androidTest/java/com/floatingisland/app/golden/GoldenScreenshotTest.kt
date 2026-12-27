@@ -17,6 +17,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -32,9 +36,12 @@ import com.floatingisland.app.data.IconColorOption
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.data.TickGlyph
 import com.floatingisland.app.data.TickShape
 import com.floatingisland.app.ui.island.ChargingRing
+import com.floatingisland.app.ui.island.drawLiquidGlassBase
+import com.floatingisland.app.ui.island.drawLiquidGlassOverlay
 import com.floatingisland.app.ui.island.IslandAlertPillContent
 import com.floatingisland.app.ui.island.IslandCallbacks
 import com.floatingisland.app.ui.island.IslandCardContent
@@ -49,6 +56,7 @@ import com.floatingisland.core.model.BarcodeItem
 import com.floatingisland.core.model.CallItem
 import com.floatingisland.core.model.CallOrigin
 import com.floatingisland.core.model.CallState
+import com.floatingisland.core.model.ChatBrand
 import com.floatingisland.core.model.ChargingItem
 import com.floatingisland.core.model.FlashlightItem
 import com.floatingisland.core.model.IdleItem
@@ -128,6 +136,72 @@ class GoldenScreenshotTest {
         unreadCount = 1,
     )
     private val idle = IdleItem()
+    private val whatsappNotification = NotificationItem(
+        appLabel = "WhatsApp",
+        sender = "Lucía",
+        message = "¿Quedamos a las 8?",
+        accent = 0xFF25D366,
+        avatarText = "L",
+        brand = ChatBrand.WhatsApp,
+    )
+    private val telegramNotification = NotificationItem(
+        appLabel = "Telegram",
+        sender = "Diego",
+        message = "Mira esto",
+        accent = 0xFF2AABEE,
+        avatarText = "D",
+        brand = ChatBrand.Telegram,
+    )
+    private val whatsappAlert = IslandAlert(
+        title = "Lucía",
+        icon = AlertIcon.Message,
+        accent = 0xFF25D366,
+        holdMs = 1_900L,
+        brand = ChatBrand.WhatsApp,
+    )
+
+    /** Liquid Glass capsule over a colourful backdrop so translucency, caustics and rim light are visible. */
+    private fun glassPill(name: String, item: IslandItem, alert: IslandAlert? = null): GoldenCase {
+        val widthDp = if (alert != null) {
+            IslandDimens.alertWidthWithHole(alert.title, 22f)
+        } else {
+            IslandDimens.compactWidthWithHole(item, 22f)
+        }
+        return GoldenCase(
+            name = name,
+            widthDp = widthDp,
+            heightDp = IslandDimens.COMPACT_HEIGHT,
+            roundedDp = IslandDimens.COMPACT_RADIUS,
+            settings = defaultSettings.copy(pillStyle = PillStyle.LiquidGlass),
+            background = Color(0xFF050609),
+            content = {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            val rect = Rect(0f, 0f, size.width, size.height)
+                            val radius = IslandDimens.COMPACT_RADIUS.dp.toPx()
+                            val accent = alert?.let { Color(it.accent) }
+                            drawRect(
+                                Brush.linearGradient(
+                                    colors = listOf(Color(0xFF3C5BD6), Color(0xFFB85AA8), Color(0xFFE38A5C)),
+                                    start = Offset.Zero,
+                                    end = Offset(size.width, size.height),
+                                )
+                            )
+                            drawLiquidGlassBase(rect, radius, IslandPalette.Default, accent)
+                            drawLiquidGlassOverlay(rect, radius, 0f, IslandPalette.Default, accent)
+                        }
+                ) {
+                    if (alert != null) {
+                        IslandHoleAlertPillContent(alert = alert, holeWidthDp = 22f)
+                    } else {
+                        IslandHolePillContent(item = item, holeWidthDp = 22f)
+                    }
+                }
+            },
+        )
+    }
 
     private fun card(name: String, item: IslandItem, settings: IslandSettings = IslandSettings(dynamicColor = false, autoCollapseEnabled = false)) =
         GoldenCase(
@@ -152,12 +226,21 @@ class GoldenScreenshotTest {
             content = { IslandPillContent(item = item) },
         )
 
-    /** Camera-hole capsules (P6): compact wings around the calibrated hole on a flat dark-black pill. */
-    private fun holePill(name: String, item: IslandItem, holeDp: Float = 22f, settings: IslandSettings = defaultSettings) = GoldenCase(
+    /**
+     * Camera-hole capsules (P6): compact wings around the calibrated hole on a flat dark-black pill.
+     * R45: a taller hole grows the capsule (30 dp hole → 38 dp tall, radius 19 dp).
+     */
+    private fun holePill(
+        name: String,
+        item: IslandItem,
+        holeDp: Float = 22f,
+        settings: IslandSettings = defaultSettings,
+        holeHeightDp: Float = 22f,
+    ) = GoldenCase(
         name = name,
         widthDp = IslandDimens.compactWidthWithHole(item, holeDp),
-        heightDp = IslandDimens.COMPACT_HEIGHT,
-        roundedDp = IslandDimens.COMPACT_RADIUS,
+        heightDp = IslandDimens.compactHeightWithHole(holeHeightDp),
+        roundedDp = IslandDimens.compactRadiusWithHole(holeHeightDp),
         settings = settings,
         background = Color.Black,
         content = {
@@ -391,6 +474,18 @@ class GoldenScreenshotTest {
                 ),
             ),
         ),
+        // R44: WhatsApp / Telegram brand logo by default on message pills, hole capsules and pulses.
+        pill("pill_notification_whatsapp", whatsappNotification),
+        holePill("hole_pill_notification_whatsapp", whatsappNotification),
+        holePill("hole_pill_notification_telegram", telegramNotification),
+        holeAlert("hole_alert_message_whatsapp", whatsappAlert),
+        // R44: Liquid Glass capsule finish (opt-in alternative to the mirror-black pill).
+        glassPill("glass_pill_idle", IdleItem(time = "9:41", batteryPercent = 76)),
+        glassPill("glass_pill_music", musicPaused),
+        glassPill("glass_alert_message_whatsapp", IdleItem(), whatsappAlert),
+        // R45: a 30 dp hole makes the compact capsule taller (38 dp) for the idle and music pills.
+        holePill("hole_pill_idle_tall_hole_30dp", IdleItem(time = "9:41", batteryPercent = 76), holeHeightDp = 30f),
+        holePill("hole_pill_music_tall_hole_30dp", musicPaused, holeHeightDp = 30f),
     )
 
     @Composable

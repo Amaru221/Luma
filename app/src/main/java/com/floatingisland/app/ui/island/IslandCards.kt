@@ -1087,6 +1087,7 @@ private fun FlashlightCard(item: FlashlightItem, callbacks: IslandCallbacks, mod
 private fun NotificationCard(item: NotificationItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
     var replied by remember(item.key) { mutableStateOf(false) }
     val accent = Color(item.accent)
+    val brand = item.brand
 
     Box(
         modifier = modifier
@@ -1105,7 +1106,11 @@ private fun NotificationCard(item: NotificationItem, callbacks: IslandCallbacks,
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AvatarBubble(text = item.avatarText, accent = accent, size = 40.dp, fontSize = 16.sp)
+                if (brand != null) {
+                    BrandAvatarBubble(brand = brand, size = 40.dp)
+                } else {
+                    AvatarBubble(text = item.avatarText, accent = accent, size = 40.dp, fontSize = 16.sp)
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

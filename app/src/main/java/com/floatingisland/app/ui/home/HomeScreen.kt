@@ -89,6 +89,7 @@ import com.floatingisland.app.data.IconEditTarget
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IslandSettings
 import com.floatingisland.app.data.OverlayEngine
+import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.events.PillPolicy
@@ -97,6 +98,7 @@ import com.floatingisland.app.events.iconSlot
 import com.floatingisland.app.events.label
 import com.floatingisland.app.overlay.OverlayState
 import com.floatingisland.app.ui.island.EntranceEffectPreview
+import com.floatingisland.app.ui.island.PillStylePreview
 import com.floatingisland.app.ui.island.slotVectorFor
 import com.floatingisland.app.ui.settings.AboutVersionDialog
 import com.floatingisland.app.ui.settings.IconSlotEditorDialog
@@ -615,6 +617,49 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = entranceEffectDescription(settings.entranceEffect),
+                        style = TextStyle(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                }
+            }
+
+            SectionTitle("Estilo de la píldora")
+            Text(
+                text = "Elige la cápsula negra de siempre o la versión Liquid Glass: cristal translúcido con " +
+                    "cáusticas de color, brillo líquido y borde luminoso. Se aplica al instante a la píldora, " +
+                    "a los avisos y a las tarjetas de la isla real.",
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+                style = TextStyle(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+            )
+            HomeCard {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    // Live preview over a colourful backdrop: shows translucency, caustics and rim light.
+                    PillStylePreview(
+                        style = settings.pillStyle,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        PillStyle.entries.forEach { style ->
+                            FilterChip(
+                                selected = settings.pillStyle == style,
+                                onClick = { update { it.copy(pillStyle = style) } },
+                                label = { Text(style.label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = settings.pillStyle.description,
                         style = TextStyle(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.5.sp,

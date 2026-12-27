@@ -43,6 +43,7 @@ fun ChargingRing(
     modifier: Modifier = Modifier,
     radiusTravel: () -> Float = { 0f },
     phaseOverride: Float? = null,
+    compactRadiusDp: Float = IslandDimens.COMPACT_RADIUS,
 ) {
     val phaseState: State<Float> = if (phaseOverride != null) {
         remember(phaseOverride) { mutableFloatStateOf(phaseOverride) }
@@ -68,6 +69,7 @@ fun ChargingRing(
             progress = animatedProgress,
             phase = phaseState.value,
             radiusTravel = radiusTravel(),
+            compactRadiusDp = compactRadiusDp,
         )
     }
 }
@@ -76,7 +78,12 @@ private val RingCore = Color(0xFF66F2A2)
 private val RingGlow = Color(0xFF55EE9B)
 private val RingShimmer = Color(0xFFEBFFF4)
 
-private fun DrawScope.drawChargingRing(progress: Float, phase: Float, radiusTravel: Float) {
+private fun DrawScope.drawChargingRing(
+    progress: Float,
+    phase: Float,
+    radiusTravel: Float,
+    compactRadiusDp: Float = IslandDimens.COMPACT_RADIUS,
+) {
     if (progress <= 0.001f || size.width <= 0f || size.height <= 0f) return
 
     val inset = 1.6.dp.toPx()
@@ -89,7 +96,7 @@ private fun DrawScope.drawChargingRing(progress: Float, phase: Float, radiusTrav
     if (w <= 0f || h <= 0f) return
 
     val shellRadius = lerp(
-        IslandDimens.COMPACT_RADIUS,
+        compactRadiusDp,
         IslandDimens.EXPANDED_RADIUS,
         radiusTravel.coerceIn(0f, 1f),
     ).dp.toPx()

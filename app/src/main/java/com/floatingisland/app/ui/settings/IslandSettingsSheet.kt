@@ -16,11 +16,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Visibility
@@ -61,11 +66,17 @@ import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.IslandSettings
 import com.floatingisland.app.data.OverlayEngine
+import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.data.animationSpeedLabel
+import com.floatingisland.app.data.cameraHoleActive
+import com.floatingisland.app.data.isDefaultPosition
 import com.floatingisland.app.data.isSlotCustomized
 import com.floatingisland.app.data.isTickCustomized
+import com.floatingisland.app.data.nudgeIslandPosition
+import com.floatingisland.app.data.resetIslandPosition
 import com.floatingisland.app.overlay.OverlayState
 import com.floatingisland.app.ui.island.EntranceEffectPreview
+import com.floatingisland.app.ui.island.PillStylePreview
 import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.motion.IslandDimens
 import java.util.Locale
@@ -146,7 +157,7 @@ fun IslandSettingsSheet(
             SettingsSection("Hueco de cámara")
             SettingsLabel(
                 title = "Ajuste a la cámara frontal",
-                subtitle = "Alinea el hueco con la cámara frontal de tu móvil. La cápsula lo rodea y muestra información a ambos lados, sin tapar nada detrás de la cámara.",
+                subtitle = "Alinea el hueco con la cámara frontal de tu móvil. En la píldora de arriba el hueco se marca en rojo con un aro blanco para ver exactamente lo que ocupa: subir el alto también hace más alta la cápsula.",
             )
             CameraHoleLiveStatus(
                 available = liveHolePreviewAvailable,
@@ -177,17 +188,38 @@ fun IslandSettingsSheet(
                     onUpdate { it.copy(cameraHoleHeightDp = snapHalfDp(value), cameraHoleEnabled = true) }
                 },
             )
+            SettingsLabel(
+                "Mover la isla",
+                "Flechas para situarla a izquierda, derecha, arriba o abajo (paso de %.0f dp). Al moverla se usa la cápsula clásica; «Restablecer» la devuelve arriba al centro."
+                    .format(Locale.US, IslandSettings.POSITION_STEP_DP),
+            )
+            MoveIslandArrows(
+                offsetX = settings.normalizedIslandOffsetXDp,
+                offsetY = settings.normalizedIslandOffsetYDp,
+                canReset = !settings.isDefaultPosition,
+                onMove = { dx, dy -> onUpdate { it.nudgeIslandPosition(dx, dy) } },
+                onReset = { onUpdate { it.resetIslandPosition() } },
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = if (settings.cameraHoleEnabled) {
-                        String.format(
+                    text = when {
+                        !settings.cameraHoleEnabled -> "Rodear el hueco de la cámara está desactivado"
+                        !settings.cameraHoleActive ->
+                            String.format(
+                                Locale.US,
+                                "Cápsula de %.1f × %.1f dp · movida (%+.0f, %+.0f) dp · cápsula clásica sin hueco",
+                                IslandDimens.compactWidthWithHole(IdleItem(), settings.normalizedCameraHoleWidthDp),
+                                IslandDimens.compactHeightWithHole(settings.normalizedCameraHoleHeightDp),
+                                settings.normalizedIslandOffsetXDp,
+                                settings.normalizedIslandOffsetYDp,
+                            )
+                        else -> String.format(
                             Locale.US,
-                            "Cápsula de %.0f dp de ancho · margen superior de tarjetas %.0f dp",
+                            "Cápsula de %.0f × %.0f dp · margen superior de tarjetas %.0f dp",
                             IslandDimens.compactWidthWithHole(IdleItem(), settings.normalizedCameraHoleWidthDp),
+                            IslandDimens.compactHeightWithHole(settings.normalizedCameraHoleHeightDp),
                             IslandDimens.cardHoleTopInset(settings.normalizedCameraHoleHeightDp),
                         )
-                    } else {
-                        "Rodear el hueco de la cámara está desactivado"
                     },
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall,
@@ -207,7 +239,7 @@ fun IslandSettingsSheet(
                             }
                         },
                     ) {
-                        Text("Restablecer")
+                        Text("Restablecer hueco")
                     }
                 }
             }
@@ -236,6 +268,23 @@ fun IslandSettingsSheet(
                         selected = active,
                         onClick = { onUpdate { it.copy(accentPalette = palette, dynamicColor = false) } },
                         label = { Text(palette.label) },
+                    )
+                }
+            }
+            SettingsLabel(
+                "Estilo de la píldora",
+                "Normal: cápsula negra clásica · Liquid Glass: cristal translúcido con cáusticas, brillo y borde luminoso",
+            )
+            PillStylePreview(
+                style = settings.pillStyle,
+                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillStyle.entries.forEach { style ->
+                    FilterChip(
+                        selected = settings.pillStyle == style,
+                        onClick = { onUpdate { it.copy(pillStyle = style) } },
+                        label = { Text(style.label) },
                     )
                 }
             }
@@ -280,7 +329,7 @@ fun IslandSettingsSheet(
                 }
             }
             SettingsSliderRow(
-                title = "Posición vertical",
+                title = "Ajuste vertical (arriba)",
                 valueLabel = String.format(Locale.US, "%.0f dp", settings.islandTopOffsetDp),
                 value = settings.islandTopOffsetDp,
                 valueRange = IslandSettings.TOP_OFFSET_MIN_DP..IslandSettings.TOP_OFFSET_MAX_DP,
@@ -536,16 +585,16 @@ private fun CameraHoleLiveStatus(available: Boolean, onEnable: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = if (available) "Ajuste en directo sobre la barra de estado" else "Vista en directo no disponible",
+                text = if (available) "Ajuste en directo · hueco en rojo con aro blanco" else "Vista en directo no disponible",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = if (available) {
-                    "La píldora real está arriba, en su sitio: mueve los sliders y obsérvala sobre la barra de estado."
+                    "La píldora real está arriba: el hueco se resalta en rojo con un aro blanco y sigue a los sliders de ancho y alto en directo."
                 } else {
-                    "Activa la isla flotante (Accesibilidad) para ver la píldora real arriba y ajustarla en directo."
+                    "Activa la isla flotante (Accesibilidad) para ver la píldora real arriba, con el hueco marcado en rojo, y ajustarla en directo."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -614,6 +663,68 @@ private fun SettingsSwitchRow(
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    }
+}
+
+/**
+ * Movement arrows under the camera-hole sliders: nudges the island left/right/up/down in
+ * [IslandSettings.POSITION_STEP_DP] steps from the default top-centre position, with a reset button.
+ */
+@Composable
+private fun MoveIslandArrows(
+    offsetX: Float,
+    offsetY: Float,
+    canReset: Boolean,
+    onMove: (Float, Float) -> Unit,
+    onReset: () -> Unit,
+) {
+    val step = IslandSettings.POSITION_STEP_DP
+    val bg = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+    val tint = MaterialTheme.colorScheme.primary
+    @Composable
+    fun Arrow(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, dx: Float, dy: Float) {
+        IconButton(
+            onClick = { onMove(dx, dy) },
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(bg),
+        ) {
+            Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(26.dp))
+        }
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Arrow(Icons.Rounded.KeyboardArrowUp, "Mover arriba", 0f, -step)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Arrow(Icons.Rounded.KeyboardArrowLeft, "Mover izquierda", -step, 0f)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = String.format(Locale.US, "X %+.0f dp · Y %+.0f dp", offsetX, offsetY),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (canReset) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                TextButton(
+                    onClick = onReset,
+                    enabled = canReset,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier.height(32.dp),
+                ) {
+                    Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Restablecer", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Arrow(Icons.Rounded.KeyboardArrowRight, "Mover derecha", step, 0f)
+        }
+        Arrow(Icons.Rounded.KeyboardArrowDown, "Mover abajo", 0f, step)
     }
 }
 

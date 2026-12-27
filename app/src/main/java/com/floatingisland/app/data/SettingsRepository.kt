@@ -64,6 +64,9 @@ class SettingsRepository(
         val statusPulses = booleanPreferencesKey("status_pulses_enabled")
         val disabledStatusPulses = stringSetPreferencesKey("disabled_status_pulses")
         val entranceEffect = stringPreferencesKey("entrance_effect")
+        val pillStyle = stringPreferencesKey("pill_style")
+        val islandOffsetX = floatPreferencesKey("island_offset_x_dp")
+        val islandOffsetY = floatPreferencesKey("island_offset_y_dp")
         val tickGlyph = stringPreferencesKey("tick_glyph")
         val tickShape = stringPreferencesKey("tick_shape")
         val tickColor = stringPreferencesKey("tick_color")
@@ -114,6 +117,9 @@ class SettingsRepository(
                         statusPulsesEnabled = prefs[Keys.statusPulses] ?: IslandSettings.DEFAULTS.statusPulsesEnabled,
                         disabledStatusPulses = prefs[Keys.disabledStatusPulses].orEmpty(),
                         entranceEffect = prefs[Keys.entranceEffect].toEnum(EntranceEffect.None),
+                        pillStyle = prefs[Keys.pillStyle].toEnum(PillStyle.Solid),
+                        islandOffsetXDp = prefs[Keys.islandOffsetX] ?: 0f,
+                        islandOffsetYDp = prefs[Keys.islandOffsetY] ?: 0f,
                         tickGlyph = prefs[Keys.tickGlyph].toEnum(TickGlyph.Check),
                         tickShape = prefs[Keys.tickShape].toEnum(TickShape.Circle),
                         tickColor = prefs[Keys.tickColor].toEnum(IconColorOption.Auto),
@@ -143,6 +149,8 @@ class SettingsRepository(
                 ),
                 cameraHoleWidthDp = it.normalizedCameraHoleWidthDp,
                 cameraHoleHeightDp = it.normalizedCameraHoleHeightDp,
+                islandOffsetXDp = it.normalizedIslandOffsetXDp,
+                islandOffsetYDp = it.normalizedIslandOffsetYDp,
             )
         }
         _settings.value = next
@@ -183,6 +191,9 @@ class SettingsRepository(
                     prefs[Keys.statusPulses] = next.statusPulsesEnabled
                     prefs[Keys.disabledStatusPulses] = next.disabledStatusPulses
                     prefs[Keys.entranceEffect] = next.entranceEffect.name
+                    prefs[Keys.pillStyle] = next.pillStyle.name
+                    prefs[Keys.islandOffsetX] = next.normalizedIslandOffsetXDp
+                    prefs[Keys.islandOffsetY] = next.normalizedIslandOffsetYDp
                     prefs[Keys.tickGlyph] = next.tickGlyph.name
                     prefs[Keys.tickShape] = next.tickShape.name
                     prefs[Keys.tickColor] = next.tickColor.name

@@ -16,6 +16,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,10 +32,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect as ComposeRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.app.data.PillStyle
+import com.floatingisland.app.data.cameraHoleActive
 import com.floatingisland.app.events.AppGraph
 import com.floatingisland.app.events.BatteryAlert
 import com.floatingisland.app.events.BatteryAlertTracker
@@ -43,6 +52,7 @@ import com.floatingisland.app.events.PillPolicy
 import com.floatingisland.app.events.PresencePolicy
 import com.floatingisland.app.events.SystemStatus
 import com.floatingisland.app.events.WhatsAppKit
+import com.floatingisland.app.events.chatBrandForPackage
 import com.floatingisland.core.model.CallItem
 import com.floatingisland.core.model.CallOrigin
 import com.floatingisland.core.model.CallState
@@ -54,6 +64,8 @@ import com.floatingisland.app.ui.island.IslandHolePillContent
 import com.floatingisland.app.ui.island.IslandPillContent
 import com.floatingisland.app.ui.island.IslandStage
 import com.floatingisland.app.ui.island.IslandStageController
+import com.floatingisland.app.ui.island.drawLiquidGlassBase
+import com.floatingisland.app.ui.island.drawLiquidGlassOverlay
 import com.floatingisland.app.ui.reply.ReplySurface
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandPalette
@@ -658,6 +670,8 @@ class IslandOverlaySession(
     private fun applySettings(settings: IslandSettings) {
         val previous = lastAppliedSettings
         lastAppliedSettings = settings
+        // Keep the cutout-anchored top offset in sync with the calibrated hole height / position.
+        refreshConfig()
         controller.motionSpeed = settings.normalizedSpeed
         coordinator.autoCollapseEnabled = settings.autoCollapseEnabled
         coordinator.autoCollapseMsOverride = if (settings.autoCollapseEnabled) settings.autoCollapseMs else 0L
@@ -812,6 +826,7 @@ class IslandOverlaySession(
                         ?: group.appLabel.take(1).uppercase(),
                     unreadCount = group.count,
                     actions = latest.actions,
+                    brand = chatBrandForPackage(group.packageName),
                 )
                 showLive(item)
                 // Transient: announced now, then it gives way to the principals after a short stay.
@@ -830,6 +845,7 @@ class IslandOverlaySession(
                                     icon = AlertIcon.Message,
                                     accent = item.accent,
                                     holdMs = 1_900L,
+                                    brand = item.brand,
                                 )
                             )
                         )
@@ -1059,7 +1075,7 @@ class IslandOverlaySession(
      * centred on the physical cutout (user vertical offset is ignored so the hole is never under content).
      */
     private fun topMarginFor(settings: IslandSettings, config: OverlayConfig): Float =
-        if (settings.cameraHoleEnabled) config.topOffsetDp
+        if (settings.cameraHoleActive) config.topOffsetDp
         else config.topOffsetDp + (settings.normalizedTopOffsetDp - 12f).coerceAtLeast(0f)
 
     private fun topOffsetDp(): Float = topMarginFor(graph.settings.value, overlayConfig.value)
@@ -1084,7 +1100,14 @@ class IslandOverlaySession(
             val rect = cutout?.boundingRects?.firstOrNull { it.top <= 2 && it.height() > 0 }
             if (rect != null) {
                 val centerY = rect.exactCenterY()
-                return (centerY / dm.density - IslandDimens.COMPACT_HEIGHT / 2f).coerceAtLeast(2f)
+                val settings = graph.settings.value
+                // The capsule grows with a tall hole and stays centred on the cutout.
+                val compactHeightDp = if (settings.cameraHoleEnabled) {
+                    IslandDimens.compactHeightWithHole(settings.normalizedCameraHoleHeightDp)
+                } else {
+                    IslandDimens.COMPACT_HEIGHT
+                }
+                return (centerY / dm.density - compactHeightDp / 2f).coerceAtLeast(2f)
             }
         }
         return IslandDimens.TOP_MARGIN
@@ -1126,7 +1149,13 @@ class IslandOverlaySession(
                                 coordinator.send(intent)
                             },
                             modifier = Modifier.fillMaxSize(),
-                            topMarginDp = topMarginFor(settings, config),
+                            topMarginDp = if (compactStage) {
+                                IslandDimens.CAPSULE_WINDOW_EXTRA
+                            } else {
+                                topMarginFor(settings, config)
+                            },
+                            // The compact window is already placed at the chosen anchor on screen.
+                            ignoreAnchors = compactStage,
                             interactive = true,
                             callbacks = callbacks,
                             hapticsEnabled = settings.hapticsEnabled,
@@ -1217,29 +1246,79 @@ class IslandOverlaySession(
                     val item = remember { IdleItem(time = "9:41", batteryPercent = 76) }
                     val holeEnabled = settings.cameraHoleEnabled
                     val holeWidthDp = settings.normalizedCameraHoleWidthDp
+                    val holeHeightDp = settings.normalizedCameraHoleHeightDp
                     val capsuleWidthDp = if (holeEnabled) {
                         IslandDimens.compactWidthWithHole(item, holeWidthDp)
                     } else {
                         IslandDimens.compactWidth(item)
                     }
-                    // Same cutout-anchored top margin as the real overlay (topMarginFor).
+                    val capsuleHeightDp = if (holeEnabled) {
+                        IslandDimens.compactHeightWithHole(holeHeightDp)
+                    } else {
+                        IslandDimens.COMPACT_HEIGHT
+                    }
+                    val capsuleRadiusDp = capsuleHeightDp / 2f
+                    val glass = settings.pillStyle == PillStyle.LiquidGlass
+                    // Calibration preview is always pinned top-centre over the physical cutout, whatever
+                    // screen anchor the island uses in normal operation.
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = topMarginFor(settings, config).dp),
+                            .padding(top = config.topOffsetDp.dp),
                         contentAlignment = Alignment.TopCenter,
                     ) {
                         Box(
                             modifier = Modifier
-                                .requiredSize(capsuleWidthDp.dp, IslandDimens.COMPACT_HEIGHT.dp)
-                                .clip(RoundedCornerShape(IslandDimens.COMPACT_RADIUS.dp))
-                                .background(IslandColors.CapsulePill),
+                                .requiredSize(capsuleWidthDp.dp, capsuleHeightDp.dp)
+                                .clip(RoundedCornerShape(capsuleRadiusDp.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
+                            Canvas(Modifier.matchParentSize()) {
+                                val rect = ComposeRect(0f, 0f, size.width, size.height)
+                                if (glass) {
+                                    drawLiquidGlassBase(rect, capsuleRadiusDp.dp.toPx(), palette)
+                                    drawLiquidGlassOverlay(rect, capsuleRadiusDp.dp.toPx(), 0f, palette)
+                                } else {
+                                    drawRect(IslandColors.CapsulePill)
+                                }
+                            }
                             if (holeEnabled) {
                                 IslandHolePillContent(item = item, holeWidthDp = holeWidthDp)
                             } else {
                                 IslandPillContent(item = item)
+                            }
+                            if (holeEnabled) {
+                                // Hole guide: red fill + crisp white ring (plus soft halo) showing exactly
+                                // the area the calibrated hole occupies on the real pill.
+                                Canvas(Modifier.matchParentSize()) {
+                                    val holeW = IslandDimens.clampHoleWidth(holeWidthDp).dp.toPx()
+                                    val holeH = IslandDimens.clampHoleHeight(holeHeightDp).dp.toPx()
+                                    val left = (size.width - holeW) / 2f
+                                    val top = (size.height - holeH) / 2f
+                                    val corner = minOf(holeW, holeH) / 2f
+                                    val ring = 2.dp.toPx()
+                                    val halo = ring * 1.9f
+                                    drawRoundRect(
+                                        color = Color.White.copy(alpha = 0.28f),
+                                        topLeft = Offset(left - halo, top - halo),
+                                        size = Size(holeW + halo * 2f, holeH + halo * 2f),
+                                        cornerRadius = CornerRadius(corner + halo, corner + halo),
+                                        style = Stroke(width = ring * 2.4f),
+                                    )
+                                    drawRoundRect(
+                                        color = Color(0xFFFF2438).copy(alpha = 0.90f),
+                                        topLeft = Offset(left, top),
+                                        size = Size(holeW, holeH),
+                                        cornerRadius = CornerRadius(corner, corner),
+                                    )
+                                    drawRoundRect(
+                                        color = Color.White,
+                                        topLeft = Offset(left - ring, top - ring),
+                                        size = Size(holeW + ring * 2f, holeH + ring * 2f),
+                                        cornerRadius = CornerRadius(corner + ring, corner + ring),
+                                        style = Stroke(width = ring * 1.15f),
+                                    )
+                                }
                             }
                         }
                     }
@@ -1317,8 +1396,13 @@ class IslandOverlaySession(
         if (state is IslandState.Expanded || state is IslandState.Dismissing) return Rect(0, 0, screenW, screenH)
 
         val settings = graph.settings.value
-        val holeEnabled = settings.cameraHoleEnabled
+        val holeEnabled = settings.cameraHoleActive
         val holeWidthDp = settings.normalizedCameraHoleWidthDp
+        val heightDp = if (holeEnabled) {
+            IslandDimens.compactHeightWithHole(settings.normalizedCameraHoleHeightDp)
+        } else {
+            IslandDimens.COMPACT_HEIGHT
+        }
         val widthDp = when (state) {
             is IslandState.Compact -> if (holeEnabled) {
                 IslandDimens.compactWidthWithHole(state.active, holeWidthDp)
@@ -1332,12 +1416,12 @@ class IslandOverlaySession(
             }
             else -> 100f
         }
-        val topDp = topOffsetDp()
+        val topDp = topOffsetDp() + settings.normalizedIslandOffsetYDp
         val pad = TOUCH_PADDING_DP * density
         val half = widthDp / 2f * density + pad
-        val cx = screenW / 2f
+        val cx = screenW / 2f + settings.normalizedIslandOffsetXDp * density
         val top = (topDp * density - pad).toInt().coerceAtLeast(0)
-        val bottom = ((topDp + IslandDimens.COMPACT_HEIGHT) * density + pad).toInt().coerceAtMost(screenH)
+        val bottom = ((topDp + heightDp) * density + pad).toInt().coerceAtMost(screenH)
         return Rect(
             (cx - half).toInt().coerceAtLeast(0),
             top,
@@ -1566,23 +1650,40 @@ class IslandOverlaySession(
             extraWindowFlags
         val fullscreen = mode == WindowMode.Fullscreen || mode == WindowMode.AlwaysFullscreen
         val settings = graph.settings.value
-        // Tight window is sized to the hole-aware capsule (plus a small touch margin); the fit only
-        // changes when the user calibrates the hole, never per frame.
-        val tightWidthDp = if (settings.cameraHoleEnabled) {
-            maxOf(124f, settings.normalizedCameraHoleWidthDp + IslandDimens.CAMERA_HOLE_EXTRA_WIDTH + 20f)
+        val holeEnabled = settings.cameraHoleActive
+        val compactHeightDp = if (holeEnabled) {
+            IslandDimens.compactHeightWithHole(settings.normalizedCameraHoleHeightDp)
         } else {
-            124f
+            IslandDimens.COMPACT_HEIGHT
         }
+        // Tight window wraps the widest compact capsule (idle clock with two-digit hour) plus a small
+        // margin; the fit only changes when the user calibrates the hole or moves the island.
+        val capsuleWidthDp = if (holeEnabled) {
+            maxOf(
+                100f,
+                IslandDimens.compactWidthWithHole(IdleItem(time = "10:05"), settings.normalizedCameraHoleWidthDp),
+            )
+        } else {
+            maxOf(100f, IslandDimens.compactWidth(IdleItem()))
+        }
+        val extraDp = IslandDimens.CAPSULE_WINDOW_EXTRA
+        val tightWidthDp = capsuleWidthDp + 2f * extraDp
+        val tightHeightDp = compactHeightDp + 2f * extraDp
+        val screenW = context.resources.displayMetrics.widthPixels
+        val screenWDp = screenW / density
+        // Target top-left of the actual compact capsule on screen: top-centre + arrow displacement.
+        val shellLeftDp = ((screenWDp - capsuleWidthDp) / 2f).coerceAtLeast(0f) + settings.normalizedIslandOffsetXDp
+        val shellTopDp = topOffsetDp() + settings.normalizedIslandOffsetYDp
         val params = WindowManager.LayoutParams(
             if (fullscreen) WindowManager.LayoutParams.MATCH_PARENT else dp(tightWidthDp, density),
-            if (fullscreen) WindowManager.LayoutParams.MATCH_PARENT else dp(topOffsetDp() + IslandDimens.COMPACT_HEIGHT + 22f, density),
+            if (fullscreen) WindowManager.LayoutParams.MATCH_PARENT else dp(tightHeightDp, density),
             windowType,
             flags,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            x = 0
-            y = 0
+            gravity = Gravity.TOP or Gravity.START
+            x = if (fullscreen) 0 else ((shellLeftDp - extraDp) * density).roundToInt()
+            y = if (fullscreen) 0 else ((shellTopDp - extraDp) * density).roundToInt()
             title = "Luma"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS

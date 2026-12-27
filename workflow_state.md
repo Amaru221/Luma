@@ -61,6 +61,8 @@
 | R41 | **Switches en lugar de casillas:** la selección por aviso de estado usa 13 `Switch` Material 3 con el mismo aspecto que el resto de switches de Home (burbuja con el icono real de cada aviso, nombre y switch; atenuado y glifo «off» al apagar), manteniendo maestro + «Quitar todos / Marcar todos» + DataStore. **Release 1.1.2** (versionCode 4) en `releases/luma-1.1.2.apk` | **Hecho** (ronda 41, emulador API 34) |
 | R42 | **«Acerca de la versión» + actualizaciones desde GitHub Releases:** botón en Home → diálogo con versión/código, comprobación automática contra `Amaru221/Luma`, notas de la release, descarga con progreso, permiso «Instalar apps desconocidas» con reintento automático, verificación (tamaño, SHA-256 `digest`, paquete, versión y firma) e instalación por `PackageInstaller`. **Release 1.1.3** (versionCode 5) publicada en `releases/` y en GitHub Releases (tag `v1.1.3`), commits subidos a `origin/main` | **Hecho** (ronda 42; actualización 1.1.3→1.1.4 probada de extremo a extremo en emulador API 34) |
 | R43 | **Vídeo en el reproductor (YouTube, Flow…):** `MediaSessionPolicy` + `MediaSessionSource` reconocen sesiones en `BUFFERING`/sin metadatos, pausa/play correctos y teclas multimedia de respaldo; **Chispas, Radar y Ondulado renovados**; **iconos y tic por píldora:** la burbuja con lápiz de cada fila de Inicio abre el editor de esa píldora/aviso (dibujos, color y tic derecho), Ajustes conserva «Editar tic derecho» y «Otros iconos (Demo/Lab)». **Release 1.2.0** (versionCode 6) en `releases/` y GitHub (`v1.2.0`) | **Hecho** (ronda 43; verificado en emulador API 34: editor por píldora, persistencia, efectos y `Video test` con pausa real) |
+| R44 | **Logos de WhatsApp y Telegram por defecto** en píldoras de mensaje (con y sin hueco), tarjetas y pulsos + **Liquid Glass**: estilo de cápsula opcional (Normal / Liquid Glass) con cristal translúcido, cáusticas del tema, brillo líquido y borde luminoso, seleccionable con vista previa en Inicio y Ajustes (DataStore `pill_style`) | **Hecho** (ronda 44; goldens de marca y Liquid Glass + preview en emulador) |
+| R45 | **Hueco de cámara:** guía **roja con aro blanco** sobre la píldora real en Ajustes, **alto real** (la cápsula crece con el hueco: 30 dp → 38 dp y margen de tarjetas 27 dp), **flechas ↑ ↓ ← →** bajo los sliders para mover la isla en pasos de 2 dp con **Restablecer** (DataStore `island_offset_x_dp`/`island_offset_y_dp`; cápsula clásica al moverla) | **Hecho** (ronda 45; goldens de hueco alto + verificación en hoja de Ajustes con emulador) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2672,3 +2674,42 @@ opciones de iconos para la mayoría que sea posible.»
 - [x] Chispas, Radar y Ondulado renovados con capturas de la vista previa en bucle.
 - [x] Edición de icono/color y tic derecho desde cada fila de Inicio; editor global retirado; Ajustes conserva tic y Otros iconos.
 - [x] Tests (190), builds debug/release, release 1.2.0 firmada y publicada; docs actualizadas.
+
+## Rondas 44 y 45: logos de WhatsApp/Telegram, Liquid Glass, guía del hueco, alto real y flechas de movimiento (cerrado, release 1.3.0)
+
+### Pedido del usuario
+> «Para wasap agrega el icono de wasap también por defecto a la píldora, y para telegram agrega el icono de telegram.
+> También vas a crear una versión de nuestra píldora en liquid glass version, púlelo todo bien y el usuario podrá elegir
+> entre la normal y la liquid glass.»
+> «Cuando seleccionamos ancho del hueco y alto del hueco, asegúrate de que se resalte el hueco, se verá en rojo rodeado
+> de un aro blanco para saber bien lo que ocupa, asegúrate también de que elegir el alto funcione bien, al elegir alto
+> nuestra píldora será más alta. También podremos elegir el posicionamiento de donde la queremos situar, izquierda,
+> derecha, arriba abajo, siempre con opción de resetear.»
+> «Cuando decía de ajustar izquierda derecha arriba abajo me refería a que podamos manejarlo con unas flechas de
+> movimiento justo debajo de ancho del hueco y alto, en ajustes de la isla.»
+
+### Evidencia
+- **Marcas:** `ChatBrand`, `chatBrandForPackage` y `BrandAvatarBubble`/`BrandGlyphBubble`; los mensajes de WhatsApp y
+  Telegram muestran su logo por defecto en cápsula normal, cápsula con hueco, tarjeta y pulso. 4 goldens nuevos.
+- **Liquid Glass:** `PillStyle.Solid/LiquidGlass`, DataStore `pill_style`, `LiquidGlass.kt` (capa base + overlay de
+  cristal), integrado en Stage/Stack/Previews; `PillStylePreview` en Home y Ajustes; 3 goldens nuevos y capturas
+  `199`/`200`.
+- **Hueco:** guía roja con aro blanco en la vista previa viva (`203_emulator_settings_hole_guide.png`); geometría de alto
+  dinámico (`compactHeightWithHole`, `compactRadiusWithHole`, `holeCenterInCapsule`, `cardHoleTopInset` actualizado);
+  sliders 22 → 30 dp verificados con resumen «Cápsula de 90 × 38 dp · margen superior de tarjetas 27 dp»
+  (`206_emulator_hole_arrows_tall.png`); 2 goldens de hueco alto 30 dp.
+- **Flechas de movimiento:** panel bajo los sliders con ↑ ↓ ← → (paso 2 dp), indicador `X · Y dp` y Restablecer
+  (`207_emulator_hole_moved_arrows.png`, `208_emulator_hole_reset_position.png`); desplazamiento persistido en DataStore
+  y soportado en Stage/overlay (posición, ventana compacta, zona táctil); `nudgeIslandPosition`/`resetIslandPosition` con
+  límites y tests.
+- **Tests/builds:** 67 core + 127 app = **194 unitarios OK**; **80 goldens** verificados; debug y release OK.
+  **Release 1.3.0** (versionCode 7): `releases/luma-1.3.0.apk` (1 714 463 B, v2 + zipalign OK, SHA-256
+  `2387415bd6f39241b56f29752bdcb8ad6597863be1bbd4275df37791b5ceb090`), mapping gz, `SHA256SUMS.txt`,
+  `RELEASE_NOTES.md`, `signing/README.md`, README y `docs/ITERATION_LOG.md` actualizados; tag/release `v1.3.0`.
+
+### Definición de Done (R44-R45) — todas las casillas cumplidas
+- [x] Logo de WhatsApp y Telegram por defecto en la píldora de mensajes (y tarjeta/pulso), sin romper la personalización.
+- [x] Versión Liquid Glass pulida y seleccionable frente a Normal, persistida y con vista previa.
+- [x] Hueco resaltado en rojo con aro blanco al calibrar; el alto agranda la cápsula y recalcula tarjetas/ventana/táctil.
+- [x] Flechas de movimiento ↑ ↓ ← → justo debajo de ancho/alto en Ajustes, con paso 2 dp, indicador y Restablecer.
+- [x] Tests (194), goldens (80), builds debug/release, release 1.3.0 firmada y publicada; docs actualizadas.

@@ -44,6 +44,6 @@ archivo de propiedades no existe, el build sigue funcionando pero devuelve un AP
   Select-String storePassword | ForEach-Object { ($_ -split '=')[1] })
 
 # Verificar el APK publicado
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --verbose --print-certs releases\luma-1.2.0.apk
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\zipalign.exe" -c -v 4 releases\luma-1.2.0.apk
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --verbose --print-certs releases\luma-1.3.0.apk
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\zipalign.exe" -c -v 4 releases\luma-1.3.0.apk
 ```

@@ -1,14 +1,53 @@
-# Luma 1.2.0 — Notas de la versión
+# Luma 1.3.0 — Notas de la versión
 
-**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 6 · **versionName:** 1.2.0
-**Archivo:** [`luma-1.2.0.apk`](luma-1.2.0.apk) (1 698 079 bytes · ~1,70 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
+**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 7 · **versionName:** 1.3.0
+**Archivo:** [`luma-1.3.0.apk`](luma-1.3.0.apk) (1 714 463 bytes · ~1,71 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
 **Requisitos:** Android 8.0+ (API 26) · **targetSdk:** 35 (Android 15)
 
 Luma convierte el hueco de la cámara de tu móvil en una **isla dinámica**: una cápsula negra que flota
 por encima de cualquier app y se transforma en tarjetas vivas para música, carga, linterna,
-notificaciones, llamadas, clima o VPN. La 1.2.0 añade **controles reales para vídeos** (YouTube, Flow…),
-renueva las animaciones de entrada **Chispas, Radar y Ondulado** y mueve la edición de iconos y tic
-**a cada fila de píldora/aviso en Inicio**.
+notificaciones, llamadas, clima o VPN. La **1.3.0** añade **iconos de WhatsApp y Telegram por defecto**,
+el acabado **Liquid Glass** opcional para la cápsula, **guía roja con aro blanco** del hueco de cámara,
+**cápsula más alta según el alto del hueco** y **flechas para mover la isla** con reinicio.
+
+---
+
+## ✨ Novedades de la 1.3.0
+
+### 💬 Iconos de WhatsApp y Telegram por defecto en la píldora
+- Los mensajes de **WhatsApp / WhatsApp Business** muestran el **logo de WhatsApp** en lugar de la inicial
+  del remitente, tanto en la cápsula normal como en la cápsula con hueco, en la tarjeta de notificación y
+  en el pulso compacto al llegar el mensaje.
+- Los mensajes de **Telegram / Telegram X / Plus Messenger** muestran el **logo de Telegram** con su azul
+  de marca en los mismos sitios.
+- Si personalizas el icono «Mensaje» en el editor de iconos, tu dibujo/color manda; si solo cambias el
+  color, el logo de la app toma ese color.
+
+### 🫧 Liquid Glass: elige entre Normal y Liquid Glass
+- Nuevo apartado **Estilo de la píldora** en Inicio (y en Ajustes → Apariencia) con **vista previa en
+  vivo** sobre un fondo de colores y dos opciones: **Normal** (la cápsula negra clásica) y **Liquid Glass**.
+- **Liquid Glass** es un cristal translúcido dibujado por completo en la fase de dibujo (sin coste en
+  reposo): cuerpo esmerilado oscuro que deja teñirse por la app/fondo de detrás, **cáusticas de color**
+  del tema, brillo líquido diagonal, sombra interior, **borde luminoso** con línea de refracción, reflejos
+  especulares y luz de lente en el borde inferior. El acento de los avisos tiñe el cristal.
+- Se aplica al instante a la **píldora compacta, avisos, tarjetas** (marco de cristal) y **píldoras
+  apiladas**, en el overlay real, Demo/Lab y en la vista previa de animaciones de entrada. Se guarda en
+  DataStore (`pill_style`) y es reversible a Normal en un toque. Por defecto sigue siendo **Normal**.
+
+### 🎯 Hueco de cámara: guía roja con aro blanco, alto real y flechas de movimiento
+- **Guía visible:** con la hoja de Ajustes abierta, la píldora real anclada arriba muestra el hueco
+  **relleno en rojo con un aro blanco** (y halo suave) que sigue en directo a los sliders de **ancho** y
+  **alto**, para ver exactamente qué zona ocupa la cámara.
+- **El alto ahora sí agranda la cápsula:** la cápsula compacta crece con el hueco (34 dp de siempre hasta
+  **38 dp** con un hueco de 30 dp; radio = mitad del alto), se mantiene centrada en el cutout y el margen
+  superior de las tarjetas se recalcula (21 dp con 22 → 27 dp con 30). La ventana compacta, la zona
+  táctil, el anillo de carga, la píldora con hueco y la vista previa usan la nueva altura.
+- **Flechas de movimiento** justo debajo de los sliders de ancho y alto: **↑ ↓ ← →** desplazan la isla en
+  pasos de **2 dp** desde su posición arriba-centro (con indicador `X · Y dp`), con botón **Restablecer**
+  siempre disponible que la devuelve arriba al centro y al ajuste vertical por defecto. El
+  desplazamiento se guarda en DataStore (`island_offset_x_dp` / `island_offset_y_dp`).
+- Al mover la isla fuera del centro-arriba se usa la **cápsula clásica** (el hueco físico solo está en el
+  centro superior del display) y el ajuste al hueco se reactiva solo al volver a Restablecer.
 
 ---
 

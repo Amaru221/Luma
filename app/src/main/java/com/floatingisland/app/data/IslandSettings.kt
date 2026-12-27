@@ -45,6 +45,16 @@ enum class EntranceEffect(val label: String) {
 }
 
 /**
+ * Visual finish of the floating capsule (compact pill, alerts and card shell).
+ *  - [Solid]: the original mirror-black capsule (default, keeps every golden unchanged).
+ *  - [LiquidGlass]: translucent frosted glass with coloured caustics, liquid sheen and a luminous rim.
+ */
+enum class PillStyle(val label: String, val description: String) {
+    Solid("Normal", "Cápsula negra clásica, plana y nítida de siempre."),
+    LiquidGlass("Liquid Glass", "Cristal líquido translúcido con cáusticas de color, brillo líquido y borde luminoso."),
+}
+
+/**
  * Persistent user preferences (DataStore). Defaults reproduce the original look & behaviour exactly:
  * dynamic Material You on Android 12+, top offset 12 dp, normal speed, auto-collapse off, haptics on,
  * system panels enabled.
@@ -103,6 +113,14 @@ data class IslandSettings(
     val disabledStatusPulses: Set<String> = emptySet(),
     /** Entrance flourish around the capsule when an alert pulse or a card enters the stage. */
     val entranceEffect: EntranceEffect = EntranceEffect.None,
+    /** Normal mirror-black capsule or the Liquid Glass finish (user selectable). */
+    val pillStyle: PillStyle = PillStyle.Solid,
+    /**
+     * Free displacement (dp) from the default top-centre position, driven by the movement arrows under
+     * the camera hole sliders (left/right/up/down). 0,0 = default top-centre (and camera hole active).
+     */
+    val islandOffsetXDp: Float = 0f,
+    val islandOffsetYDp: Float = 0f,
     // Icon customization (see IconCustomization.kt). Defaults keep the original look bit for bit.
     /** Glyph drawn inside the right-hand tick chip of every alert pulse. */
     val tickGlyph: TickGlyph = TickGlyph.Check,
@@ -122,6 +140,10 @@ data class IslandSettings(
         get() = cameraHoleWidthDp.coerceIn(CAMERA_HOLE_MIN_DP, CAMERA_HOLE_MAX_WIDTH_DP)
     val normalizedCameraHoleHeightDp: Float
         get() = cameraHoleHeightDp.coerceIn(CAMERA_HOLE_MIN_DP, CAMERA_HOLE_MAX_HEIGHT_DP)
+    val normalizedIslandOffsetXDp: Float
+        get() = islandOffsetXDp.coerceIn(POSITION_OFFSET_X_MIN, POSITION_OFFSET_X_MAX)
+    val normalizedIslandOffsetYDp: Float
+        get() = islandOffsetYDp.coerceIn(POSITION_OFFSET_Y_MIN, POSITION_OFFSET_Y_MAX)
 
     companion object {
         const val TOP_OFFSET_MIN_DP = 8f
@@ -132,10 +154,44 @@ data class IslandSettings(
         const val CAMERA_HOLE_MAX_WIDTH_DP = 48f
         const val CAMERA_HOLE_MAX_HEIGHT_DP = 30f
         const val CAMERA_HOLE_DEFAULT_DP = 22f
+        /** Movement arrows step (dp per tap) and allowed displacement from the top-centre position. */
+        const val POSITION_STEP_DP = 2f
+        const val POSITION_OFFSET_X_MIN = -160f
+        const val POSITION_OFFSET_X_MAX = 160f
+        const val POSITION_OFFSET_Y_MIN = -24f
+        const val POSITION_OFFSET_Y_MAX = 320f
         val ANIMATION_SPEEDS = listOf(0.75f, 1f, 1.25f)
         val DEFAULTS = IslandSettings()
     }
 }
+
+/**
+ * True when the capsule wraps the physical camera cutout. The hole is only physically at the top-centre
+ * of the display, so the hole fit applies there; any other placement uses the classic capsule.
+ */
+val IslandSettings.cameraHoleActive: Boolean
+    get() = cameraHoleEnabled && normalizedIslandOffsetXDp == 0f && normalizedIslandOffsetYDp == 0f
+
+/** True when the user hasn't moved the island away from its default top-centre position. */
+val IslandSettings.isDefaultPosition: Boolean
+    get() = normalizedIslandOffsetXDp == 0f &&
+        normalizedIslandOffsetYDp == 0f &&
+        islandTopOffsetDp == IslandSettings.DEFAULTS.islandTopOffsetDp
+
+/** Moves the island by [dxDp] / [dyDp] (movement arrows), clamped to the allowed displacement. */
+fun IslandSettings.nudgeIslandPosition(dxDp: Float, dyDp: Float): IslandSettings = copy(
+    islandOffsetXDp = (normalizedIslandOffsetXDp + dxDp)
+        .coerceIn(IslandSettings.POSITION_OFFSET_X_MIN, IslandSettings.POSITION_OFFSET_X_MAX),
+    islandOffsetYDp = (normalizedIslandOffsetYDp + dyDp)
+        .coerceIn(IslandSettings.POSITION_OFFSET_Y_MIN, IslandSettings.POSITION_OFFSET_Y_MAX),
+)
+
+/** Restores the island to top-centre with the default vertical offset and zero displacement. */
+fun IslandSettings.resetIslandPosition(): IslandSettings = copy(
+    islandOffsetXDp = 0f,
+    islandOffsetYDp = 0f,
+    islandTopOffsetDp = IslandSettings.DEFAULTS.islandTopOffsetDp,
+)
 
 fun animationSpeedLabel(speed: Float): String = when {
     speed < 0.9f -> "Lenta · ${speed}×"

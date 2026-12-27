@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -53,12 +54,15 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.withTimeoutOrNull
+import com.floatingisland.app.data.PillStyle
+import com.floatingisland.app.data.cameraHoleActive
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandPalette
 import com.floatingisland.core.machine.DismissTarget
@@ -116,6 +120,11 @@ fun IslandStage(
      */
     revealGeneration: Int = 0,
     claimReveal: (Int) -> Boolean = { false },
+    /**
+     * Compact overlay window: the window itself is already positioned on screen, so the stage always
+     * draws the capsule centred/top inside it instead of applying the user's screen anchors again.
+     */
+    ignoreAnchors: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -147,13 +156,19 @@ fun IslandStage(
     // is laid out on the two wings and expanded cards stay full-bleed from the top while only their
     // content is inset below the hole (no black strip).
     val settings = LocalIslandSettings.current
-    val holeEnabled = settings.cameraHoleEnabled
+    val glassStyle = settings.pillStyle == PillStyle.LiquidGlass
+    // The hole fit only applies at the physical cutout (top-centre); any other placement uses the classic capsule.
+    val holeEnabled = settings.cameraHoleActive
     val holeWidthDp = settings.normalizedCameraHoleWidthDp
     val holeHeightDp = settings.normalizedCameraHoleHeightDp
-    // Cards now start at the very top of the shell (no pill/hole-height inset): the content uses the
-    // full card from the top edge (each card keeps only its own small top padding) and every expanded
-    // card is 21 dp shorter than before (the old hole inset added 21 dp on top of the card height).
-    val cardTopInsetDp = 0f
+    // Free displacement from the top-centre position (movement arrows); compact window already positioned.
+    val stageOffsetXDp = if (ignoreAnchors) 0f else settings.normalizedIslandOffsetXDp
+    val stageOffsetYDp = if (ignoreAnchors) 0f else settings.normalizedIslandOffsetYDp
+    // Choosing a taller hole makes the compact capsule taller too (34 dp → up to 38 dp for a 30 dp hole).
+    val compactHeightDp = if (holeEnabled) IslandDimens.compactHeightWithHole(holeHeightDp) else IslandDimens.COMPACT_HEIGHT
+    val compactRadiusDp = compactHeightDp / 2f
+    // Expanded card content clears the hole: base card padding + this inset starts below the hole bottom.
+    val cardTopInsetDp = if (holeEnabled) IslandDimens.cardHoleTopInset(holeHeightDp) else 0f
     val compactWidthFor: (IslandItem) -> Float = { item ->
         if (holeEnabled) IslandDimens.compactWidthWithHole(item, holeWidthDp) else IslandDimens.compactWidth(item)
     }
@@ -234,6 +249,7 @@ fun IslandStage(
         is IslandState.Alert -> Color(s.alert.accent)
         else -> palette.primary
     }
+    val glassAccent: Color? = (state as? IslandState.Alert)?.alert?.let { Color(it.accent) }
 
     // Orchestrates the motion channels for every state change. Content payload updates (same visualKey) do not
     // restart it, so ticking timers or seek updates never interrupt an animation.
@@ -320,7 +336,12 @@ fun IslandStage(
                 secondary = palette.secondary,
                 tertiary = palette.tertiary,
                 modifier = Modifier.fillMaxSize(),
+                offsetXDp = stageOffsetXDp,
+                offsetYDp = stageOffsetYDp,
+                compactHeightDp = compactHeightDp,
+                compactRadiusDp = compactRadiusDp,
             )
+            // (effect follows the same offset as the stage shell)
         }
         Box(
             modifier = Modifier
@@ -347,11 +368,11 @@ fun IslandStage(
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = topMarginDp.dp),
-                contentAlignment = Alignment.TopCenter,
+            IslandPlacement(
+                topMarginPx = with(density) { topMarginDp.dp.toPx() },
+                offsetXPx = with(density) { stageOffsetXDp.dp.toPx() },
+                offsetYPx = with(density) { stageOffsetYDp.dp.toPx() },
+                modifier = Modifier.fillMaxSize(),
             ) {
                 val mode = when (state) {
                     is IslandState.Compact, is IslandState.Alert -> "pill"
@@ -362,7 +383,7 @@ fun IslandStage(
 
                 Box(
                     modifier = Modifier
-                        .shellSize(controller, expandedWidthDp)
+                        .shellSize(controller, expandedWidthDp, compactHeightDp)
                         .then(
                             if (!gesturesEnabled) Modifier else when (mode) {
                                 "pill" -> Modifier
@@ -443,7 +464,7 @@ fun IslandStage(
                         )
                         .graphicsLayer {
                             val travel = controller.effectiveRadiusTravel().coerceIn(0f, 1.02f)
-                            val radiusDp = lerp(IslandDimens.COMPACT_RADIUS, IslandDimens.EXPANDED_RADIUS, travel)
+                            val radiusDp = lerp(compactRadiusDp, IslandDimens.EXPANDED_RADIUS, travel)
                             shape = RoundedCornerShape(radiusDp.dp)
                             clip = true
                             val a = controller.appear.value.coerceIn(0f, 1f)
@@ -461,16 +482,42 @@ fun IslandStage(
                             }
                         }
                         .drawBehind {
-                            // Compact pill: flat dark-black background. Expanded card: the original capsule tone.
                             val t = controller.effectiveTravel().coerceIn(0f, 1f)
-                            drawRoundRect(color = lerpColor(IslandColors.CapsulePill, IslandColors.Capsule, t))
+                            if (glassStyle) {
+                                // Liquid Glass: translucent frosted body with theme caustics, sheen and alert glow.
+                                val radiusPx = lerp(
+                                    compactRadiusDp,
+                                    IslandDimens.EXPANDED_RADIUS,
+                                    controller.effectiveRadiusTravel().coerceIn(0f, 1f),
+                                ).dp.toPx()
+                                drawLiquidGlassBase(
+                                    rect = Rect(0f, 0f, size.width, size.height),
+                                    radiusPx = radiusPx,
+                                    palette = palette,
+                                    accent = glassAccent,
+                                )
+                            } else {
+                                // Compact pill: flat dark-black background. Expanded card: the original capsule tone.
+                                drawRoundRect(color = lerpColor(IslandColors.CapsulePill, IslandColors.Capsule, t))
+                            }
                         }
                         .drawWithContent {
                             drawContent()
                             val travel = controller.effectiveRadiusTravel().coerceIn(0f, 1f)
+                            val radiusPx = lerp(compactRadiusDp, IslandDimens.EXPANDED_RADIUS, travel).dp.toPx()
+                            if (glassStyle) {
+                                // Liquid Glass rim, gloss band, glints and lens light over the content.
+                                drawLiquidGlassOverlay(
+                                    rect = Rect(0f, 0f, size.width, size.height),
+                                    radiusPx = radiusPx,
+                                    travel = travel,
+                                    palette = palette,
+                                    accent = glassAccent,
+                                )
+                                return@drawWithContent
+                            }
                             // Small pills are mirror-black: no inner sheen, no reflective hairline.
                             if (travel <= 0.001f) return@drawWithContent
-                            val radiusPx = lerp(IslandDimens.COMPACT_RADIUS, IslandDimens.EXPANDED_RADIUS, travel).dp.toPx()
                             val stroke = 1.dp.toPx()
                             // inner top sheen: gives the expanded card a glass-like edge
                             drawRoundRect(
@@ -496,7 +543,7 @@ fun IslandStage(
                         val pillWidthDp = if (alert != null) alertWidthFor(alert.title) else compactWidthFor(pillItem)
                         Box(
                             modifier = Modifier
-                                .requiredSize(pillWidthDp.dp, IslandDimens.COMPACT_HEIGHT.dp)
+                                .requiredSize(pillWidthDp.dp, compactHeightDp.dp)
                                 .graphicsLayer {
                                     val p = controller.effectiveTravel()
                                     val fade = 1f - ramp(p, IslandMotionTokens.PILL_FADE_START, IslandMotionTokens.PILL_FADE_END)
@@ -558,6 +605,7 @@ fun IslandStage(
                         ChargingRing(
                             progress = ringProgress,
                             radiusTravel = { controller.effectiveRadiusTravel() },
+                            compactRadiusDp = compactRadiusDp,
                             modifier = Modifier.matchParentSize(),
                         )
                     }
@@ -580,7 +628,7 @@ fun IslandStage(
                     val stackWidthDp = expandedWidthDp - IslandDimens.STACK_INSET_H * 2f
                     Column(
                         modifier = Modifier
-                            .stackBelowCard(controller, stackWidthDp)
+                            .stackFade(controller, stackWidthDp)
                             .width(stackWidthDp.dp),
                         verticalArrangement = Arrangement.spacedBy(IslandDimens.STACK_GAP.dp),
                     ) {
@@ -694,7 +742,7 @@ private fun LockAlertShimmer(modifier: Modifier = Modifier) {
  * Sizes the black shell from the animated channels. Reads snapshot state inside the layout phase, so the
  * morph only triggers relayout + draw of the shell (never recomposition of the cards).
  */
-private fun Modifier.shellSize(controller: IslandStageController, expandedWidthDp: Float): Modifier =
+private fun Modifier.shellSize(controller: IslandStageController, expandedWidthDp: Float, compactHeightDp: Float): Modifier =
     this.layout { measurable, _ ->
         val travel = controller.effectiveTravel()
         // Safety clamp: the width may collapse slightly ahead of the height (lighter spring), never behind,
@@ -704,7 +752,7 @@ private fun Modifier.shellSize(controller: IslandStageController, expandedWidthD
         // The shell only wraps the active card; the stacked pills are separate widgets below it.
         val expandedH = controller.expandedHeight.value
         val width = lerp(compactW, expandedWidthDp, travelW).dp.roundToPx().coerceAtLeast(1)
-        val height = lerp(IslandDimens.COMPACT_HEIGHT, expandedH, travel).dp.roundToPx().coerceAtLeast(1)
+        val height = lerp(compactHeightDp, expandedH, travel).dp.roundToPx().coerceAtLeast(1)
         val placeable = measurable.measure(Constraints.fixed(width, height))
         layout(width, height) {
             placeable.place(0, 0)
@@ -712,11 +760,10 @@ private fun Modifier.shellSize(controller: IslandStageController, expandedWidthD
     }
 
 /**
- * Places the stacked-pill column below the live bottom of the active card. The column is a sibling of the
- * card shell (not inside it), so each queued pill keeps its own rounded background with real gaps between
- * widgets. It fades/slides in with the expand travel and reports zero height so it never shifts layout.
+ * Stacked-pill column: fades/slides in with the expand travel and reports its real height so the
+ * placement layout can put it below the active card (or above it when the island sits at the bottom).
  */
-private fun Modifier.stackBelowCard(controller: IslandStageController, stackWidthDp: Float): Modifier =
+private fun Modifier.stackFade(controller: IslandStageController, stackWidthDp: Float): Modifier =
     this.layout { measurable, _ ->
         val travel = controller.effectiveTravel()
         val alpha = ramp(travel, 0.60f, 0.95f).coerceIn(0f, 1f)
@@ -725,13 +772,48 @@ private fun Modifier.stackBelowCard(controller: IslandStageController, stackWidt
             return@layout layout(widthPx, 0) { }
         }
         val placeable = measurable.measure(Constraints.fixedWidth(widthPx))
-        val cardBottomPx = lerp(IslandDimens.COMPACT_HEIGHT, controller.expandedHeight.value, travel).dp.toPx()
-        val gapPx = IslandDimens.STACK_TOP_GAP.dp.toPx()
-        val slidePx = (1f - alpha) * 16.dp.toPx()
-        val y = (cardBottomPx + gapPx + slidePx).roundToInt()
-        layout(widthPx, 0) {
-            placeable.placeWithLayer(0, y) {
+        layout(placeable.width, placeable.height) {
+            placeable.placeWithLayer(0, 0) {
                 this.alpha = alpha
+                translationY = (1f - alpha) * 10.dp.toPx()
             }
         }
     }
+
+/**
+ * Places the shell at the user's chosen screen anchor (left/centre/right, top/middle/bottom) and puts
+ * the stacked-pill column below the card (above it for the bottom anchor). The shell is measured with
+ * loose constraints because its own layout modifier sizes it from the live animated channels, so the
+ * placement follows the morph frame by frame with no recomposition.
+ */
+@Composable
+private fun IslandPlacement(
+    topMarginPx: Float,
+    offsetXPx: Float,
+    offsetYPx: Float,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val parentW = constraints.maxWidth.coerceAtLeast(0)
+        val parentH = constraints.maxHeight.coerceAtLeast(0)
+        val loose = Constraints(maxWidth = parentW, maxHeight = parentH)
+        val placeables = measurables.map { it.measure(loose) }
+        layout(parentW, parentH) {
+            val shell = placeables.firstOrNull() ?: return@layout
+            // Default top-centre position + the free displacement from the movement arrows.
+            val x = ((parentW - shell.width) / 2f + offsetXPx).roundToInt()
+            val y = (topMarginPx + offsetYPx).roundToInt()
+            shell.place(x, y)
+            val stack = placeables.getOrNull(1)
+            if (stack != null && stack.height > 0) {
+                val gap = IslandDimens.STACK_TOP_GAP.dp.roundToPx()
+                val stackX = (x + (shell.width - stack.width) / 2).coerceIn(0, (parentW - stack.width).coerceAtLeast(0))
+                val below = y + shell.height + gap
+                val above = y - stack.height - gap
+                val stackY = if (below + stack.height <= parentH) below else if (above >= 0) above else below
+                stack.place(stackX, stackY)
+            }
+        }
+    }
+}

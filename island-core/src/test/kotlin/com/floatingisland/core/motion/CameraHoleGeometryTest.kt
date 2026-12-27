@@ -53,8 +53,23 @@ class CameraHoleGeometryTest {
         assertEquals(3f, IslandDimens.CAMERA_HOLE_EDGE_PAD, 0f)
         assertEquals(29f, IslandDimens.CAMERA_HOLE_WING_WIDTH, 0f)
         assertEquals(2f, IslandDimens.CAMERA_HOLE_CLEARANCE, 0f)
-        // A hole at the maximum height still fits inside the 34 dp capsule with 2 dp margins per side.
-        assertTrue(IslandDimens.CAMERA_HOLE_MAX_HEIGHT + 4f <= IslandDimens.COMPACT_HEIGHT)
+        // R45: a taller hole makes the capsule taller so the hole always keeps vertical padding.
+        assertEquals(34f, IslandDimens.compactHeightWithHole(10f), 0f)
+        assertEquals(34f, IslandDimens.compactHeightWithHole(22f), 0f)
+        assertEquals(38f, IslandDimens.compactHeightWithHole(30f), 0f)
+        assertEquals(19f, IslandDimens.compactRadiusWithHole(30f), 0f)
+        assertEquals(17f, IslandDimens.holeCenterInCapsule(22f), 0f)
+        assertEquals(19f, IslandDimens.holeCenterInCapsule(30f), 0f)
+        assertTrue(
+            IslandDimens.compactHeightWithHole(IslandDimens.CAMERA_HOLE_MAX_HEIGHT) >=
+                IslandDimens.CAMERA_HOLE_MAX_HEIGHT + 2f * IslandDimens.CAMERA_HOLE_VERTICAL_PAD,
+        )
+        // Out-of-range heights clamp before sizing the capsule.
+        assertEquals(
+            IslandDimens.compactHeightWithHole(30f),
+            IslandDimens.compactHeightWithHole(99f),
+            0f,
+        )
         assertEquals(10f, IslandDimens.clampHoleWidth(2f), 0f)
         assertEquals(48f, IslandDimens.clampHoleWidth(99f), 0f)
         assertEquals(10f, IslandDimens.clampHoleHeight(-5f), 0f)
@@ -184,13 +199,15 @@ class CameraHoleGeometryTest {
     fun `full-bleed card top inset keeps content below the hole at every calibrated height`() {
         for (hole in listOf(10f, 22f, 30f)) {
             val inset = IslandDimens.cardHoleTopInset(hole)
-            val holeBottom = IslandDimens.CAMERA_HOLE_TOP + hole / 2f
+            val holeBottom = IslandDimens.holeCenterInCapsule(hole) + hole / 2f
             val contentTop = IslandDimens.CAMERA_HOLE_CARD_BASE_PAD + inset
             assertEquals(holeBottom + IslandDimens.CAMERA_HOLE_CARD_GAP, contentTop, 0.001f)
             assertTrue(contentTop > holeBottom)
         }
         // Default 22 dp hole: 17 + 11 + 6 − 13 = 21 dp inset (content starts at 34 dp from the shell top).
         assertEquals(21f, IslandDimens.cardHoleTopInset(22f), 0f)
+        // 30 dp hole → 38 dp capsule, hole centre 19: 19 + 15 + 6 − 13 = 27 dp inset.
+        assertEquals(27f, IslandDimens.cardHoleTopInset(30f), 0f)
         // Out-of-range heights clamp.
         assertEquals(IslandDimens.cardHoleTopInset(30f), IslandDimens.cardHoleTopInset(99f), 0f)
         // The card fills the whole shell from the top: expanded height = base card height + inset.

@@ -145,6 +145,9 @@ data class FlashlightItem(
     override val kind: IslandKind get() = IslandKind.Flashlight
 }
 
+/** Chat apps with a known brand glyph (drawn by default on their message/call pills). */
+enum class ChatBrand { WhatsApp, Telegram }
+
 data class NotificationItem(
     override val key: String = "notification:cat",
     val appLabel: String = "Messages",
@@ -159,6 +162,8 @@ data class NotificationItem(
      * (simulated "Reply" / "Mark as read"); non-empty = rendered as real action pills.
      */
     val actions: List<NotificationAction> = emptyList(),
+    /** WhatsApp / Telegram identity: their brand logo replaces the sender initial in pill and card. */
+    val brand: ChatBrand? = null,
 ) : IslandItem {
     override val kind: IslandKind get() = IslandKind.Notification
 }
@@ -337,6 +342,8 @@ data class IslandAlert(
      * alert for the state machine: its hold timer restarts and the padlock, tick and entrance effect replay.
      */
     val serial: Long = 0L,
+    /** WhatsApp / Telegram identity so their message pulse shows the brand logo instead of a plain chat glyph. */
+    val brand: ChatBrand? = null,
 ) {
     /** Stable identity of the pulse content (status pulses have no title, so icon + state identify them). */
     val contentKey: String
