@@ -1251,3 +1251,23 @@ Wi‑Fi on, avión off).
 - **Tests/builds:** 195 unitarios OK; 82 goldens OK; release 1.3.3 (versionCode 10): `releases/luma-1.3.3.apk`
   (1 669 163 B, v2 + zipalign OK, SHA-256 `1ccfaeabc622763f6f461072aa42f1a2358365b61cb3931473dd965ce818c674`), mapping gz,
   notas, README y `workflow_state.md`; tag/release `v1.3.3`.
+
+## Ronda 53 - Ronda 49: Liquid Glass real con desenfoque de fondo y tarjetas de cristal (release 1.3.4)
+
+- **Blur real:** `IslandOverlaySession.buildLayoutParams` añade `setBlurBehindRadius(24dp compacta / 36dp tarjeta)` +
+  `FLAG_BLUR_BEHIND` en API 31+ si `isCrossWindowBlurEnabled`; `showMainWindow(force)` refresca la ventana fullscreen al
+  cambiar de estilo; el diálogo de Ajustes aplica `window.setBackgroundBlurRadius(30dp)` en Liquid Glass. Scrim del 26 %
+  al expandir tarjeta en `IslandStage`.
+- **Cristal rediseñado (`LiquidGlass.kt`):** base escarchada clara y neutra (blanco azulado → gris azulado, alfa
+  0,28–0,44), reflejos de tema muy suaves, brillo lechoso, velo central, sombra interior, cáusticas blancas y gotas;
+  borde blanco nítido de 1,4 dp con halo exterior, doble línea de refracción, destellos y luz inferior casi blanca.
+  Goldens `glass_pill_idle/music` y `glass_alert_message_whatsapp` re-grabados y 82 goldens verificados.
+- **Tarjetas en cristal:** `LocalCardGlassAlpha` (1 normal, 0,34 en Liquid Glass) en `IslandCardContent`; los 16 fondos
+  primarios de tarjeta (`IslandCards.kt` / `IslandCardsExtra.kt`, incluido Call con `backdrop` e Idle con
+  `palette.gradient`) multiplican su alfa para dejar ver el cristal/desenfoque de detrás; el marco de cristal se dibuja
+  encima del contenido en `IslandStage`. En Normal todo sigue opaco (goldens sin cambios).
+- **Nota:** los dos casos golden nuevos de tarjeta de cristal se retiraron porque el host del emulador (qemu) se cerraba
+  al renderizarlos; el resto de goldens (82) y los 195 tests unitarios pasan.
+- **Release 1.3.4** (versionCode 11): `releases/luma-1.3.4.apk` (1 685 547 B, v2 + zipalign OK, SHA-256
+  `6f6110b62746425e1a3e48e7438c68d271b3b5b72bfaca25adf8981c4eb5ac7f`), mapping gz, notas, README y
+  `workflow_state.md`; tag/release `v1.3.4`.

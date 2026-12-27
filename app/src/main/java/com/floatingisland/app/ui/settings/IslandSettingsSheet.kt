@@ -58,12 +58,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.floatingisland.app.data.AccentPalette
 import com.floatingisland.app.data.EntranceEffect
 import com.floatingisland.app.data.IconEditTarget
@@ -118,6 +120,20 @@ fun IslandSettingsSheet(
     DisposableEffect(Unit) {
         OverlayState.setHolePreviewVisible(true)
         onDispose { OverlayState.setHolePreviewVisible(false) }
+    }
+
+    // Liquid Glass: real backdrop blur behind the settings dialog too (Android 12+).
+    val dialogView = LocalView.current
+    DisposableEffect(settings.pillStyle) {
+        val window = (dialogView.parent as? DialogWindowProvider)?.window
+        if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val density = dialogView.resources.displayMetrics.density
+            val radiusPx = if (settings.pillStyle == PillStyle.LiquidGlass) (30f * density).toInt() else 0
+            runCatching { window.setBackgroundBlurRadius(radiusPx) }
+            onDispose { runCatching { window.setBackgroundBlurRadius(0) } }
+        } else {
+            onDispose { }
+        }
     }
 
     // Custom full-height sheet instead of ModalBottomSheet: its swipe-to-dismiss used to compete with

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -362,6 +363,7 @@ fun IslandStage(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
+                        .then(if (glassStyle) Modifier.background(Color.Black.copy(alpha = 0.26f)) else Modifier)
                         .pointerInput(Unit) {
                             detectTapGestures(onTap = { onIntent(IslandIntent.Collapse) })
                         }

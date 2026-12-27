@@ -75,11 +75,12 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun BarcodeCard(item: BarcodeItem, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     Box(
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF101218), Color(0xFF07080B))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF101218), Color(0xFF07080B)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(IslandColors.Mint.copy(alpha = 0.14f), Color.Transparent),
@@ -172,13 +173,14 @@ internal fun BarcodeCard(item: BarcodeItem, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun NotesCard(item: NotesItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val ink = Color(0xFF10231A)
     val green = Color(0xFF1E6B45)
     Box(
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF0D1A14), Color(0xFF070C0A))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0D1A14), Color(0xFF070C0A)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(IslandColors.Mint.copy(alpha = 0.16f), Color.Transparent),
@@ -283,6 +285,7 @@ private fun NoteRow(
 
 @Composable
 internal fun NavigationCard(item: NavigationItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val animatedProgress by animateFloatAsState(
         targetValue = item.safeProgress,
         animationSpec = spring(dampingRatio = 0.9f, stiffness = 160f),
@@ -292,7 +295,7 @@ internal fun NavigationCard(item: NavigationItem, callbacks: IslandCallbacks, mo
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1D2E), Color(0xFF060D15))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1D2E), Color(0xFF060D15)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(IslandColors.Sky.copy(alpha = 0.22f), Color.Transparent),
@@ -411,6 +414,7 @@ internal fun NavigationCard(item: NavigationItem, callbacks: IslandCallbacks, mo
 
 @Composable
 internal fun AppSearchCard(item: AppSearchItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val transition = rememberInfiniteTransition(label = "searchCursor")
     val cursorAlpha by transition.animateFloat(
         initialValue = 0.15f,
@@ -422,7 +426,7 @@ internal fun AppSearchCard(item: AppSearchItem, callbacks: IslandCallbacks, modi
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF11121C), Color(0xFF07070C))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF11121C), Color(0xFF07070C)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(IslandColors.Violet.copy(alpha = 0.16f), Color.Transparent),

@@ -66,6 +66,7 @@
 | R46 | **Liquid Glass más cristalino** (translúcido ~0,4, cáusticas/gotas/halo/borde luminoso, +luminancia); **movimiento arreglado** (params de ventana compacta siempre reconstruidos + vista previa sigue las flechas); **tic individual por píldora** (`TickSlot`/`TickStyle` en DataStore, fuera de Ajustes → Iconos); **logos WhatsApp/Telegram en filas de Inicio**; **hoja de Ajustes con diálogo propio** que no se cierra al hacer scroll | **Hecho** (ronda 46; verificado: ventana compacta x 360→414 px con X +18 dp, goldens 82 y 195 tests; release 1.3.1) |
 | R47 | **Selectores en carrusel horizontal:** `ChoiceCarousel` sustituye `FlowRow` en ticks (dibujo/cuadro/color), iconos, colores, estilos de píldora, animaciones de entrada, paletas y resto de selectores de Ajustes/Inicio/editor por píldora para ahorrar espacio | **Hecho** (ronda 47; builds y 195 tests OK; release 1.3.2) |
 | R48 | **Logo WhatsApp corregido** (`evenOdd`); **defaults solo esenciales** (píldoras/avisos/estados y categorías de notificación independientes); **tarjetas centradas** al desplazar la píldora (`offset × (1−travel)`); **el hueco de cámara sigue a la píldora** al moverla (sigue activo para cámaras en otras posiciones del dispositivo) | **Hecho** (ronda 48; 195 tests, 82 goldens; release 1.3.3) |
+| R49 | **Liquid Glass real estilo iPhone/Astro:** blur de fondo de ventana (API 31+), cristal claro y neutro con borde blanco/halo/refracción/gotas, scrim al abrir tarjeta y **tarjetas translúcidas** (16 tarjetas con arte al 34 % + marco de cristal) | **Hecho** (ronda 49; 195 tests, 82 goldens; release 1.3.4) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2799,3 +2800,25 @@ opciones de iconos para la mayoría que sea posible.»
 - [x] Tarjetas siempre centradas aunque la píldora esté desplazada.
 - [x] El hueco de cámara se conserva y acompaña a la píldora al moverla (para cámaras en cualquier posición).
 - [x] 195 tests + 82 goldens + release 1.3.3 publicada y docs actualizadas.
+
+## Ronda 49: Liquid Glass real con blur de fondo y tarjetas de cristal (cerrado, release 1.3.4)
+
+### Pedido del usuario
+> «El liquid glass tema que has creado es un prototipo, no es liquid glass estilo iPhone o Astro que desea, quiero que sea
+> más liquid glass real. También esto se aplicará a las tarjetas cards de las píldoras, crea un buen diseño para ello,
+> pero bien hecho» + captura de referencia del centro de control (cristal gris claro translúcido, blur fuerte, borde blanco).
+
+### Evidencia
+- **Blur real:** `setBlurBehindRadius` + `FLAG_BLUR_BEHIND` en ventanas compacta/fullscreen (24/36 dp) y
+  `DialogWindowProvider.window.setBackgroundBlurRadius(30 dp)` en la hoja de Ajustes (API 31+ con blur entre ventanas).
+- **Cristal:** `LiquidGlass.kt` rediseñado a cristal claro/neutro translúcido con borde blanco nítido, halo, doble
+  refracción, brillo lechoso, gotas y luz inferior; goldens `glass_*` re-grabados; 82 goldens OK.
+- **Tarjetas:** `LocalCardGlassAlpha` 0.34 en Liquid Glass aplicado a los fondos de las 16 tarjetas (Call/Idle/Extras
+  incluidos) + marco de cristal encima; scrim 26 % al expandir.
+- **Tests/builds:** 195 unitarios OK; release 1.3.4 (versionCode 11), SHA-256
+  `6f6110b62746425e1a3e48e7438c68d271b3b5b72bfaca25adf8981c4eb5ac7f`, publicada en GitHub (`v1.3.4`).
+
+### Definición de Done (R49) — todas las casillas cumplidas
+- [x] Liquid Glass real con desenfoque de fondo (blur de ventana) y cristal claro estilo iPhone/Astro.
+- [x] Aplicado también a las tarjetas con diseño translúcido y marco de cristal, sin afectar al modo Normal.
+- [x] 195 tests + 82 goldens + release 1.3.4 publicada; docs actualizadas.

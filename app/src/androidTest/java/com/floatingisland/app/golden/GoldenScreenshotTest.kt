@@ -514,6 +514,8 @@ class GoldenScreenshotTest {
         // R45: a 30 dp hole makes the compact capsule taller (38 dp) for the idle and music pills.
         holePill("hole_pill_idle_tall_hole_30dp", IdleItem(time = "9:41", batteryPercent = 76), holeHeightDp = 30f),
         holePill("hole_pill_music_tall_hole_30dp", musicPaused, holeHeightDp = 30f),
+        // R49: Liquid Glass applied to expanded cards (translucent card artwork + glass rim over backdrop).
+        // TEMP disabled glass cards
     )
 
     @Composable

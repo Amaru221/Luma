@@ -107,6 +107,7 @@ import com.floatingisland.app.events.WeatherTone
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
+import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AppSearchItem
@@ -141,6 +142,9 @@ import kotlin.math.sin
  */
 internal val LocalCardTopInset = compositionLocalOf { 0.dp }
 
+/** Card background opacity: 1 in Normal (opaque artwork), ~0.34 in Liquid Glass so the glass shows through. */
+internal val LocalCardGlassAlpha = compositionLocalOf { 1f }
+
 /** Expanded card dispatcher. Cards are laid out at the final expanded size; the stage clips them while morphing. */
 @Composable
 fun IslandCardContent(
@@ -149,7 +153,11 @@ fun IslandCardContent(
     modifier: Modifier = Modifier,
     topInsetDp: Float = 0f,
 ) {
-    CompositionLocalProvider(LocalCardTopInset provides topInsetDp.dp) {
+    val glassAlpha = if (LocalIslandSettings.current.pillStyle == PillStyle.LiquidGlass) 0.34f else 1f
+    CompositionLocalProvider(
+        LocalCardTopInset provides topInsetDp.dp,
+        LocalCardGlassAlpha provides glassAlpha,
+    ) {
         when (item) {
             is CallItem -> CallCard(item, callbacks, modifier)
             is TailscaleItem -> TailscaleCard(item, callbacks, modifier)
@@ -185,6 +193,7 @@ private val Tabular = TextStyle(fontFeatureSettings = "tnum")
 /** Expanded phone / WhatsApp call card: caller, live timer and answer / hang up / mute controls. */
 @Composable
 private fun CallCard(item: CallItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val ringing = item.state == CallState.Ringing
     val voip = item.origin != CallOrigin.Phone
     val accent = when (item.origin) {
@@ -207,7 +216,7 @@ private fun CallCard(item: CallItem, callbacks: IslandCallbacks, modifier: Modif
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(backdrop))
+                drawRect(Brush.verticalGradient(backdrop.map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(accent.copy(alpha = 0.22f), Color.Transparent),
@@ -374,6 +383,7 @@ private fun CallActionButton(
 /** Tailscale control card: live VPN state + Connect / Disconnect (Tailscale automation broadcast) + Open app. */
 @Composable
 private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val on = item.connected
     val tsSettings = LocalIslandSettings.current
     val tsOption = tsSettings.iconOptionId(IconSlot.Tailscale)
@@ -399,7 +409,7 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1712), Color(0xFF070A09))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1712), Color(0xFF070A09)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(accent.copy(alpha = if (on) 0.18f else 0.10f), Color.Transparent),
@@ -560,13 +570,14 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
 
 @Composable
 private fun MusicCard(item: MusicItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val accent = Color(item.accent)
     val accentSecondary = Color(item.accentSecondary)
     Box(
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF21141A), Color(0xFF0A090C))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF21141A), Color(0xFF0A090C)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(accentSecondary.copy(alpha = 0.58f), Color.Transparent),
@@ -713,6 +724,7 @@ private fun MusicCard(item: MusicItem, callbacks: IslandCallbacks, modifier: Mod
 
 @Composable
 private fun ChargingCard(item: ChargingItem, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val transition = rememberInfiniteTransition(label = "chargingHills")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -736,7 +748,7 @@ private fun ChargingCard(item: ChargingItem, modifier: Modifier = Modifier) {
             .drawBehind {
                 val w = size.width
                 val h = size.height
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1B13), Color(0xFF07120C))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1B13), Color(0xFF07120C)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(Color(0xFF8CE07F).copy(alpha = 0.30f), Color.Transparent),
@@ -963,6 +975,7 @@ private fun ChargingStat(
 
 @Composable
 private fun FlashlightCard(item: FlashlightItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val on = item.isOn
     val brightness = item.brightness.coerceIn(0f, 1f)
     val glow by animateFloatAsState(if (on) 1f else 0f, tween(320), label = "torchGlow")
@@ -974,7 +987,7 @@ private fun FlashlightCard(item: FlashlightItem, callbacks: IslandCallbacks, mod
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF16120C), Color(0xFF070605))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF16120C), Color(0xFF070605)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(Color(0xFFFFB74D).copy(alpha = 0.20f * glow), Color.Transparent),
@@ -1085,6 +1098,7 @@ private fun FlashlightCard(item: FlashlightItem, callbacks: IslandCallbacks, mod
 
 @Composable
 private fun NotificationCard(item: NotificationItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     var replied by remember(item.key) { mutableStateOf(false) }
     val accent = Color(item.accent)
     val brand = item.brand
@@ -1093,7 +1107,7 @@ private fun NotificationCard(item: NotificationItem, callbacks: IslandCallbacks,
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF101512), Color(0xFF070908))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF101512), Color(0xFF070908)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(accent.copy(alpha = 0.18f), Color.Transparent),
@@ -1239,6 +1253,7 @@ private fun NotificationPillButton(
 
 @Composable
 private fun RecordingCard(item: RecordingItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val paused = item.isPaused
     val transition = rememberInfiniteTransition(label = "recPulse")
     val pulse by transition.animateFloat(
@@ -1251,7 +1266,7 @@ private fun RecordingCard(item: RecordingItem, callbacks: IslandCallbacks, modif
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF1B0E11), Color(0xFF090607))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF1B0E11), Color(0xFF090607)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(IslandColors.Red.copy(alpha = 0.22f), Color.Transparent),
@@ -1403,6 +1418,7 @@ private fun lerpColor(a: Color, b: Color, t: Float): Color = Color(
 
 @Composable
 private fun TimerCard(item: TimerItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val progress = item.progress
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
@@ -1413,7 +1429,7 @@ private fun TimerCard(item: TimerItem, callbacks: IslandCallbacks, modifier: Mod
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF0E1426), Color(0xFF070A14))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0E1426), Color(0xFF070A14)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(IslandColors.Blue.copy(alpha = 0.20f), Color.Transparent),
@@ -1574,6 +1590,7 @@ private fun quickControlSlot(id: String): IconSlot? = when (id) {
 
 @Composable
 private fun QuickControlsCard(item: QuickControlsItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val activeCount = QUICK_CONTROLS.count { it.id in item.activeToggles }
     // Resolve the customizable tiles with the user's icon glyph + colour (Dark stays as designed).
     val qcSettings = LocalIslandSettings.current
@@ -1588,7 +1605,7 @@ private fun QuickControlsCard(item: QuickControlsItem, callbacks: IslandCallback
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF11131B), Color(0xFF06070B))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF11131B), Color(0xFF06070B)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(IslandColors.Mint.copy(alpha = 0.14f), Color.Transparent),
@@ -1706,6 +1723,7 @@ private fun QuickControlTile(
 
 @Composable
 private fun VolumeCard(item: VolumeItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val level = item.level.coerceIn(0f, 1f)
     val muted = item.muted || level <= 0.001f
     val amplitude by animateFloatAsState(
@@ -1717,7 +1735,7 @@ private fun VolumeCard(item: VolumeItem, callbacks: IslandCallbacks, modifier: M
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF111324), Color(0xFF07070F))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF111324), Color(0xFF07070F)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(IslandColors.Sky.copy(alpha = 0.18f), Color.Transparent),
@@ -1813,6 +1831,7 @@ private fun VolumeCard(item: VolumeItem, callbacks: IslandCallbacks, modifier: M
 
 @Composable
 private fun TransferCard(item: TransferItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val progress = item.safeProgress
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
@@ -1829,7 +1848,7 @@ private fun TransferCard(item: TransferItem, callbacks: IslandCallbacks, modifie
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1714), Color(0xFF060B09))))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1714), Color(0xFF060B09)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
                         colors = listOf(IslandColors.Mint.copy(alpha = 0.16f), Color.Transparent),
@@ -1947,6 +1966,7 @@ private fun TransferCard(item: TransferItem, callbacks: IslandCallbacks, modifie
 
 @Composable
 private fun IdleCard(item: IdleItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
     val style = com.floatingisland.app.ui.theme.LocalIslandSettings.current.idleWidget
     val showClock = style != com.floatingisland.app.data.IdleWidgetStyle.Weather
     val showWeather = style != com.floatingisland.app.data.IdleWidgetStyle.Clock
@@ -1961,7 +1981,7 @@ private fun IdleCard(item: IdleItem, callbacks: IslandCallbacks, modifier: Modif
                 val h = size.height
                 drawRect(
                     Brush.linearGradient(
-                        colors = palette.gradient,
+                        colors = palette.gradient.map { it.copy(alpha = it.alpha * glassBgAlpha) },
                         start = Offset(0f, 0f),
                         end = Offset(w, h),
                     )

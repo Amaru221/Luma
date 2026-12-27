@@ -729,6 +729,8 @@ class IslandOverlaySession(
             if (compactAttached) {
                 compactView?.let { view -> runCatching { windowManager.updateViewLayout(view, params) } }
             }
+            // Refresh the fullscreen window too so enabling/disabling Liquid Glass updates its backdrop blur.
+            if (windowAttached && mainMode != MainMode.Hidden) showMainWindow(mainMode, force = true)
         }
     }
 
@@ -1565,7 +1567,7 @@ class IslandOverlaySession(
         }
     }
 
-    private fun showMainWindow(mode: MainMode) {
+    private fun showMainWindow(mode: MainMode, force: Boolean = false) {
         val view = composeView ?: return
         val visible = mode != MainMode.Hidden
         val params = buildLayoutParams(WindowMode.Fullscreen).apply {
@@ -1588,7 +1590,7 @@ class IslandOverlaySession(
                 }
                 .onFailure { Log.w(TAG, "addView failed", it) }
         } else {
-            if (mainMode != mode) {
+            if (force || mainMode != mode) {
                 view.visibility = if (visible) View.VISIBLE else View.INVISIBLE
                 runCatching { windowManager.updateViewLayout(view, params) }
                     .onFailure { Log.w(TAG, "updateViewLayout (main mode) failed", it) }
@@ -1718,6 +1720,16 @@ class IslandOverlaySession(
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            // Real backdrop blur behind the glass (Android 12+ when cross-window blur is available):
+            // iOS-style frosted see-through pill/card instead of a flat dark tint.
+            if (settings.pillStyle == PillStyle.LiquidGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val blurAvailable = runCatching { windowManager.isCrossWindowBlurEnabled }.getOrDefault(false)
+                if (blurAvailable) {
+                    val radiusDp = if (fullscreen) 36f else 24f
+                    setBlurBehindRadius(dp(radiusDp, density))
+                    this.flags = this.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                }
             }
         }
         return params

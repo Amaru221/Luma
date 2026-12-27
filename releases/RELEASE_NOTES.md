@@ -1,12 +1,38 @@
-# Luma 1.3.3 — Notas de la versión
+# Luma 1.3.4 — Notas de la versión
 
-**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 10 · **versionName:** 1.3.3
-**Archivo:** [`luma-1.3.3.apk`](luma-1.3.3.apk) (1 669 163 bytes · ~1,67 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
+**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 11 · **versionName:** 1.3.4
+**Archivo:** [`luma-1.3.4.apk`](luma-1.3.4.apk) (1 685 547 bytes · ~1,69 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
 **Requisitos:** Android 8.0+ (API 26) · **targetSdk:** 35 (Android 15)
 
-La **1.3.3** corrige el logo de WhatsApp, deja por defecto solo las píldoras/avisos esenciales, centra las
-tarjetas cuando la píldora está desplazada y mantiene el hueco de cámara al mover la píldora para encajarlo
-con la cámara frontal de cualquier dispositivo.
+La **1.3.4** rediseña **Liquid Glass** de verdad, al estilo del centro de control de iPhone/Astro: cristal
+claro y neutro con **desenfoque real del fondo** (blur de ventana en Android 12+), borde blanco nítido y
+brillo líquido, aplicado también a **todas las tarjetas** con fondos translúcidos.
+
+---
+
+## ✨ Novedades de la 1.3.4
+
+### 🫧 Liquid Glass real (estilo iPhone/Astro)
+- **Desenfoque real del fondo:** en Android 12+ (cuando el sistema tiene activado el blur entre ventanas)
+  las ventanas de la isla y el diálogo de Ajustes usan `setBlurBehindRadius` + `FLAG_BLUR_BEHIND`: la app
+  o el fondo de pantalla de detrás se ve **desenfocado** a través del cristal, como en el centro de control.
+- **Cristal claro y neutro:** capa base escarchada gris-blanco azulada mucho más transparente (alfa
+  ~0,28–0,44), reflejos muy sutiles del tema, brillo lechoso diagonal, velo central suave para que el texto
+  blanco se lea, sombra interior, cáusticas blancas y **gotas de luz**; se acabaron el fondo negro y los
+  colores fuertes de prototipo.
+- **Borde y refracción:** borde blanco nítido de 1,4 dp con **halo exterior**, doble línea interior de
+  refracción (oscura + luz reflejada), destellos especulares y luz inferior casi blanca con un toque del
+  acento.
+- **Al abrir una tarjeta** se añade un scrim oscuro suave (26 %) sobre el fondo desenfocado para que la
+  tarjeta destaque como un panel de cristal.
+
+### 🃏 Liquid Glass también en las tarjetas
+- En modo Liquid Glass, **las 16 tarjetas** (Música, Tiempo/Idle, Carga, Notificación, Llamada, Tailscale,
+  Linterna, Grabación, Timer, Controles, Volumen, Transferencia, QR, Notas, Navegación y Búsqueda) pasan a
+  tener **fondos translúcidos** (el arte oscuro de cada tarjeta se mezcla al ~34 % con el cristal y el
+  desenfoque de detrás), conservando los acentos y colores propios de cada tarjeta; el marco de cristal
+  (borde luminoso, brillo y refracción) se dibuja encima de todo el contenido.
+- En modo **Normal** las tarjetas mantienen exactamente su diseño opaco original (goldens intactos).
 
 ---
 
