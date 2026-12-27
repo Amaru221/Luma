@@ -38,6 +38,7 @@ import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.IslandSettings
 import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.data.TickGlyph
+import com.floatingisland.app.data.TickStyle
 import com.floatingisland.app.data.TickShape
 import com.floatingisland.app.ui.island.ChargingRing
 import com.floatingisland.app.ui.island.drawLiquidGlassBase
@@ -68,6 +69,7 @@ import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.TailscaleItem
+import com.floatingisland.core.model.TickSlot
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
 import com.floatingisland.core.motion.IslandDimens
@@ -158,6 +160,13 @@ class GoldenScreenshotTest {
         accent = 0xFF25D366,
         holdMs = 1_900L,
         brand = ChatBrand.WhatsApp,
+    )
+    private val telegramAlert = IslandAlert(
+        title = "Diego",
+        icon = AlertIcon.Message,
+        accent = 0xFF2AABEE,
+        holdMs = 1_900L,
+        brand = ChatBrand.Telegram,
     )
 
     /** Liquid Glass capsule over a colourful backdrop so translucency, caustics and rim light are visible. */
@@ -479,6 +488,25 @@ class GoldenScreenshotTest {
         holePill("hole_pill_notification_whatsapp", whatsappNotification),
         holePill("hole_pill_notification_telegram", telegramNotification),
         holeAlert("hole_alert_message_whatsapp", whatsappAlert),
+        // R46: independent tick per pill — WhatsApp and Telegram message pulses keep different ticks.
+        holeAlert(
+            "hole_alert_whatsapp_custom_tick",
+            whatsappAlert,
+            settings = defaultSettings.copy(
+                tickStyles = mapOf(
+                    TickSlot.WhatsAppMessages to TickStyle(TickGlyph.Sparkle, TickShape.Diamond, IconColorOption.Sky),
+                ),
+            ),
+        ),
+        holeAlert(
+            "hole_alert_telegram_custom_tick",
+            telegramAlert,
+            settings = defaultSettings.copy(
+                tickStyles = mapOf(
+                    TickSlot.TelegramMessages to TickStyle(TickGlyph.Heart, TickShape.RoundedSquare, IconColorOption.Pink),
+                ),
+            ),
+        ),
         // R44: Liquid Glass capsule finish (opt-in alternative to the mirror-black pill).
         glassPill("glass_pill_idle", IdleItem(time = "9:41", batteryPercent = 76)),
         glassPill("glass_pill_music", musicPaused),

@@ -1,14 +1,59 @@
-# Luma 1.3.0 — Notas de la versión
+# Luma 1.3.1 — Notas de la versión
 
-**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 7 · **versionName:** 1.3.0
-**Archivo:** [`luma-1.3.0.apk`](luma-1.3.0.apk) (1 714 463 bytes · ~1,71 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
+**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 8 · **versionName:** 1.3.1
+**Archivo:** [`luma-1.3.1.apk`](luma-1.3.1.apk) (1 669 139 bytes · ~1,67 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
 **Requisitos:** Android 8.0+ (API 26) · **targetSdk:** 35 (Android 15)
 
-Luma convierte el hueco de la cámara de tu móvil en una **isla dinámica**: una cápsula negra que flota
-por encima de cualquier app y se transforma en tarjetas vivas para música, carga, linterna,
-notificaciones, llamadas, clima o VPN. La **1.3.0** añade **iconos de WhatsApp y Telegram por defecto**,
-el acabado **Liquid Glass** opcional para la cápsula, **guía roja con aro blanco** del hueco de cámara,
-**cápsula más alta según el alto del hueco** y **flechas para mover la isla** con reinicio.
+La **1.3.1** pule la 1.3.0: **Liquid Glass** mucho más cristalino y luminoso (menos negro), las **flechas de
+movimiento** ya mueven de verdad la isla (también en la vista previa), el **tic derecho es individual de
+cada píldora** fuera de Ajustes → Iconos, los logos de **WhatsApp/Telegram** aparecen también en las filas
+de Inicio, y la hoja de **Apariencia, cámara y overlay** ya no se cierra al hacer scroll en el fondo.
+
+---
+
+## ✨ Novedades de la 1.3.1
+
+### 🫧 Liquid Glass refinado (menos negro, más cristal)
+- Cuerpo de cristal **mucho más translúcido** (alfa ~0,36–0,58) con escarcha azul hielo arriba y azul
+  profundo abajo, en lugar del fondo casi negro anterior: el fondo o la app de detrás tiñen el cristal.
+- **Cáusticas más brillantes** del tema (primario, secundario y terciario) y del acento del aviso, brillo
+  líquido lechoso diagonal, **blobs cáusticos** interiores y **gotas de luz** suspendidas.
+- **Borde luminoso** más rico (blanco → primario → blanco → terciario → secundario → blanco) con **halo
+  exterior**, doble línea de refracción interior, destellos especulares más largos y **luz de lente** en
+  el borde inferior. En la vista previa sobre fondo de colores la luminancia media del cristal sube de
+  ~110 a ~170/255 manteniendo un centro suave más oscuro para que el texto blanco siga leyéndose.
+
+### 🎯 Mover la isla: ahora sí se mueve
+- **Corregido el bug** por el que la isla quedaba fija: el overlay solo recalculaba la posición de la
+  ventana compacta si estaba visible/en primer plano; al mover la isla desde la hoja (con la app delante)
+  se reutilizaban los parámetros antiguos. Ahora los parámetros se reconstruyen siempre y se aplican al
+  volver a la pantalla de inicio.
+- La **píldora de vista previa de la hoja** también sigue a las flechas en directo (se desplaza con
+  `X · Y dp` y pasa a cápsula clásica sin hueco), así se ve el movimiento mientras se pulsa.
+- Verificado en emulador: con **X +18 dp** la ventana compacta pasa de `x=360` a `x=414` px sobre el
+  launcher. **Restablecer** devuelve `X +0 · Y +0` y la cápsula al centro-arriba con hueco.
+
+### 🖌️ Tic derecho individual de cada píldora
+- Cada píldora/aviso con tic tiene su **propio estilo independiente** (`TickSlot`: Carga, Carga completa,
+  Batería baja, Mensajes/Llamadas de WhatsApp, Mensajes/Llamadas de Telegram, Llamadas, Notificaciones,
+  Navegador, Navegación, Bloqueo, Volumen, Temporizador y los 13 avisos de estado), persistido en
+  DataStore (`tick_glyph_<Píldora>`, `tick_shape_<Píldora>`, `tick_color_<Píldora>`).
+- El editor de cada fila en Inicio cambia **solo el tic de esa píldora** (dibujo, cuadro y color); por
+  ejemplo el tic de WhatsApp y el de Telegram pueden ser distintos. Se mantiene compatibilidad con los
+  ajustes globales anteriores como valor por defecto.
+- **Eliminado «Editar tic derecho» de Ajustes → Iconos**: allí solo queda la explicación y «Otros iconos
+  (Demo/Lab)». Los avisos usan su tic propio según su ranura/marca.
+
+### 💬 Logos de WhatsApp y Telegram también en Inicio
+- Las filas **Mensajes de WhatsApp / Llamadas de WhatsApp** muestran el **logo de WhatsApp** y las de
+  **Telegram** el **logo de Telegram** por defecto (junto con el icono de la app en la píldora, tarjeta y
+  pulso que ya estaban). Si cambias el dibujo del icono «Mensaje»/«Llamada» o su color, se respeta.
+
+### 🪟 Hoja «Apariencia, cámara y overlay» sin cierres accidentales
+- Sustituido `ModalBottomSheet` por una **hoja a pantalla casi completa propia** dentro de un diálogo:
+  el gesto de arrastre para cerrarla competía con el scroll interno y a veces la cerraba al llegar al
+  fondo y hacer scroll hacia arriba. Ahora **solo** cierran la X, «Listo», tocar fuera (scrim) o Atrás;
+  el scroll nunca la cierra.
 
 ---
 

@@ -148,6 +148,20 @@ data class FlashlightItem(
 /** Chat apps with a known brand glyph (drawn by default on their message/call pills). */
 enum class ChatBrand { WhatsApp, Telegram }
 
+/**
+ * Independent right-hand tick owners: every pill / alert row customizes its own tick glyph, chip shape
+ * and colour (persisted per slot in DataStore), so e.g. the WhatsApp message tick and the Telegram
+ * message tick can look different.
+ */
+enum class TickSlot {
+    Charging, FullCharge, LowBattery,
+    WhatsAppMessages, TelegramMessages,
+    Calls, WhatsAppCalls, TelegramCalls,
+    Notifications, Browser, Navigation, LockPulse,
+    Volume, Timer,
+    Wifi, Headphones, Bluetooth, Airplane, Dnd, Location, Usb, Hotspot, Nfc, PowerSave, Silent, Vibrate, MobileData,
+}
+
 data class NotificationItem(
     override val key: String = "notification:cat",
     val appLabel: String = "Messages",
@@ -344,6 +358,7 @@ data class IslandAlert(
     val serial: Long = 0L,
     /** WhatsApp / Telegram identity so their message pulse shows the brand logo instead of a plain chat glyph. */
     val brand: ChatBrand? = null,
+    val tickSlot: TickSlot? = null,
 ) {
     /** Stable identity of the pulse content (status pulses have no title, so icon + state identify them). */
     val contentKey: String

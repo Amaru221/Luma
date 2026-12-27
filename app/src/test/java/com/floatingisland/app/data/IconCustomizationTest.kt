@@ -133,22 +133,55 @@ class IconCustomizationTest {
         }
         assertFalse(IconEditTarget().isValid)
         assertTrue(IconEditTarget(slot = IconSlot.Charging).isValid)
-        assertTrue(IconEditTarget(includeTick = true).isValid)
+        assertTrue(IconEditTarget(tickSlot = com.floatingisland.core.model.TickSlot.Charging).isValid)
     }
 
     @Test
-    fun `inline editor reset clears only the target slot and keeps tick`() {
-        val target = IconEditTarget(slot = IconSlot.Flashlight, includeTick = false)
+    fun `inline editor reset clears only the target slot and keeps its tick style`() {
+        val slot = IconSlot.Flashlight
+        val tickSlot = com.floatingisland.core.model.TickSlot.Charging
         val custom = IslandSettings.DEFAULTS.copy(
-            tickGlyph = TickGlyph.Star,
-            iconChoices = mapOf(IconSlot.Flashlight to "sun", IconSlot.Volume to "equalizer"),
-            iconColors = mapOf(IconSlot.Flashlight to IconColorOption.Amber),
+            iconChoices = mapOf(slot to "sun", IconSlot.Volume to "equalizer"),
+            iconColors = mapOf(slot to IconColorOption.Amber),
+            tickStyles = mapOf(tickSlot to TickStyle(TickGlyph.Star, TickShape.Diamond, IconColorOption.Teal)),
         )
-        val after = if (target.slot != null) custom.resetSlot(target.slot) else custom
-        assertEquals(IconSlot.Flashlight.defaultOption, after.iconOptionId(IconSlot.Flashlight))
-        assertEquals(IconColorOption.Auto, after.iconColorOption(IconSlot.Flashlight))
+        val after = custom.resetSlot(slot)
+        assertEquals(slot.defaultOption, after.iconOptionId(slot))
+        assertEquals(IconColorOption.Auto, after.iconColorOption(slot))
         assertTrue(after.isSlotCustomized(IconSlot.Volume))
-        assertEquals(TickGlyph.Star, after.tickGlyph)
+        assertEquals(TickGlyph.Star, after.tickStyleFor(tickSlot).glyph)
+    }
+
+    @Test
+    fun `tick styles are independent per pill and fall back to the default tick`() {
+        val wa = com.floatingisland.core.model.TickSlot.WhatsAppMessages
+        val tg = com.floatingisland.core.model.TickSlot.TelegramMessages
+        val charging = com.floatingisland.core.model.TickSlot.Charging
+        val custom = IslandSettings.DEFAULTS
+            .withTickStyle(wa, TickStyle(TickGlyph.Sparkle, TickShape.Diamond, IconColorOption.Sky))
+            .withTickStyle(tg, TickStyle(TickGlyph.Heart, TickShape.Circle, IconColorOption.Pink))
+        assertEquals(TickGlyph.Sparkle, custom.tickStyleFor(wa).glyph)
+        assertEquals(TickShape.Diamond, custom.tickStyleFor(wa).shape)
+        assertEquals(IconColorOption.Sky, custom.tickStyleFor(wa).color)
+        assertEquals(TickGlyph.Heart, custom.tickStyleFor(tg).glyph)
+        assertEquals(IconColorOption.Pink, custom.tickStyleFor(tg).color)
+        assertTrue(custom.isTickCustomized(wa))
+        assertFalse(custom.isTickCustomized(charging))
+        assertEquals(TickStyle(), custom.tickStyleFor(charging))
+        // Resetting one pill's tick leaves the others untouched.
+        val afterReset = custom.resetTick(wa)
+        assertEquals(TickStyle(), afterReset.tickStyleFor(wa))
+        assertEquals(TickGlyph.Heart, afterReset.tickStyleFor(tg).glyph)
+        // Setting a fully default style clears the override instead of storing it.
+        assertTrue(custom.withTickStyle(tg, TickStyle()).tickStyles.containsKey(tg).not())
+        // Alerts map to their own tick owner (brand distinguishes WhatsApp/Telegram messages and calls).
+        assertEquals(wa, tickSlotFor(com.floatingisland.core.model.IslandAlert("Lucía", com.floatingisland.core.model.AlertIcon.Message, 0xFF25D366, brand = com.floatingisland.core.model.ChatBrand.WhatsApp)))
+        assertEquals(tg, tickSlotFor(com.floatingisland.core.model.IslandAlert("Diego", com.floatingisland.core.model.AlertIcon.Message, 0xFF2AABEE, brand = com.floatingisland.core.model.ChatBrand.Telegram)))
+        assertEquals(charging, tickSlotFor(com.floatingisland.core.model.IslandAlert("Charger", com.floatingisland.core.model.AlertIcon.Bolt, 0xFFFFC26B)))
+        assertEquals(com.floatingisland.core.model.TickSlot.WhatsAppCalls, tickSlotFor(com.floatingisland.core.model.IslandAlert("Llamada", com.floatingisland.core.model.AlertIcon.Phone, 0xFF25D366, brand = com.floatingisland.core.model.ChatBrand.WhatsApp)))
+        assertEquals(com.floatingisland.core.model.TickSlot.Calls, tickSlotFor(com.floatingisland.core.model.IslandAlert("Llamada", com.floatingisland.core.model.AlertIcon.Phone, 0xFF66E09A)))
+        // resetIconCustomization clears per-pill ticks too.
+        assertTrue(custom.resetIconCustomization().tickStyles.isEmpty())
     }
 
     @Test

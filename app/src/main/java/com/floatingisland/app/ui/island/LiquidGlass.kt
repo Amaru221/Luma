@@ -51,7 +51,11 @@ internal object LiquidGlass {
 
 private fun lerpF(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 
-/** Frosted glass body, theme caustics and liquid sheen filling [rect] (call inside a clip or with [clipPath]). */
+/**
+ * Clear frosted glass body, theme caustics, milky sheen and liquid droplets filling [rect]. The glass is
+ * deliberately translucent (alpha ~0.40–0.58) with bright icy highlights, so the app or wallpaper behind
+ * visibly tints it instead of looking like a solid black pill; a soft dark centre keeps white text legible.
+ */
 internal fun DrawScope.drawLiquidGlassBase(
     rect: Rect,
     radiusPx: Float,
@@ -63,13 +67,14 @@ internal fun DrawScope.drawLiquidGlassBase(
     if (w <= 0f || h <= 0f) return
     val corner = CornerRadius(radiusPx, radiusPx)
 
-    // 1. Frosted dark glass body (slightly translucent so the backdrop tints it).
+    // 1. Clear frosted glass: icy blue frost on top fading to translucent deep blue (never flat black).
     drawRoundRect(
         brush = Brush.verticalGradient(
             colors = listOf(
-                LiquidGlass.Top.copy(alpha = 0.90f),
-                LiquidGlass.Mid.copy(alpha = 0.85f),
-                LiquidGlass.Bottom.copy(alpha = 0.91f),
+                Color(0xFFC4DBFF).copy(alpha = 0.58f),
+                Color(0xFF7098DB).copy(alpha = 0.42f),
+                Color(0xFF243C66).copy(alpha = 0.36f),
+                Color(0xFF0A1428).copy(alpha = 0.52f),
             ),
             startY = rect.top,
             endY = rect.bottom,
@@ -79,16 +84,16 @@ internal fun DrawScope.drawLiquidGlassBase(
         cornerRadius = corner,
     )
 
-    // 2. Theme-coloured caustics: cool light top-left, warm light bottom-right.
+    // 2. Theme-coloured caustics: cool light top-left, warm light bottom-right, alert accent in the middle.
     drawRoundRect(
         brush = Brush.radialGradient(
             colors = listOf(
-                palette.primary.copy(alpha = 0.30f),
-                palette.primary.copy(alpha = 0.09f),
+                palette.primary.copy(alpha = 0.50f),
+                palette.primary.copy(alpha = 0.16f),
                 Color.Transparent,
             ),
-            center = Offset(rect.left + w * 0.16f, rect.top + h * 0.04f),
-            radius = maxOf(w * 0.66f, h * 2.0f),
+            center = Offset(rect.left + w * 0.14f, rect.top + h * 0.02f),
+            radius = maxOf(w * 0.72f, h * 2.2f),
         ),
         topLeft = rect.topLeft,
         size = rect.size,
@@ -97,12 +102,12 @@ internal fun DrawScope.drawLiquidGlassBase(
     drawRoundRect(
         brush = Brush.radialGradient(
             colors = listOf(
-                palette.secondary.copy(alpha = 0.24f),
-                palette.tertiary.copy(alpha = 0.12f),
+                palette.secondary.copy(alpha = 0.44f),
+                palette.tertiary.copy(alpha = 0.24f),
                 Color.Transparent,
             ),
-            center = Offset(rect.left + w * 0.90f, rect.top + h * 0.98f),
-            radius = maxOf(w * 0.58f, h * 1.8f),
+            center = Offset(rect.left + w * 0.90f, rect.top + h * 1.0f),
+            radius = maxOf(w * 0.62f, h * 2.0f),
         ),
         topLeft = rect.topLeft,
         size = rect.size,
@@ -111,9 +116,9 @@ internal fun DrawScope.drawLiquidGlassBase(
     if (accent != null) {
         drawRoundRect(
             brush = Brush.radialGradient(
-                colors = listOf(accent.copy(alpha = 0.26f), accent.copy(alpha = 0.06f), Color.Transparent),
+                colors = listOf(accent.copy(alpha = 0.36f), accent.copy(alpha = 0.08f), Color.Transparent),
                 center = rect.center,
-                radius = maxOf(w * 0.52f, h * 1.4f),
+                radius = maxOf(w * 0.56f, h * 1.6f),
             ),
             topLeft = rect.topLeft,
             size = rect.size,
@@ -121,55 +126,79 @@ internal fun DrawScope.drawLiquidGlassBase(
         )
     }
 
-    // 3. Inner shadow pooling at the bottom + diagonal liquid sheen.
+    // 3. Milky liquid sheen across the glass + soft central tint so white text stays readable anywhere.
+    drawRoundRect(
+        brush = Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.42f),
+                Color.White.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.03f),
+                Color.White.copy(alpha = 0.16f),
+            ),
+            start = rect.topLeft,
+            end = Offset(rect.right, rect.top + h * 0.9f),
+        ),
+        topLeft = rect.topLeft,
+        size = rect.size,
+        cornerRadius = corner,
+    )
+    drawRoundRect(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFF061126).copy(alpha = 0.26f), Color.Transparent),
+            center = rect.center,
+            radius = maxOf(w * 0.55f, h * 1.7f),
+        ),
+        topLeft = rect.topLeft,
+        size = rect.size,
+        cornerRadius = corner,
+    )
+
+    // 4. Inner shadow pooling at the bottom gives thickness to the glass.
     drawRoundRect(
         brush = Brush.verticalGradient(
-            colors = listOf(Color.Transparent, Color(0xFF01030A).copy(alpha = 0.42f)),
-            startY = rect.top + h * 0.52f,
+            colors = listOf(Color.Transparent, Color(0xFF020916).copy(alpha = 0.34f)),
+            startY = rect.top + h * 0.58f,
             endY = rect.bottom,
         ),
         topLeft = rect.topLeft,
         size = rect.size,
         cornerRadius = corner,
     )
-    drawRoundRect(
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.22f),
-                Color.White.copy(alpha = 0.05f),
-                Color.Transparent,
-                Color.White.copy(alpha = 0.06f),
-            ),
-            start = rect.topLeft,
-            end = Offset(rect.right, rect.top + h * 0.85f),
-        ),
-        topLeft = rect.topLeft,
-        size = rect.size,
-        cornerRadius = corner,
-    )
 
-    // 4. Caustic blobs inside the glass (bleed past the edge on purpose: the shell clips them).
+    // 5. Caustic blobs and liquid drops inside the glass (bleed past the edge on purpose: clipped by shell).
     drawOval(
         brush = Brush.radialGradient(
-            colors = listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.07f), Color.Transparent),
-            center = Offset(rect.left + w * 0.24f, rect.top + h * 0.18f),
-            radius = maxOf(w * 0.22f, h * 0.95f),
+            colors = listOf(Color.White.copy(alpha = 0.52f), Color.White.copy(alpha = 0.12f), Color.Transparent),
+            center = Offset(rect.left + w * 0.23f, rect.top + h * 0.12f),
+            radius = maxOf(w * 0.26f, h * 1.05f),
         ),
-        topLeft = Offset(rect.left + w * 0.03f, rect.top - h * 0.68f),
-        size = Size(w * 0.42f, h * 1.75f),
+        topLeft = Offset(rect.left + w * 0.02f, rect.top - h * 0.72f),
+        size = Size(w * 0.44f, h * 1.82f),
     )
     drawOval(
         brush = Brush.radialGradient(
-            colors = listOf(palette.primary.copy(alpha = 0.24f), palette.secondary.copy(alpha = 0.08f), Color.Transparent),
-            center = Offset(rect.left + w * 0.86f, rect.top + h * 0.86f),
-            radius = maxOf(w * 0.24f, h * 1.05f),
+            colors = listOf(
+                palette.primary.copy(alpha = 0.44f),
+                palette.secondary.copy(alpha = 0.18f),
+                Color.Transparent,
+            ),
+            center = Offset(rect.left + w * 0.88f, rect.top + h * 0.88f),
+            radius = maxOf(w * 0.27f, h * 1.15f),
         ),
-        topLeft = Offset(rect.left + w * 0.64f, rect.top + h * 0.28f),
-        size = Size(w * 0.46f, h * 1.25f),
+        topLeft = Offset(rect.left + w * 0.62f, rect.top + h * 0.24f),
+        size = Size(w * 0.50f, h * 1.32f),
     )
+    // Small suspended droplet glint near the top-left curve.
+    val dropX = rect.left + w * 0.17f
+    val dropY = rect.top + h * 0.24f
+    drawCircle(Color.White.copy(alpha = 0.42f), radius = h * 0.07f, center = Offset(dropX, dropY))
+    drawCircle(Color.White.copy(alpha = 0.88f), radius = h * 0.035f, center = Offset(dropX - h * 0.01f, dropY - h * 0.01f))
 }
 
-/** Luminous rim, thickness line, gloss band, specular dashes and coloured bottom lens light over [rect]. */
+/**
+ * Luminous refractive rim, thickness lines, top gloss band, specular dashes, droplet glints and coloured
+ * lens light along the bottom edge — the finishing layers that make the capsule read as liquid glass.
+ */
 internal fun DrawScope.drawLiquidGlassOverlay(
     rect: Rect,
     radiusPx: Float,
@@ -181,36 +210,50 @@ internal fun DrawScope.drawLiquidGlassOverlay(
     val h = rect.height
     if (w <= 0f || h <= 0f) return
     val inset = 0.9.dp.toPx().coerceAtMost(minOf(w, h) * 0.1f)
-    val stroke = 1.25.dp.toPx().coerceAtMost(minOf(w, h) * 0.12f)
+    val stroke = 1.5.dp.toPx().coerceAtMost(minOf(w, h) * 0.14f)
     val innerR = (radiusPx - inset).coerceAtLeast(0f)
+    val t = travel.coerceIn(0f, 1f)
 
-    // Top gloss band: clear liquid highlight hugging the upper edge, softer on expanded cards so their
-    // own dark artwork keeps its contrast.
-    val glossAlpha = lerpF(0.36f, 0.15f, travel.coerceIn(0f, 1f))
-    val glossInset = inset + stroke * 0.6f
+    // Top gloss band: bright liquid highlight hugging the upper edge (softer on expanded cards).
+    val glossAlpha = lerpF(0.50f, 0.22f, t)
+    val glossInset = inset + stroke * 0.5f
     drawRoundRect(
         brush = Brush.verticalGradient(
             colors = listOf(
                 Color.White.copy(alpha = glossAlpha),
-                Color.White.copy(alpha = glossAlpha * 0.28f),
+                Color.White.copy(alpha = glossAlpha * 0.30f),
                 Color.Transparent,
             ),
             startY = rect.top,
-            endY = rect.top + h * lerpF(0.60f, 0.44f, travel.coerceIn(0f, 1f)),
+            endY = rect.top + h * lerpF(0.62f, 0.46f, t),
         ),
         topLeft = Offset(rect.left + glossInset, rect.top + glossInset),
         size = Size((w - 2f * glossInset).coerceAtLeast(0f), (h - 2f * glossInset).coerceAtLeast(0f)),
         cornerRadius = CornerRadius((radiusPx - glossInset).coerceAtLeast(0f), (radiusPx - glossInset).coerceAtLeast(0f)),
     )
 
-    // Luminous rim: white hot top-left → theme primary → mid sheen → theme secondary → white bottom-right.
+    // Luminous rim palette: white hot top-left → theme primary → white sheen → tertiary → secondary → white.
     val rimColors = listOf(
-        Color.White.copy(alpha = 0.96f),
-        palette.primary.copy(alpha = 0.62f),
-        Color.White.copy(alpha = 0.20f),
-        palette.secondary.copy(alpha = 0.62f),
-        Color.White.copy(alpha = 0.84f),
+        Color.White.copy(alpha = 1f),
+        palette.primary.copy(alpha = 0.94f),
+        Color.White.copy(alpha = 0.58f),
+        palette.tertiary.copy(alpha = 0.90f),
+        palette.secondary.copy(alpha = 0.94f),
+        Color.White.copy(alpha = 1f),
     )
+    // Soft outer bloom around the rim (wide translucent stroke first).
+    drawRoundRect(
+        brush = Brush.linearGradient(
+            colors = rimColors.map { it.copy(alpha = it.alpha * 0.34f) },
+            start = rect.topLeft,
+            end = rect.bottomRight,
+        ),
+        topLeft = Offset(rect.left + inset, rect.top + inset),
+        size = Size((w - 2f * inset).coerceAtLeast(0f), (h - 2f * inset).coerceAtLeast(0f)),
+        cornerRadius = CornerRadius(innerR, innerR),
+        style = Stroke(width = stroke * 3.0f),
+    )
+    // Crisp luminous rim.
     drawRoundRect(
         brush = Brush.linearGradient(
             colors = rimColors,
@@ -223,67 +266,104 @@ internal fun DrawScope.drawLiquidGlassOverlay(
         style = Stroke(width = stroke),
     )
 
-    // Inner dark refraction line just under the rim gives the glass thickness.
-    val innerInset = inset + stroke * 1.7f
+    // Inner refraction pair just under the rim: thin dark edge + bright reflected light line.
+    val innerInset = inset + stroke * 1.8f
     if (w > innerInset * 2f && h > innerInset * 2f) {
         drawRoundRect(
-            color = Color(0xFF02050C).copy(alpha = 0.42f),
+            color = Color(0xFF020A18).copy(alpha = 0.30f),
             topLeft = Offset(rect.left + innerInset, rect.top + innerInset),
             size = Size(w - 2f * innerInset, h - 2f * innerInset),
             cornerRadius = CornerRadius((radiusPx - innerInset).coerceAtLeast(0f), (radiusPx - innerInset).coerceAtLeast(0f)),
             style = Stroke(width = stroke * 0.55f),
         )
+        val reflectedInset = innerInset + stroke * 1.0f
+        if (w > reflectedInset * 2f && h > reflectedInset * 2f) {
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.55f),
+                        palette.primary.copy(alpha = 0.22f),
+                        Color.Transparent,
+                        palette.secondary.copy(alpha = 0.28f),
+                    ),
+                    start = rect.topLeft,
+                    end = rect.bottomRight,
+                ),
+                topLeft = Offset(rect.left + reflectedInset, rect.top + reflectedInset),
+                size = Size(w - 2f * reflectedInset, h - 2f * reflectedInset),
+                cornerRadius = CornerRadius(
+                    (radiusPx - reflectedInset).coerceAtLeast(0f),
+                    (radiusPx - reflectedInset).coerceAtLeast(0f),
+                ),
+                style = Stroke(width = stroke * 0.45f),
+            )
+        }
     }
 
-    // Specular dashes: bright top-left glint and a cool palette glint bottom-right.
-    val dashInset = radiusPx * 1.15f
-    val dashLen = w * 0.16f
+    // Specular dashes: bright top-left glint, cool bottom-right glint and a tiny droplet highlight.
+    val dashInset = radiusPx * 1.05f
+    val dashLen = w * 0.24f
     if (w > dashInset * 2f + dashLen * 0.5f) {
-        val yTop = rect.top + 3.1.dp.toPx().coerceAtMost(h * 0.22f)
-        val topFade = 1f - 0.45f * travel.coerceIn(0f, 1f)
+        val fade = 1f - 0.40f * t
+        val yTop = rect.top + 2.9.dp.toPx().coerceAtMost(h * 0.20f)
         drawLine(
             brush = Brush.horizontalGradient(
-                colors = listOf(Color.White.copy(alpha = 0.85f * topFade), Color.Transparent),
+                colors = listOf(Color.White.copy(alpha = 0.98f * fade), Color.White.copy(alpha = 0.35f * fade), Color.Transparent),
                 startX = rect.left + dashInset,
                 endX = rect.left + dashInset + dashLen,
             ),
             start = Offset(rect.left + dashInset, yTop),
             end = Offset(rect.left + dashInset + dashLen, yTop),
-            strokeWidth = 1.4.dp.toPx(),
+            strokeWidth = 1.9.dp.toPx(),
             cap = androidx.compose.ui.graphics.StrokeCap.Round,
         )
-        val yBottom = rect.bottom - 3.1.dp.toPx().coerceAtMost(h * 0.22f)
+        val yBottom = rect.bottom - 2.9.dp.toPx().coerceAtMost(h * 0.20f)
         drawLine(
             brush = Brush.horizontalGradient(
-                colors = listOf(Color.Transparent, palette.secondary.copy(alpha = 0.55f * topFade)),
+                colors = listOf(Color.Transparent, palette.secondary.copy(alpha = 0.80f * fade), Color.White.copy(alpha = 0.55f * fade)),
                 startX = rect.right - dashInset - dashLen * 0.8f,
                 endX = rect.right - dashInset,
             ),
             start = Offset(rect.right - dashInset - dashLen * 0.8f, yBottom),
             end = Offset(rect.right - dashInset, yBottom),
-            strokeWidth = 1.2.dp.toPx(),
+            strokeWidth = 1.5.dp.toPx(),
             cap = androidx.compose.ui.graphics.StrokeCap.Round,
         )
+        // Droplet glint on the upper-left rim.
+        val glintX = rect.left + dashInset + dashLen * 0.12f
+        val glintY = rect.top + h * 0.26f
+        val glintR = (1.3f).dp.toPx().coerceAtMost(h * 0.08f)
+        drawCircle(Color.White.copy(alpha = 0.30f * fade), radius = glintR * 2.6f, center = Offset(glintX, glintY))
+        drawCircle(Color.White.copy(alpha = 0.92f * fade), radius = glintR, center = Offset(glintX, glintY))
     }
 
     // Coloured lens light pooling along the bottom edge (theme + alert accent).
-    val lensY = rect.bottom - inset - 1.1.dp.toPx()
-    val lensStart = rect.left + radiusPx * 0.8f
-    val lensEnd = rect.right - radiusPx * 0.8f
+    val lensY = rect.bottom - inset - 1.3.dp.toPx()
+    val lensStart = rect.left + radiusPx * 0.7f
+    val lensEnd = rect.right - radiusPx * 0.7f
     if (lensEnd > lensStart + 2f) {
         val lensColors = listOf(
             Color.Transparent,
-            palette.tertiary.copy(alpha = 0.26f),
-            (accent ?: palette.primary).copy(alpha = 0.40f),
-            palette.secondary.copy(alpha = 0.24f),
+            palette.tertiary.copy(alpha = 0.55f),
+            (accent ?: palette.primary).copy(alpha = 0.82f),
+            palette.secondary.copy(alpha = 0.62f),
+            Color.White.copy(alpha = 0.45f),
             Color.Transparent,
         )
         drawLine(
             brush = Brush.horizontalGradient(colors = lensColors, startX = lensStart, endX = lensEnd),
             start = Offset(lensStart, lensY),
             end = Offset(lensEnd, lensY),
-            strokeWidth = 1.6.dp.toPx(),
+            strokeWidth = 2.1.dp.toPx(),
             cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+        drawLine(
+            brush = Brush.horizontalGradient(colors = lensColors, startX = lensStart, endX = lensEnd),
+            start = Offset(lensStart, lensY),
+            end = Offset(lensEnd, lensY),
+            strokeWidth = 5.0.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            alpha = 0.22f,
         )
     }
 }

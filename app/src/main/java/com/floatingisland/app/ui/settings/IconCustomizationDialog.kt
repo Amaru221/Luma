@@ -63,13 +63,19 @@ import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IslandSettings
 import com.floatingisland.app.data.OTHER_ICON_SLOTS
 import com.floatingisland.app.data.TickGlyph
+import com.floatingisland.core.model.TickSlot
+import com.floatingisland.app.data.TickStyle
 import com.floatingisland.app.data.TickShape
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.data.isSlotCustomized
 import com.floatingisland.app.data.isTickCustomized
+import com.floatingisland.app.data.label
 import com.floatingisland.app.data.resetIconCustomization
 import com.floatingisland.app.data.resetSlot
+import com.floatingisland.app.data.resetTick
+import com.floatingisland.app.data.tickStyleFor
+import com.floatingisland.app.data.withTickStyle
 import com.floatingisland.app.ui.island.IslandAlertPillContent
 import com.floatingisland.app.ui.island.slotVectorFor
 import com.floatingisland.app.ui.island.tickGlyphVector
@@ -95,15 +101,16 @@ fun IconSlotEditorDialog(
     if (!target.isValid) return
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.88f).dp
     val slot = target.slot
-    val includeTick = target.includeTick
-    val title = slot?.label ?: "Tic derecho de la píldora"
+    val tickSlot = target.tickSlot
+    val title = slot?.label ?: "Tic derecho"
     val subtitle = when {
-        slot != null && includeTick -> "${slot.hint} · y el tic derecho"
+        slot != null && tickSlot != null -> "${slot.hint} · y el tic derecho de ${tickSlot.label}"
         slot != null -> slot.hint
-        else -> "El tic que aparece a la derecha de todos los avisos."
+        tickSlot != null -> "Tic derecho solo para ${tickSlot.label}."
+        else -> "El tic que aparece a la derecha de los avisos."
     }
     val canReset = (slot != null && settings.isSlotCustomized(slot)) ||
-        (includeTick && settings.isTickCustomized())
+        (tickSlot != null && settings.isTickCustomized(tickSlot))
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -151,11 +158,11 @@ fun IconSlotEditorDialog(
                     if (slot != null) {
                         SlotEditorSection(slot = slot, settings = settings, onUpdate = onUpdate)
                     }
-                    if (slot != null && includeTick) {
+                    if (slot != null && tickSlot != null) {
                         Spacer(Modifier.height(4.dp))
                     }
-                    if (includeTick) {
-                        TickEditorSection(settings = settings, onUpdate = onUpdate)
+                    if (tickSlot != null) {
+                        TickEditorSection(tickSlot = tickSlot, settings = settings, onUpdate = onUpdate)
                     }
                 }
 
@@ -169,13 +176,7 @@ fun IconSlotEditorDialog(
                             onUpdate {
                                 var next = it
                                 if (slot != null) next = next.resetSlot(slot)
-                                if (includeTick) {
-                                    next = next.copy(
-                                        tickGlyph = TickGlyph.Check,
-                                        tickShape = TickShape.Circle,
-                                        tickColor = IconColorOption.Auto,
-                                    )
-                                }
+                                if (tickSlot != null) next = next.resetTick(tickSlot)
                                 next
                             }
                         },
@@ -285,21 +286,23 @@ private fun SlotEditorSection(
     }
 }
 
-/** Shared right-hand tick editor: glyph, chip shape and colour, with the live alert pill preview. */
+/** Per-pill right-hand tick editor: glyph, chip shape and colour stored only for [tickSlot]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TickEditorSection(
+    tickSlot: TickSlot,
     settings: IslandSettings,
     onUpdate: ((IslandSettings) -> IslandSettings) -> Unit,
 ) {
-    SectionHeader("Tic derecho de la píldora", "El tic que aparece a la derecha de todos los avisos.")
-    IconTickPreview(settings)
+    val style = settings.tickStyleFor(tickSlot)
+    SectionHeader("Tic derecho de ${tickSlot.label}", "Solo cambia el tic de esta píldora o aviso; el resto conserva el suyo.")
+    IconTickPreview(settings, tickSlot = tickSlot)
     PickerLabel("Icono")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TickGlyph.entries.forEach { glyph ->
             FilterChip(
-                selected = settings.tickGlyph == glyph,
-                onClick = { onUpdate { it.copy(tickGlyph = glyph) } },
+                selected = style.glyph == glyph,
+                onClick = { onUpdate { it.withTickStyle(tickSlot, it.tickStyleFor(tickSlot).copy(glyph = glyph)) } },
                 label = { Text(glyph.label, fontSize = 12.sp) },
                 leadingIcon = {
                     Icon(tickGlyphVector(glyph), contentDescription = null, modifier = Modifier.size(16.dp))
@@ -311,25 +314,21 @@ private fun TickEditorSection(
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TickShape.entries.forEach { shape ->
             FilterChip(
-                selected = settings.tickShape == shape,
-                onClick = { onUpdate { it.copy(tickShape = shape) } },
+                selected = style.shape == shape,
+                onClick = { onUpdate { it.withTickStyle(tickSlot, it.tickStyleFor(tickSlot).copy(shape = shape)) } },
                 label = { Text(shape.label, fontSize = 12.sp) },
             )
         }
     }
     PickerLabel("Color del tic")
     ColorSwatches(
-        selected = settings.tickColor,
+        selected = style.color,
         autoDescription = "Automático (color del tema)",
-        onSelect = { color -> onUpdate { it.copy(tickColor = color) } },
+        onSelect = { color -> onUpdate { it.withTickStyle(tickSlot, it.tickStyleFor(tickSlot).copy(color = color)) } },
     )
-    if (settings.isTickCustomized()) {
-        TextButton(onClick = {
-            onUpdate {
-                it.copy(tickGlyph = TickGlyph.Check, tickShape = TickShape.Circle, tickColor = IconColorOption.Auto)
-            }
-        }) {
-            Text("Restablecer solo el tic", fontSize = 12.5.sp)
+    if (style != TickStyle()) {
+        TextButton(onClick = { onUpdate { it.resetTick(tickSlot) } }) {
+            Text("Restablecer solo el tic de ${tickSlot.label}", fontSize = 12.5.sp)
         }
     }
 }
@@ -430,7 +429,7 @@ fun OtherIconsDialog(
 
 /** Shared tick preview (Home, settings sheet and the icon editor): real alert pill in a black capsule. */
 @Composable
-internal fun IconTickPreview(settings: IslandSettings, modifier: Modifier = Modifier) {
+internal fun IconTickPreview(settings: IslandSettings, tickSlot: TickSlot? = null, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = "Vista previa",
@@ -439,7 +438,9 @@ internal fun IconTickPreview(settings: IslandSettings, modifier: Modifier = Modi
         )
         // Real alert pill content (same composable used by the overlay) inside a pure-black capsule, keyed
         // on the tick configuration so the pop/halo animation replays after every change.
-        key(settings.tickGlyph, settings.tickShape, settings.tickColor) {
+        val previewSlot = tickSlot ?: TickSlot.FullCharge
+        val previewStyle = settings.tickStyleFor(previewSlot)
+        key(previewSlot, previewStyle) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -456,28 +457,30 @@ internal fun IconTickPreview(settings: IslandSettings, modifier: Modifier = Modi
                         accent = 0xFFA9E8C6,
                         holdMs = 1_500L,
                         serial = 1L,
+                        tickSlot = previewSlot,
                     ),
                 )
             }
         }
         Text(
-            text = tickSummary(settings),
+            text = tickSummary(settings, previewSlot),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-internal fun tickSummary(settings: IslandSettings): String {
-    val glyph = settings.tickGlyph.label
-    val shape = when (settings.tickShape) {
+internal fun tickSummary(settings: IslandSettings, tickSlot: TickSlot = TickSlot.FullCharge): String {
+    val style = settings.tickStyleFor(tickSlot)
+    val glyph = style.glyph.label
+    val shape = when (style.shape) {
         TickShape.Circle -> "cuadro redondo"
         TickShape.RoundedSquare -> "cuadro cuadrado redondeado"
         TickShape.Square -> "cuadro cuadrado"
         TickShape.Diamond -> "cuadro en rombo"
         TickShape.None -> "sin cuadro"
     }
-    val color = settings.tickColor.label.lowercase()
+    val color = style.color.label.lowercase()
     return "$glyph · $shape · color $color"
 }
 

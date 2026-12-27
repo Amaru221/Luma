@@ -25,6 +25,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.floatingisland.app.data.IconSlot
+import com.floatingisland.core.model.TickSlot
 
 /** System states that produce a compact status pulse (icon on one wing, animated tick on the other). */
 enum class SystemStatus {
@@ -81,6 +82,24 @@ val SystemStatus.iconSlot: IconSlot
         SystemStatus.Silent -> IconSlot.Silent
         SystemStatus.Vibrate -> IconSlot.Vibrate
         SystemStatus.MobileData -> IconSlot.MobileData
+    }
+
+/** Independent right-hand tick owner of each status pulse (per-pill tick customization). */
+val SystemStatus.tickSlot: TickSlot
+    get() = when (this) {
+        SystemStatus.Wifi -> TickSlot.Wifi
+        SystemStatus.Headphones -> TickSlot.Headphones
+        SystemStatus.Bluetooth -> TickSlot.Bluetooth
+        SystemStatus.Airplane -> TickSlot.Airplane
+        SystemStatus.Dnd -> TickSlot.Dnd
+        SystemStatus.Location -> TickSlot.Location
+        SystemStatus.Usb -> TickSlot.Usb
+        SystemStatus.Hotspot -> TickSlot.Hotspot
+        SystemStatus.Nfc -> TickSlot.Nfc
+        SystemStatus.PowerSave -> TickSlot.PowerSave
+        SystemStatus.Silent -> TickSlot.Silent
+        SystemStatus.Vibrate -> TickSlot.Vibrate
+        SystemStatus.MobileData -> TickSlot.MobileData
     }
 
 /**

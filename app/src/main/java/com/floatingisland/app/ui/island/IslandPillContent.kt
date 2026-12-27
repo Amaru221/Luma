@@ -85,6 +85,8 @@ import androidx.compose.ui.unit.sp
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
+import com.floatingisland.app.data.tickSlotFor
+import com.floatingisland.app.data.tickStyleFor
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandPalette
 import com.floatingisland.app.ui.theme.LocalIslandSettings
@@ -160,12 +162,13 @@ fun IslandAlertPillContent(alert: IslandAlert, modifier: Modifier = Modifier) {
         // New alert content → fresh tick animation (pop + trim) even when replacing another pulse. The
         // glyph, chip shape and colour follow the user's icon customization.
         val tickSettings = LocalIslandSettings.current
+        val tickStyle = tickSettings.tickStyleFor(tickSlotFor(alert))
         key(alert.contentKey) {
             AnimatedTick(
                 tint = alertTickTint(alert),
                 modifier = Modifier.size(IslandDimens.ALERT_TICK_SIZE.dp),
-                glyph = tickSettings.tickGlyph,
-                shape = tickSettings.tickShape,
+                glyph = tickStyle.glyph,
+                shape = tickStyle.shape,
             )
         }
     }
@@ -273,7 +276,7 @@ internal fun AlertGlyph(alert: IslandAlert, modifier: Modifier = Modifier, size:
 internal fun alertTickTint(alert: IslandAlert): Color {
     val palette = LocalIslandPalette.current
     val settings = LocalIslandSettings.current
-    val base = settings.tickColor.argb?.let { Color(it) } ?: palette.primary
+    val base = settings.tickStyleFor(tickSlotFor(alert)).color.argb?.let { Color(it) } ?: palette.primary
     return if (alert.status && !alert.active) base.copy(alpha = 0.50f) else base
 }
 

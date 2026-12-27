@@ -1,5 +1,17 @@
 package com.floatingisland.app.data
 
+import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.ChatBrand
+import com.floatingisland.core.model.IslandAlert
+import com.floatingisland.core.model.TickSlot
+
+/** Visual style of the right-hand tick: glyph inside the chip, chip shape and colour (Auto = theme). */
+data class TickStyle(
+    val glyph: TickGlyph = TickGlyph.Check,
+    val shape: TickShape = TickShape.Circle,
+    val color: IconColorOption = IconColorOption.Auto,
+)
+
 /**
  * Colour choices for the customizable icons (tick + every pill/alert glyph). [Auto] keeps each icon's
  * designed colour (brand colours for charging / flashlight / WhatsApp…, the alert accent for status
@@ -233,13 +245,99 @@ val OTHER_ICON_SLOTS: List<IconSlot> by lazy { IconSlot.entries.filter { it !in 
 
 /**
  * What the per-pill editor opened from a Home row must show: the row's own [slot] (icon + colour) and/or
- * the shared right-hand [includeTick] section (glyph, chip shape, colour) for rows that fire alert pulses.
+ * its own right-hand [tickSlot] section (glyph, chip shape, colour). Every tick-bearing row has its own
+ * independent [TickSlot], so ticks are customized per pill (never globally in Appearance).
  */
 data class IconEditTarget(
     val slot: IconSlot? = null,
-    val includeTick: Boolean = false,
+    val tickSlot: TickSlot? = null,
 ) {
-    val isValid: Boolean get() = slot != null || includeTick
+    val isValid: Boolean get() = slot != null || tickSlot != null
+}
+
+/** Spanish name of each independent tick owner (editor title / reset label). */
+val TickSlot.label: String
+    get() = when (this) {
+        TickSlot.Charging -> "Carga"
+        TickSlot.FullCharge -> "Aviso de carga completa"
+        TickSlot.LowBattery -> "Aviso de batería baja"
+        TickSlot.WhatsAppMessages -> "Mensajes de WhatsApp"
+        TickSlot.TelegramMessages -> "Mensajes de Telegram"
+        TickSlot.Calls -> "Llamadas"
+        TickSlot.WhatsAppCalls -> "Llamadas de WhatsApp"
+        TickSlot.TelegramCalls -> "Llamadas de Telegram"
+        TickSlot.Notifications -> "Notificaciones"
+        TickSlot.Browser -> "Navegador"
+        TickSlot.Navigation -> "Navegación"
+        TickSlot.LockPulse -> "Bloqueo y desbloqueo"
+        TickSlot.Volume -> "Volumen"
+        TickSlot.Timer -> "Temporizador"
+        TickSlot.Wifi -> "Wi-Fi"
+        TickSlot.Headphones -> "Auriculares"
+        TickSlot.Bluetooth -> "Bluetooth"
+        TickSlot.Airplane -> "Modo avión"
+        TickSlot.Dnd -> "No molestar"
+        TickSlot.Location -> "Ubicación (GPS)"
+        TickSlot.Usb -> "USB"
+        TickSlot.Hotspot -> "Punto de acceso"
+        TickSlot.Nfc -> "NFC"
+        TickSlot.PowerSave -> "Ahorro de batería"
+        TickSlot.Silent -> "Modo silencio"
+        TickSlot.Vibrate -> "Modo vibración"
+        TickSlot.MobileData -> "Datos móviles"
+    }
+
+/** Resolved tick style for [tickSlot]: its own stored override, otherwise the default/legacy tick. */
+fun IslandSettings.tickStyleFor(tickSlot: TickSlot?): TickStyle =
+    tickSlot?.let { tickStyles[it] } ?: TickStyle(tickGlyph, tickShape, tickColor)
+
+/** Stores [style] as the independent tick override of [tickSlot] (a fully default style clears it). */
+fun IslandSettings.withTickStyle(tickSlot: TickSlot, style: TickStyle): IslandSettings = copy(
+    tickStyles = if (style == TickStyle()) tickStyles - tickSlot else tickStyles + (tickSlot to style),
+)
+
+/** Clears the tick override of [tickSlot] back to the default look. */
+fun IslandSettings.resetTick(tickSlot: TickSlot): IslandSettings = copy(tickStyles = tickStyles - tickSlot)
+
+/** True when [tickSlot]'s resolved tick differs from the original check-in-a-circle look. */
+fun IslandSettings.isTickCustomized(tickSlot: TickSlot): Boolean = tickStyleFor(tickSlot) != TickStyle()
+
+/** Resolves which pill/row owns the tick of [alert] (explicit field first, then icon + brand). */
+fun tickSlotFor(alert: IslandAlert): TickSlot? = when {
+    alert.tickSlot != null -> alert.tickSlot
+    alert.icon == AlertIcon.Bolt -> TickSlot.Charging
+    alert.icon == AlertIcon.BatteryLow -> TickSlot.LowBattery
+    alert.icon == AlertIcon.Message -> when (alert.brand) {
+        ChatBrand.WhatsApp -> TickSlot.WhatsAppMessages
+        ChatBrand.Telegram -> TickSlot.TelegramMessages
+        null -> TickSlot.Notifications
+    }
+    alert.icon == AlertIcon.Phone -> when (alert.brand) {
+        ChatBrand.WhatsApp -> TickSlot.WhatsAppCalls
+        ChatBrand.Telegram -> TickSlot.TelegramCalls
+        else -> TickSlot.Calls
+    }
+    alert.icon == AlertIcon.Check -> {
+        val t = alert.title.lowercase()
+        if (t.contains("carga") || t.contains("charged")) TickSlot.FullCharge else null
+    }
+    alert.icon == AlertIcon.Lock || alert.icon == AlertIcon.Unlock -> TickSlot.LockPulse
+    alert.icon == AlertIcon.Volume -> TickSlot.Volume
+    alert.icon == AlertIcon.Timer -> TickSlot.Timer
+    alert.icon == AlertIcon.Wifi || alert.icon == AlertIcon.WifiOff -> TickSlot.Wifi
+    alert.icon == AlertIcon.Headphones || alert.icon == AlertIcon.HeadphonesOff -> TickSlot.Headphones
+    alert.icon == AlertIcon.Bluetooth || alert.icon == AlertIcon.BluetoothOff -> TickSlot.Bluetooth
+    alert.icon == AlertIcon.Airplane || alert.icon == AlertIcon.AirplaneOff -> TickSlot.Airplane
+    alert.icon == AlertIcon.Dnd || alert.icon == AlertIcon.DndOff -> TickSlot.Dnd
+    alert.icon == AlertIcon.Location || alert.icon == AlertIcon.LocationOff -> TickSlot.Location
+    alert.icon == AlertIcon.Usb || alert.icon == AlertIcon.UsbOff -> TickSlot.Usb
+    alert.icon == AlertIcon.Hotspot || alert.icon == AlertIcon.HotspotOff -> TickSlot.Hotspot
+    alert.icon == AlertIcon.Nfc || alert.icon == AlertIcon.NfcOff -> TickSlot.Nfc
+    alert.icon == AlertIcon.PowerSave || alert.icon == AlertIcon.PowerSaveOff -> TickSlot.PowerSave
+    alert.icon == AlertIcon.Silent -> TickSlot.Silent
+    alert.icon == AlertIcon.Vibrate -> TickSlot.Vibrate
+    alert.icon == AlertIcon.MobileData || alert.icon == AlertIcon.MobileDataOff -> TickSlot.MobileData
+    else -> null
 }
 
 /** Resolved glyph id for [slot] (persisted override or the slot default). */
@@ -267,6 +365,7 @@ fun IslandSettings.resetIconCustomization(): IslandSettings = copy(
     tickGlyph = TickGlyph.Check,
     tickShape = TickShape.Circle,
     tickColor = IconColorOption.Auto,
+    tickStyles = emptyMap(),
     iconChoices = emptyMap(),
     iconColors = emptyMap(),
 )

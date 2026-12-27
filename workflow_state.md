@@ -63,6 +63,7 @@
 | R43 | **Vídeo en el reproductor (YouTube, Flow…):** `MediaSessionPolicy` + `MediaSessionSource` reconocen sesiones en `BUFFERING`/sin metadatos, pausa/play correctos y teclas multimedia de respaldo; **Chispas, Radar y Ondulado renovados**; **iconos y tic por píldora:** la burbuja con lápiz de cada fila de Inicio abre el editor de esa píldora/aviso (dibujos, color y tic derecho), Ajustes conserva «Editar tic derecho» y «Otros iconos (Demo/Lab)». **Release 1.2.0** (versionCode 6) en `releases/` y GitHub (`v1.2.0`) | **Hecho** (ronda 43; verificado en emulador API 34: editor por píldora, persistencia, efectos y `Video test` con pausa real) |
 | R44 | **Logos de WhatsApp y Telegram por defecto** en píldoras de mensaje (con y sin hueco), tarjetas y pulsos + **Liquid Glass**: estilo de cápsula opcional (Normal / Liquid Glass) con cristal translúcido, cáusticas del tema, brillo líquido y borde luminoso, seleccionable con vista previa en Inicio y Ajustes (DataStore `pill_style`) | **Hecho** (ronda 44; goldens de marca y Liquid Glass + preview en emulador) |
 | R45 | **Hueco de cámara:** guía **roja con aro blanco** sobre la píldora real en Ajustes, **alto real** (la cápsula crece con el hueco: 30 dp → 38 dp y margen de tarjetas 27 dp), **flechas ↑ ↓ ← →** bajo los sliders para mover la isla en pasos de 2 dp con **Restablecer** (DataStore `island_offset_x_dp`/`island_offset_y_dp`; cápsula clásica al moverla) | **Hecho** (ronda 45; goldens de hueco alto + verificación en hoja de Ajustes con emulador) |
+| R46 | **Liquid Glass más cristalino** (translúcido ~0,4, cáusticas/gotas/halo/borde luminoso, +luminancia); **movimiento arreglado** (params de ventana compacta siempre reconstruidos + vista previa sigue las flechas); **tic individual por píldora** (`TickSlot`/`TickStyle` en DataStore, fuera de Ajustes → Iconos); **logos WhatsApp/Telegram en filas de Inicio**; **hoja de Ajustes con diálogo propio** que no se cierra al hacer scroll | **Hecho** (ronda 46; verificado: ventana compacta x 360→414 px con X +18 dp, goldens 82 y 195 tests; release 1.3.1) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2713,3 +2714,37 @@ opciones de iconos para la mayoría que sea posible.»
 - [x] Hueco resaltado en rojo con aro blanco al calibrar; el alto agranda la cápsula y recalcula tarjetas/ventana/táctil.
 - [x] Flechas de movimiento ↑ ↓ ← → justo debajo de ancho/alto en Ajustes, con paso 2 dp, indicador y Restablecer.
 - [x] Tests (194), goldens (80), builds debug/release, release 1.3.0 firmada y publicada; docs actualizadas.
+
+## Ronda 46: pulido de Liquid Glass, movimiento real, tic por píldora, logos en Inicio y hoja sin cierres (cerrado, release 1.3.1)
+
+### Pedido del usuario
+> «1. Mejora el efecto liquid glass, tiene un fondo negro, no parece muy liquid glass, refínalo, trabaja en bucle
+> perfeccionándolo. 2. Mover la isla no la mueve y no se ve, se queda fija por defecto donde está, arregla esto y
+> prueba que funcione el desplazamiento. La personalización de ticks también será individual de cada píldora no en
+> la sección de apariencia iconos. En mensaje de wasap y mensaje de telegram debe estar el icono de la app de ambas
+> aplicaciones.»
+> «Apariencia cámara y overlay, la ventana debe funcionar bien si hago scroll hacia arriba cuando estoy en el bottom
+> hay veces que se cierra como si tirara hacia abajo de ella, no funciona bien, corrígelo.»
+
+### Evidencia
+- **Liquid Glass:** `LiquidGlass.kt` reescrito (cristal azul hielo translúcido ~0.36–0.58, cáusticas brillantes, gotas,
+  halo + borde luminoso, doble refracción, lente inferior); goldens `glass_*` re-grabados con luminancia media ~170/255
+  (antes ~110).
+- **Movimiento:** `applySettings` reconstruye `compactParams` siempre y actualiza la ventana compacta; la píldora de
+  vista previa de la hoja se desplaza con las flechas y vuelve al centro con Restablecer. Verificado en emulador:
+  X +18 dp → frame `Luma` x=414 (antes 360), capturas `209`/`210`.
+- **Tic individual:** `TickSlot` (26 dueños) + `TickStyle` + `tickStyles` en DataStore; editor por fila con el tic de
+  su píldora; eliminado el editor global de Ajustes → Iconos; 2 goldens nuevos de ticks distintos WhatsApp/Telegram.
+- **Logos en Inicio:** filas de WhatsApp/Telegram (mensajes y llamadas) muestran el logo por defecto; píldora, tarjeta
+  y pulso ya lo hacían.
+- **Hoja de Ajustes:** diálogo propio con scroll; ya no se cierra al llegar al fondo ni al hacer scroll.
+- **Tests/builds:** 195 unitarios (67 + 128) y 82 goldens OK; release 1.3.1 (versionCode 8) publicada en `releases/` y
+  GitHub (`v1.3.1`), SHA-256 `c41fcb7378d94cd704936358465bd606bf5b113de6f76de9a391a9a14c61890a`.
+
+### Definición de Done (R46) — todas las casillas cumplidas
+- [x] Liquid Glass refinado en bucle (varios ajustes de opacidad, cáusticas, gotas, halo y borde; goldens actualizados).
+- [x] Desplazamiento con flechas funciona y se ve en vista previa y overlay; Restablecer vuelve al centro.
+- [x] Tic derecho individual de cada píldora, fuera de Apariencia/Iconos; persistido.
+- [x] Logos de WhatsApp y Telegram por defecto en píldora y también en las filas de Inicio.
+- [x] La hoja «Apariencia, cámara y overlay» no se cierra al hacer scroll en el fondo.
+- [x] Tests (195), goldens (82), builds debug/release, release 1.3.1 firmada y publicada; docs actualizadas.

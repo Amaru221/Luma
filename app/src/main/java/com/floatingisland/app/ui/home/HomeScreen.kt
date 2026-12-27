@@ -73,6 +73,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -96,14 +97,19 @@ import com.floatingisland.app.events.PillPolicy
 import com.floatingisland.app.events.SystemStatus
 import com.floatingisland.app.events.iconSlot
 import com.floatingisland.app.events.label
+import com.floatingisland.app.events.tickSlot
 import com.floatingisland.app.overlay.OverlayState
 import com.floatingisland.app.ui.island.EntranceEffectPreview
+import com.floatingisland.app.ui.island.brandDrawable
+import com.floatingisland.app.ui.island.brandTint
 import com.floatingisland.app.ui.island.PillStylePreview
 import com.floatingisland.app.ui.island.slotVectorFor
 import com.floatingisland.app.ui.settings.AboutVersionDialog
 import com.floatingisland.app.ui.settings.IconSlotEditorDialog
 import com.floatingisland.app.ui.settings.IslandSettingsSheet
 import com.floatingisland.app.ui.theme.IslandColors
+import com.floatingisland.core.model.ChatBrand
+import com.floatingisland.core.model.TickSlot
 
 /**
  * Normal home page shown when the app opens. It centralises the overlay status, the switches for which
@@ -319,7 +325,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     onCheckedChange = { value -> update { it.copy(pillChargingEnabled = value) } },
                     settings = settings,
                     slot = IconSlot.Charging,
-                    includeTick = true,
+                    tickSlot = TickSlot.Charging,
                     onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
@@ -330,7 +336,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     checked = settings.alertFullChargeEnabled,
                     onCheckedChange = { value -> update { it.copy(alertFullChargeEnabled = value) } },
                     settings = settings,
-                    includeTick = true,
+                    tickSlot = TickSlot.FullCharge,
                     onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
@@ -342,7 +348,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     onCheckedChange = { value -> update { it.copy(alertLowBatteryEnabled = value) } },
                     settings = settings,
                     slot = IconSlot.LowBattery,
-                    includeTick = true,
+                    tickSlot = TickSlot.LowBattery,
                     onEdit = { iconEditTarget = it },
                 )
             }
@@ -375,7 +381,8 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     onCheckedChange = { value -> update { it.copy(whatsappMessagesEnabled = value) } },
                     settings = settings,
                     slot = IconSlot.Message,
-                    includeTick = true,
+                    tickSlot = TickSlot.WhatsAppMessages,
+                    brand = ChatBrand.WhatsApp,
                     onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
@@ -387,7 +394,8 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     onCheckedChange = { value -> update { it.copy(telegramMessagesEnabled = value) } },
                     settings = settings,
                     slot = IconSlot.Message,
-                    includeTick = true,
+                    tickSlot = TickSlot.TelegramMessages,
+                    brand = ChatBrand.Telegram,
                     onEdit = { iconEditTarget = it },
                 )
             }
@@ -404,7 +412,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     onCheckedChange = { value -> update { it.copy(pillCallsEnabled = value) } },
                     settings = settings,
                     slot = IconSlot.Call,
-                    includeTick = true,
+                    tickSlot = TickSlot.Calls,
                     onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
@@ -416,7 +424,8 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     onCheckedChange = { value -> update { it.copy(whatsappCallsEnabled = value) } },
                     settings = settings,
                     slot = IconSlot.Call,
-                    includeTick = true,
+                    tickSlot = TickSlot.WhatsAppCalls,
+                    brand = ChatBrand.WhatsApp,
                     onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
@@ -428,7 +437,8 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     onCheckedChange = { value -> update { it.copy(telegramCallsEnabled = value) } },
                     settings = settings,
                     slot = IconSlot.Call,
-                    includeTick = true,
+                    tickSlot = TickSlot.TelegramCalls,
+                    brand = ChatBrand.Telegram,
                     onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
@@ -440,7 +450,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     onCheckedChange = { value -> update { it.copy(pillNotificationsEnabled = value) } },
                     settings = settings,
                     slot = IconSlot.Message,
-                    includeTick = true,
+                    tickSlot = TickSlot.Notifications,
                     onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
@@ -452,7 +462,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     onCheckedChange = { value -> update { it.copy(pillBrowserEnabled = value) } },
                     settings = settings,
                     slot = IconSlot.Message,
-                    includeTick = true,
+                    tickSlot = TickSlot.Browser,
                     onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
@@ -464,7 +474,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     onCheckedChange = { value -> update { it.copy(pillNavigationEnabled = value) } },
                     settings = settings,
                     slot = IconSlot.Navigation,
-                    includeTick = true,
+                    tickSlot = TickSlot.Navigation,
                     onEdit = { iconEditTarget = it },
                 )
             }
@@ -540,7 +550,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     onCheckedChange = { value -> update { it.copy(lockPillsEnabled = value) } },
                     settings = settings,
                     slot = IconSlot.LockPulse,
-                    includeTick = true,
+                    tickSlot = TickSlot.LockPulse,
                     onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
@@ -550,9 +560,6 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Avisos con icono + tic; elige abajo cuáles quieres ver.",
                     checked = settings.statusPulsesEnabled,
                     onCheckedChange = { value -> update { it.copy(statusPulsesEnabled = value) } },
-                    settings = settings,
-                    includeTick = true,
-                    onEdit = { iconEditTarget = it },
                 )
                 if (settings.statusPulsesEnabled) {
                     StatusPulseCheckList(
@@ -841,7 +848,7 @@ private fun StatusPulseCheckList(
                 checked = status.name !in settings.disabledStatusPulses,
                 settings = settings,
                 onCheckedChange = { value -> onToggle(status, value) },
-                onEditIcon = { onEditIcon(IconEditTarget(slot = status.iconSlot, includeTick = true)) },
+                onEditIcon = { onEditIcon(IconEditTarget(slot = status.iconSlot, tickSlot = status.tickSlot)) },
             )
         }
     }
@@ -1007,6 +1014,7 @@ private fun EditableIconBubble(
     container: Color,
     onClick: (() -> Unit)? = null,
     editDescription: String = "",
+    brand: ChatBrand? = null,
 ) {
     Box(
         modifier = Modifier
@@ -1024,12 +1032,21 @@ private fun EditableIconBubble(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(18.dp),
-        )
+        if (brand != null) {
+            Icon(
+                painter = painterResource(brandDrawable(brand)),
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(19.dp),
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(18.dp),
+            )
+        }
         if (onClick != null) {
             Box(
                 modifier = Modifier
@@ -1059,14 +1076,18 @@ private fun FeatureSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     settings: IslandSettings = IslandSettings.DEFAULTS,
     slot: IconSlot? = null,
-    includeTick: Boolean = false,
+    tickSlot: TickSlot? = null,
+    brand: ChatBrand? = null,
     onEdit: ((IconEditTarget) -> Unit)? = null,
 ) {
-    val editable = onEdit != null && (slot != null || includeTick)
+    val editable = onEdit != null && (slot != null || tickSlot != null)
     val custom = slot?.let { settings.iconColorOption(it).argb?.let { argb -> Color(argb) } }
     val bubbleIcon = if (slot != null) slotVectorFor(slot, settings.iconOptionId(slot), off = !checked) else icon
+    val showBrand = brand != null && (slot == null || settings.iconOptionId(slot) == slot.defaultOption)
+    val bubbleBrand = if (showBrand) brand else null
     val bubbleTint = when {
         custom != null -> if (checked) custom else custom.copy(alpha = 0.58f)
+        showBrand && brand != null -> if (checked) brandTint(brand) else brandTint(brand).copy(alpha = 0.55f)
         checked -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -1086,12 +1107,13 @@ private fun FeatureSwitchRow(
             icon = bubbleIcon,
             tint = bubbleTint,
             container = bubbleContainer,
-            onClick = if (editable) ({ onEdit?.invoke(IconEditTarget(slot = slot, includeTick = includeTick)) }) else null,
+            onClick = if (editable) ({ onEdit?.invoke(IconEditTarget(slot = slot, tickSlot = tickSlot)) }) else null,
             editDescription = if (slot != null) {
-                "Personalizar icono de $title" + if (includeTick) " y tic" else ""
+                "Personalizar icono de $title" + if (tickSlot != null) " y tic" else ""
             } else {
                 "Personalizar tic derecho de $title"
             },
+            brand = bubbleBrand,
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {

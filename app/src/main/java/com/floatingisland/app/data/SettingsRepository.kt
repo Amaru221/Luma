@@ -72,6 +72,9 @@ class SettingsRepository(
         val tickColor = stringPreferencesKey("tick_color")
         fun iconChoice(slot: IconSlot) = stringPreferencesKey("icon_choice_${slot.name}")
         fun iconColor(slot: IconSlot) = stringPreferencesKey("icon_color_${slot.name}")
+        fun tickGlyph(slot: com.floatingisland.core.model.TickSlot) = stringPreferencesKey("tick_glyph_${slot.name}")
+        fun tickShape(slot: com.floatingisland.core.model.TickSlot) = stringPreferencesKey("tick_shape_${slot.name}")
+        fun tickColor(slot: com.floatingisland.core.model.TickSlot) = stringPreferencesKey("tick_color_${slot.name}")
     }
 
     private val _settings = MutableStateFlow(IslandSettings.DEFAULTS)
@@ -131,6 +134,18 @@ class SettingsRepository(
                         iconColors = IconSlot.entries.mapNotNull { slot ->
                             val color = prefs[Keys.iconColor(slot)].toEnumOrNull<IconColorOption>() ?: return@mapNotNull null
                             if (color == IconColorOption.Auto) null else slot to color
+                        }.toMap(),
+                        tickStyles = com.floatingisland.core.model.TickSlot.entries.mapNotNull { slot ->
+                            val glyph = prefs[Keys.tickGlyph(slot)].toEnumOrNull<TickGlyph>()
+                            val shape = prefs[Keys.tickShape(slot)].toEnumOrNull<TickShape>()
+                            val color = prefs[Keys.tickColor(slot)].toEnumOrNull<IconColorOption>()
+                            if (glyph == null && shape == null && color == null) return@mapNotNull null
+                            val style = TickStyle(
+                                glyph = glyph ?: TickGlyph.Check,
+                                shape = shape ?: TickShape.Circle,
+                                color = color ?: IconColorOption.Auto,
+                            )
+                            if (style == TickStyle()) null else slot to style
                         }.toMap(),
                     )
                 }
@@ -200,6 +215,12 @@ class SettingsRepository(
                     IconSlot.entries.forEach { slot ->
                         prefs[Keys.iconChoice(slot)] = next.iconOptionId(slot)
                         prefs[Keys.iconColor(slot)] = next.iconColorOption(slot).name
+                    }
+                    com.floatingisland.core.model.TickSlot.entries.forEach { slot ->
+                        val style = next.tickStyleFor(slot)
+                        prefs[Keys.tickGlyph(slot)] = style.glyph.name
+                        prefs[Keys.tickShape(slot)] = style.shape.name
+                        prefs[Keys.tickColor(slot)] = style.color.name
                     }
                 }
             }

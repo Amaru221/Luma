@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,7 +76,9 @@ import com.floatingisland.core.machine.IslandIntent
 import com.floatingisland.core.machine.IslandState
 import com.floatingisland.core.machine.displayItem
 import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.ChatBrand
 import com.floatingisland.core.model.ChargingItem
+import com.floatingisland.core.model.TickSlot
 import com.floatingisland.core.model.FlashlightItem
 import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.priority
@@ -717,9 +720,10 @@ class IslandOverlaySession(
         }
         if (touchRegionInstalled) {
             composeView?.requestLayout()
-        } else if (!isEffectivelyHidden() && coordinator.state.value is IslandState.Compact) {
-            // Compact window width depends on the calibrated camera hole: rebuild its params (same window,
-            // rare settings change, never per frame).
+        } else {
+            // Compact window bounds/position depend on the calibrated hole and the movement arrows:
+            // always rebuild the cached params (even while the overlay is hidden behind our app) so the
+            // pill reappears already moved/calibrated as soon as the overlay is visible again.
             val params = buildLayoutParams(WindowMode.Tight)
             compactParams = params
             if (compactAttached) {
@@ -846,6 +850,11 @@ class IslandOverlaySession(
                                     accent = item.accent,
                                     holdMs = 1_900L,
                                     brand = item.brand,
+                                    tickSlot = when (item.brand) {
+                                        ChatBrand.WhatsApp -> TickSlot.WhatsAppMessages
+                                        ChatBrand.Telegram -> TickSlot.TelegramMessages
+                                        null -> TickSlot.Notifications
+                                    },
                                 )
                             )
                         )
@@ -915,6 +924,16 @@ class IslandOverlaySession(
                                 icon = AlertIcon.Phone,
                                 accent = origin.accent,
                                 holdMs = PresencePolicy.INCOMING_CALL_ALERT_MS,
+                                brand = when (origin) {
+                                    CallOrigin.WhatsApp -> ChatBrand.WhatsApp
+                                    CallOrigin.Telegram -> ChatBrand.Telegram
+                                    CallOrigin.Phone -> null
+                                },
+                                tickSlot = when (origin) {
+                                    CallOrigin.WhatsApp -> TickSlot.WhatsAppCalls
+                                    CallOrigin.Telegram -> TickSlot.TelegramCalls
+                                    CallOrigin.Phone -> TickSlot.Calls
+                                },
                             )
                         )
                     )
@@ -1244,9 +1263,13 @@ class IslandOverlaySession(
                     LocalIslandPalette provides palette,
                 ) {
                     val item = remember { IdleItem(time = "9:41", batteryPercent = 76) }
-                    val holeEnabled = settings.cameraHoleEnabled
+                    // While the island is displaced with the arrows the hole is no longer wrapped: the
+                    // preview shows the real classic capsule at the displaced position (live feedback).
+                    val holeEnabled = settings.cameraHoleActive
                     val holeWidthDp = settings.normalizedCameraHoleWidthDp
                     val holeHeightDp = settings.normalizedCameraHoleHeightDp
+                    val offsetXDp = settings.normalizedIslandOffsetXDp
+                    val offsetYDp = settings.normalizedIslandOffsetYDp
                     val capsuleWidthDp = if (holeEnabled) {
                         IslandDimens.compactWidthWithHole(item, holeWidthDp)
                     } else {
@@ -1259,16 +1282,22 @@ class IslandOverlaySession(
                     }
                     val capsuleRadiusDp = capsuleHeightDp / 2f
                     val glass = settings.pillStyle == PillStyle.LiquidGlass
-                    // Calibration preview is always pinned top-centre over the physical cutout, whatever
-                    // screen anchor the island uses in normal operation.
+                    val baseTopDp = if (settings.cameraHoleEnabled) {
+                        config.topOffsetDp
+                    } else {
+                        config.topOffsetDp + (settings.normalizedTopOffsetDp - 12f).coerceAtLeast(0f)
+                    }
+                    // Calibration preview follows the movement arrows; at offset 0 it is pinned top-centre
+                    // over the physical cutout with the red/white hole guide.
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = config.topOffsetDp.dp),
+                            .padding(top = (baseTopDp + offsetYDp).coerceAtLeast(0f).dp, bottom = 24.dp),
                         contentAlignment = Alignment.TopCenter,
                     ) {
                         Box(
                             modifier = Modifier
+                                .offset(x = offsetXDp.dp)
                                 .requiredSize(capsuleWidthDp.dp, capsuleHeightDp.dp)
                                 .clip(RoundedCornerShape(capsuleRadiusDp.dp)),
                             contentAlignment = Alignment.Center,
@@ -1820,10 +1849,10 @@ class IslandOverlaySession(
     private fun emitBatteryAlert(alert: BatteryAlert?, percent: Int) {
         when (alert) {
             BatteryAlert.Full -> coordinator.send(
-                IslandIntent.Pulse(IslandAlert("Carga completa", AlertIcon.Check, 0xFFA9E8C6, 2_800L))
+                IslandIntent.Pulse(IslandAlert("Carga completa", AlertIcon.Check, 0xFFA9E8C6, 2_800L, tickSlot = TickSlot.FullCharge))
             )
             BatteryAlert.Low -> coordinator.send(
-                IslandIntent.Pulse(IslandAlert("Batería baja · $percent%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L))
+                IslandIntent.Pulse(IslandAlert("Batería baja · $percent%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L, tickSlot = TickSlot.LowBattery))
             )
             null -> Unit
         }

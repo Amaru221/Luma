@@ -2,13 +2,18 @@ package com.floatingisland.app.ui.settings
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -37,13 +42,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -54,11 +58,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.floatingisland.app.data.AccentPalette
 import com.floatingisland.app.data.EntranceEffect
 import com.floatingisland.app.data.IconEditTarget
@@ -96,7 +103,6 @@ fun IslandSettingsSheet(
     onUpdate: ((IslandSettings) -> IslandSettings) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
     val accessibilityConnected = OverlayState.accessibilityRunning.collectAsState().value
@@ -104,9 +110,9 @@ fun IslandSettingsSheet(
     val accessibilityEnabled = accessibilityConnected || OverlayState.isAccessibilityEnabled(context)
     val liveHolePreviewAvailable = accessibilityConnected || systemOverlayRunning
     var showResetDialog by remember { mutableStateOf(false) }
-    var showTickEditor by remember { mutableStateOf(false) }
     var showOtherIcons by remember { mutableStateOf(false) }
-    val iconCustomCount = IconSlot.entries.count { settings.isSlotCustomized(it) } + if (settings.isTickCustomized()) 1 else 0
+    val iconCustomCount = IconSlot.entries.count { settings.isSlotCustomized(it) } +
+        settings.tickStyles.size + (if (settings.isTickCustomized()) 1 else 0)
 
     // While this sheet is open the running overlay pins the real compact pill at the top of the display
     // (over the real status bar and camera cutout), so the camera-hole sliders are calibrated against
@@ -116,11 +122,37 @@ fun IslandSettingsSheet(
         onDispose { OverlayState.setHolePreviewVisible(false) }
     }
 
-    ModalBottomSheet(
+    // Custom full-height sheet instead of ModalBottomSheet: its swipe-to-dismiss used to compete with
+    // the inner scroll and closed the sheet when reaching the bottom and dragging/scroll back up.
+    // Here only the scrim, the close button, "Listo" or Back close it; scrolling never does.
+    Dialog(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+            )
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.94f)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { },
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 2.dp,
+            ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -293,20 +325,11 @@ fun IslandSettingsSheet(
             SettingsLabel(
                 "Iconos por píldora y tic derecho",
                 if (iconCustomCount == 0) {
-                    "Toca el icono redondo de cada píldora o aviso en Inicio para cambiar su dibujo, su color y el tic derecho (dibujo, cuadro y color)."
+                    "Toca el icono redondo de cada píldora o aviso en Inicio para cambiar su dibujo, su color y su propio tic derecho (dibujo, cuadro y color). Cada píldora tiene su tic individual."
                 } else {
-                    "$iconCustomCount personalizado${if (iconCustomCount == 1) "" else "s"} · toca el icono de cada fila en Inicio para cambiarlo, o edita aquí el tic derecho y los iconos de Demo/Lab."
+                    "$iconCustomCount personalizado${if (iconCustomCount == 1) "" else "s"} · toca el icono de cada fila en Inicio para cambiar su dibujo, su color o su propio tic; aquí solo quedan los iconos de Demo/Lab."
                 },
             )
-            OutlinedButton(
-                onClick = { showTickEditor = true },
-                modifier = Modifier.fillMaxWidth().height(44.dp),
-                shape = RoundedCornerShape(50),
-            ) {
-                Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Editar tic derecho", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            }
             OutlinedButton(
                 onClick = { showOtherIcons = true },
                 modifier = Modifier.fillMaxWidth().height(44.dp),
@@ -505,6 +528,8 @@ fun IslandSettingsSheet(
                 Text("Listo", fontWeight = FontWeight.SemiBold)
             }
         }
+            }
+        }
     }
 
     if (showResetDialog) {
@@ -532,15 +557,6 @@ fun IslandSettingsSheet(
                     Text("Cancelar")
                 }
             },
-        )
-    }
-
-    if (showTickEditor) {
-        IconSlotEditorDialog(
-            target = IconEditTarget(slot = null, includeTick = true),
-            settings = settings,
-            onUpdate = onUpdate,
-            onDismiss = { showTickEditor = false },
         )
     }
 

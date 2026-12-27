@@ -1182,3 +1182,36 @@ Wi‑Fi on, avión off).
   `d8e2985d77e85fd999f5b37187d3f991e07e36986fe94a3465939da5fecbe067`), `SHA256SUMS.txt`,
   `RELEASE_NOTES.md` (novedades 1.3.0 + historial), `signing/README.md` y README (1.3.0, 194 tests,
   80 goldens). Artefactos 1.2.0 retirados de `releases/`. Publicada en GitHub como `v1.3.0`.
+
+## Ronda 50 - Ronda 46: Liquid Glass más cristalino, movimiento arreglado, tic individual por píldora, logos en Inicio y hoja sin cierres accidentales (release 1.3.1)
+
+- **Liquid Glass refinado:** `LiquidGlass.kt` reescrito con cristal mucho más translúcido (alfa base ~0,36–0,58,
+  escarcha azul hielo → azul profundo), cáusticas del tema/acento más intensas, brillo lechoso diagonal, blobs
+  cáusticos, gotas de luz, halo exterior + borde luminoso de 6 paradas, doble línea de refracción, destellos
+  especulares más largos y luz de lente inferior de 2 capas con glow; leve tinte central oscuro para legibilidad.
+  Luminancia media del cristal en los goldens: ~110 → ~170/255 (glass_pill_idle/music/alert re-grabados).
+- **Movimiento de la isla arreglado:** en `IslandOverlaySession.applySettings` los parámetros de la ventana compacta
+  ahora se reconstruyen **siempre** (aunque el overlay esté oculto tras la app) y se aplican con `updateViewLayout` si
+  está adjunta; antes solo se hacía con el overlay visible/en Compact y al volver se reutilizaban los antiguos.
+  La píldora de vista previa de la hoja (`buildHolePreviewView`) también sigue a las flechas: usa
+  `cameraHoleActive`, cápsula clásica al moverla, padding superior + offset Y y `offset(x = offsetX)`; al volver a
+  0,0 reaparece anclada arriba-centro con la guía roja. Verificado en emulador: X +18 dp → ventana compacta `Luma`
+  pasa de frame x 360 a 414 px; Restablecer vuelve a 0,0. Capturas `209` (vista previa movida) y `210` (overlay movido).
+- **Tic individual por píldora:** nuevo `TickSlot` en `island-core` (26 dueños: carga, carga completa, batería baja,
+  mensajes/llamadas WhatsApp y Telegram, llamadas, notificaciones, navegador, navegación, bloqueo, volumen,
+  temporizador y 13 estados), `TickStyle` + `tickStyles: Map<TickSlot, TickStyle>` en `IslandSettings`, helpers
+  `tickStyleFor/withTickStyle/resetTick/isTickCustomized(slot)/tickSlotFor(alert)`, persistencia DataStore
+  `tick_glyph_/tick_shape_/tick_color_<TickSlot>`. `IslandAlert.tickSlot` explícito en pulsos de notificación, llamada,
+  carga completa y batería baja; avisos usan su tick según ranura/marca. `IconSlotEditorDialog` edita el tic de su
+  `tickSlot` (no global) y la vista previa usa ese tic. Eliminado «Editar tic derecho» de Ajustes → Iconos; cada fila
+  de Inicio abre su editor con su tic propio. Compatibilidad: los campos globales antiguos siguen como valor por
+  defecto. Goldens nuevos `hole_alert_whatsapp_custom_tick` y `hole_alert_telegram_custom_tick` (82 en total).
+- **Logos de WhatsApp/Telegram también en Inicio:** `FeatureSwitchRow`/`EditableIconBubble` aceptan `brand`; las filas
+  de mensajes y llamadas de WhatsApp/Telegram muestran su logo por defecto (respetando dibujo/color personalizados).
+- **Hoja Apariencia, cámara y overlay:** `ModalBottomSheet` sustituido por un `Dialog` a pantalla completa con scrim,
+  `Surface` al 94 % de altura, clickable neutral para absorber toques y `Column.verticalScroll`: el scroll ya no
+  compite con el swipe-to-dismiss; solo cierran X, Listo, scrim o Atrás.
+- **Tests/builds:** 67 core + 128 app = **195 unitarios OK**; **82 goldens** verificados; debug y release OK.
+  **Release 1.3.1** (versionCode 8): `releases/luma-1.3.1.apk` (1 669 139 B, v2 + zipalign OK, SHA-256
+  `c41fcb7378d94cd704936358465bd606bf5b113de6f76de9a391a9a14c61890a`), mapping gz, `SHA256SUMS.txt`,
+  `RELEASE_NOTES.md`, `signing/README.md`, README y `docs/ITERATION_LOG.md` actualizados; tag/release `v1.3.1`.

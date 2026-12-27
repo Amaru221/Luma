@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
+import com.floatingisland.app.data.tickSlotFor
+import com.floatingisland.app.data.tickStyleFor
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AlertIcon
@@ -126,6 +128,7 @@ fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier:
     val hole = IslandDimens.clampHoleWidth(holeWidthDp)
     val hasText = !alert.status && alert.title.isNotEmpty()
     val tickSettings = LocalIslandSettings.current
+    val tickStyle = tickSettings.tickStyleFor(tickSlotFor(alert))
     Row(
         modifier = modifier
             .fillMaxSize()
@@ -163,8 +166,8 @@ fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier:
                         AnimatedTick(
                             tint = alertTickTint(alert),
                             modifier = Modifier.size((IslandDimens.ALERT_TICK_SIZE - 1f).dp),
-                            glyph = tickSettings.tickGlyph,
-                            shape = tickSettings.tickShape,
+                            glyph = tickStyle.glyph,
+                            shape = tickStyle.shape,
                         )
                     }
                 }
@@ -173,8 +176,8 @@ fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier:
                     AnimatedTick(
                         tint = alertTickTint(alert),
                         modifier = Modifier.size(IslandDimens.ALERT_TICK_SIZE.dp),
-                        glyph = tickSettings.tickGlyph,
-                        shape = tickSettings.tickShape,
+                        glyph = tickStyle.glyph,
+                        shape = tickStyle.shape,
                     )
                 }
             }

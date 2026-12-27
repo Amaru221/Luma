@@ -23,7 +23,7 @@ internal fun brandTint(brand: ChatBrand): Color = when (brand) {
     ChatBrand.Telegram -> Color(0xFF3BB4F0)
 }
 
-private fun brandDrawable(brand: ChatBrand): Int = when (brand) {
+internal fun brandDrawable(brand: ChatBrand): Int = when (brand) {
     ChatBrand.WhatsApp -> R.drawable.ic_brand_whatsapp
     ChatBrand.Telegram -> R.drawable.ic_brand_telegram
 }
