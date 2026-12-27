@@ -729,8 +729,6 @@ class IslandOverlaySession(
             if (compactAttached) {
                 compactView?.let { view -> runCatching { windowManager.updateViewLayout(view, params) } }
             }
-            // Refresh the fullscreen window too so enabling/disabling Liquid Glass updates its backdrop blur.
-            if (windowAttached && mainMode != MainMode.Hidden) showMainWindow(mainMode, force = true)
         }
     }
 
@@ -1486,6 +1484,11 @@ class IslandOverlaySession(
             detachMainWindow()
             return
         }
+        // Never capture the whole screen while the keyguard/lock screen is showing: an expanded card
+        // window stays pass-through so unlocking gestures, PIN pad and fingerprint always receive touches.
+        val keyguardLocked = runCatching {
+            (context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
+        }.getOrDefault(false)
         // z-order: the compact window is attached first (below) and the main fullscreen window after (above).
         ensureCompactAttached()
         if (state is IslandState.Compact) {
@@ -1498,7 +1501,7 @@ class IslandOverlaySession(
             // Expanded card: fullscreen touchable (outside taps collapse the card). Alert pulses and exit
             // morphs: visible but touch-through, so the app below keeps receiving every touch (typing in a
             // chat is never interrupted when a notification popup / alert pulse shows up).
-            val mode = if (state is IslandState.Expanded) MainMode.Touchable else MainMode.Passthrough
+            val mode = if (state is IslandState.Expanded && !keyguardLocked) MainMode.Touchable else MainMode.Passthrough
             showMainWindow(mode)
             // Keep the compact window attached (its composition stays alive) but invisible: the main window
             // above covers the whole screen while expanded / alert / morphing.
@@ -1567,7 +1570,7 @@ class IslandOverlaySession(
         }
     }
 
-    private fun showMainWindow(mode: MainMode, force: Boolean = false) {
+    private fun showMainWindow(mode: MainMode) {
         val view = composeView ?: return
         val visible = mode != MainMode.Hidden
         val params = buildLayoutParams(WindowMode.Fullscreen).apply {
@@ -1590,7 +1593,7 @@ class IslandOverlaySession(
                 }
                 .onFailure { Log.w(TAG, "addView failed", it) }
         } else {
-            if (force || mainMode != mode) {
+            if (mainMode != mode) {
                 view.visibility = if (visible) View.VISIBLE else View.INVISIBLE
                 runCatching { windowManager.updateViewLayout(view, params) }
                     .onFailure { Log.w(TAG, "updateViewLayout (main mode) failed", it) }
@@ -1720,16 +1723,6 @@ class IslandOverlaySession(
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-            // Real backdrop blur behind the glass (Android 12+ when cross-window blur is available):
-            // iOS-style frosted see-through pill/card instead of a flat dark tint.
-            if (settings.pillStyle == PillStyle.LiquidGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val blurAvailable = runCatching { windowManager.isCrossWindowBlurEnabled }.getOrDefault(false)
-                if (blurAvailable) {
-                    val radiusDp = if (fullscreen) 36f else 24f
-                    setBlurBehindRadius(dp(radiusDp, density))
-                    this.flags = this.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                }
             }
         }
         return params

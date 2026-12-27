@@ -1,12 +1,36 @@
-# Luma 1.3.4 — Notas de la versión
+# Luma 1.3.5 — Notas de la versión
 
-**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 11 · **versionName:** 1.3.4
-**Archivo:** [`luma-1.3.4.apk`](luma-1.3.4.apk) (1 685 547 bytes · ~1,69 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
+**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 12 · **versionName:** 1.3.5
+**Archivo:** [`luma-1.3.5.apk`](luma-1.3.5.apk) (1 669 163 bytes · ~1,67 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
 **Requisitos:** Android 8.0+ (API 26) · **targetSdk:** 35 (Android 15)
 
-La **1.3.4** rediseña **Liquid Glass** de verdad, al estilo del centro de control de iPhone/Astro: cristal
-claro y neutro con **desenfoque real del fondo** (blur de ventana en Android 12+), borde blanco nítido y
-brillo líquido, aplicado también a **todas las tarjetas** con fondos translúcidos.
+> **Corrección urgente (sustituye a la 1.3.4, retirada):** la 1.3.4 activaba el *blur* nativo de ventana
+> (`FLAG_BLUR_BEHIND` / `setBlurBehindRadius`) sobre los overlays de accesibilidad; en algunos móviles
+> (Nothing A065 / Android 16) eso dejaba la **pantalla de bloqueo bloqueada**. La 1.3.5 elimina todo el
+> blur nativo de ventana y añade una protección para que la isla **nunca capture los toques con el móvil
+> bloqueado**. Se mantiene el rediseño visual del cristal claro y las tarjetas translúcidas.
+
+---
+
+## ✨ Novedades de la 1.3.5
+
+### 🛡️ Arreglo crítico de la pantalla de bloqueo
+- **Eliminado el blur nativo de ventana** de los overlays y del diálogo de Ajustes (`FLAG_BLUR_BEHIND`,
+  `setBlurBehindRadius`, `setBackgroundBlurRadius`): era lo que dejaba inutilizable la pantalla de bloqueo
+  en el Nothing A065.
+- **Protección extra:** con la pantalla bloqueada (`KeyguardManager.isKeyguardLocked`) la ventana
+  fullscreen de la isla permanece siempre en modo *passthrough* (`FLAG_NOT_TOUCHABLE`), nunca táctil,
+  aunque hubiera una tarjeta expandida; los gestos de desbloqueo, PIN y huella siempre pasan. La píldora
+  compacta sigue siendo la única zona táctil (arriba, su tamaño normal).
+- Release **1.3.4 retirada** de GitHub y sustituida por la **1.3.5**.
+
+### 🫧 Liquid Glass visual (sin blur de ventana)
+- Se conserva el **cristal claro y neutro** estilo iPhone/Astro dibujado por Compose: escarcha blanco-azulada
+  translúcida (~0,28–0,44), brillo lechoso diagonal, velo central para legibilidad, cáusticas blancas,
+  gotas de luz, **borde blanco nítido con halo**, doble línea de refracción, destellos especulares y luz
+  inferior con un toque del acento.
+- **Tarjetas en cristal:** las 16 tarjetas usan fondos translúcidos (~34 %) que dejan ver el cristal de
+  detrás y llevan encima el marco de cristal; en modo Normal todo sigue opaco como siempre.
 
 ---
 

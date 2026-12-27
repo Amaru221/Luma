@@ -67,6 +67,7 @@
 | R47 | **Selectores en carrusel horizontal:** `ChoiceCarousel` sustituye `FlowRow` en ticks (dibujo/cuadro/color), iconos, colores, estilos de píldora, animaciones de entrada, paletas y resto de selectores de Ajustes/Inicio/editor por píldora para ahorrar espacio | **Hecho** (ronda 47; builds y 195 tests OK; release 1.3.2) |
 | R48 | **Logo WhatsApp corregido** (`evenOdd`); **defaults solo esenciales** (píldoras/avisos/estados y categorías de notificación independientes); **tarjetas centradas** al desplazar la píldora (`offset × (1−travel)`); **el hueco de cámara sigue a la píldora** al moverla (sigue activo para cámaras en otras posiciones del dispositivo) | **Hecho** (ronda 48; 195 tests, 82 goldens; release 1.3.3) |
 | R49 | **Liquid Glass real estilo iPhone/Astro:** blur de fondo de ventana (API 31+), cristal claro y neutro con borde blanco/halo/refracción/gotas, scrim al abrir tarjeta y **tarjetas translúcidas** (16 tarjetas con arte al 34 % + marco de cristal) | **Hecho** (ronda 49; 195 tests, 82 goldens; release 1.3.4) |
+| R50 | **Hotfix crítico 1.3.5:** retirado el blur nativo de ventana que bloqueaba la pantalla de bloqueo en Nothing A065; protección `KeyguardManager.isLocked` → ventana fullscreen siempre NOT_TOUCHABLE con el móvil bloqueado; release 1.3.4 eliminada de GitHub y sustituida por 1.3.5 instalada en el móvil | **Hecho** (ronda 50; verificado en Nothing A065) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2822,3 +2823,24 @@ opciones de iconos para la mayoría que sea posible.»
 - [x] Liquid Glass real con desenfoque de fondo (blur de ventana) y cristal claro estilo iPhone/Astro.
 - [x] Aplicado también a las tarjetas con diseño translúcido y marco de cristal, sin afectar al modo Normal.
 - [x] 195 tests + 82 goldens + release 1.3.4 publicada; docs actualizadas.
+
+## Ronda 50 (hotfix crítico): pantalla de bloqueo bloqueada por el blur nativo (cerrado, release 1.3.5; retira la 1.3.4)
+
+### Reporte del usuario
+> «He enchufado el móvil por cable, el último cambio que has hecho de liquid glass me has dejado la pantalla en el bloqueo
+> totalmente bloqueada, no puedo desbloquearlo ni hacer nada. Corrígelo y déjalo instalado en mi móvil, también deshaz la
+> release para que nadie pueda descargarla y genera la nueva. Asegúrate de que funciona.»
+
+### Evidencia
+- `adb -s 215e4698 dumpsys window windows` mostró las ventanas `Luma` con `blurBehindRadius=95/63` y `FLAG_BLUR_BEHIND`
+  sobre la pantalla de bloqueo; al borrar el servicio de accesibilidad la pantalla respondió.
+- Corrección: blur nativo eliminado por completo de overlays y hoja; `keyguardLocked` fuerza `MainMode.Passthrough` para
+  la fullscreen; tras instalar `luma-1.3.5.apk` en el Nothing A065 y reactivar accesibilidad, las ventanas `Luma` salen sin
+  `BLUR_BEHIND` y la fullscreen con `FLAG_NOT_TOUCHABLE`.
+- GitHub: release/tag `v1.3.4` eliminados; publicada `v1.3.5` con `releases/luma-1.3.5.apk` y mapping gz.
+- 195 tests unitarios y 82 goldens OK.
+
+### Definición de Done (R50) — todas las casillas cumplidas
+- [x] Causa encontrada y eliminada; protección extra para la pantalla de bloqueo.
+- [x] Release 1.3.4 retirada de GitHub y del repo; nueva release 1.3.5 publicada.
+- [x] Instalada y verificada en el Nothing A065; docs actualizadas.

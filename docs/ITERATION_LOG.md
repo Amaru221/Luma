@@ -1271,3 +1271,19 @@ Wi‑Fi on, avión off).
 - **Release 1.3.4** (versionCode 11): `releases/luma-1.3.4.apk` (1 685 547 B, v2 + zipalign OK, SHA-256
   `6f6110b62746425e1a3e48e7438c68d271b3b5b72bfaca25adf8981c4eb5ac7f`), mapping gz, notas, README y
   `workflow_state.md`; tag/release `v1.3.4`.
+
+## Ronda 54 - Ronda 50 (hotfix crítico): retirado el blur nativo que bloqueaba la pantalla de bloqueo (release 1.3.5, retira la 1.3.4)
+
+- **Incidencia:** la 1.3.4 (blur nativo `FLAG_BLUR_BEHIND` + `setBlurBehindRadius` en overlays y
+  `setBackgroundBlurRadius` en la hoja) dejó la pantalla de bloqueo del Nothing A065 (Android 16) sin responder.
+  Verificado en el móvil: la ventana compacta `Luma` seguía con `blurBehindRadius=63` y la fullscreen con
+  `blurBehindRadius=95`; al desactivar el servicio la pantalla volvió a responder y los overlays desaparecieron.
+- **Corrección:** eliminado todo el blur nativo de ventana (`buildLayoutParams`, `applySettings`/`showMainWindow(force)`,
+  diálogo de Ajustes). Añadida protección con `KeyguardManager.isKeyguardLocked`: con el móvil bloqueado la ventana
+  fullscreen nunca es `Touchable` (siempre `NOT_TOUCHABLE`), evitando capturar gestos/PIN/huella; la compacta mantiene
+  solo su región superior. Se conserva el rediseño visual del cristal y las tarjetas translúcidas.
+- **Publicación:** release **v1.3.4 eliminada de GitHub** (release + tag) y artefactos retirados de `releases/`.
+  Nueva **release 1.3.5** (versionCode 12, `releases/luma-1.3.5.apk`, 1 669 163 B, SHA-256
+  `aa439c43cd10c757354c0869e91511ee26e1b230d70498b43409806818d8daa2`, mapping gz `b0fbaa3f…271c7f8`), instalada en
+  el Nothing A065 por encima de la 1.3.4 y verificada: overlays sin `BLUR_BEHIND` y fullscreen `NOT_TOUCHABLE`,
+  servicio de accesibilidad reactivado. 195 tests unitarios y 82 goldens OK.
