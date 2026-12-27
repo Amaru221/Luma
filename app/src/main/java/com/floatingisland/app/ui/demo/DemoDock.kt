@@ -484,7 +484,8 @@ private fun LiveControls(
     val weatherReading by graph.weather.collectAsState()
     val weather = weatherReading
     var lastWeatherTest by remember { mutableStateOf<String?>(null) }
-    var mediaTestRunning by remember { mutableStateOf(MediaTest.isRunning) }
+    var mediaTestRunning by remember { mutableStateOf(MediaTest.isRunning && !MediaTest.isVideoRunning) }
+    var videoTestRunning by remember { mutableStateOf(MediaTest.isVideoRunning) }
     LaunchedEffect(Unit) { graph.refreshAccess() }
     val flowRule = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -581,6 +582,35 @@ private fun LiveControls(
                         mediaTestRunning = false
                     } else if (MediaTest.start(context)) {
                         mediaTestRunning = true
+                        videoTestRunning = false
+                    }
+                },
+                style = DockButtonStyle.Outline,
+                height = 34.dp,
+            )
+        }
+
+        // Video-like MediaSession helper (no metadata, BUFFERING→PLAYING, no skip actions): verifies the
+        // video path (YouTube/Flow style) on emulators without a video app installed.
+        LiveSourceRow(
+            icon = Icons.Rounded.MusicNote,
+            title = "Video test",
+            subtitle = if (videoTestRunning) {
+                "Buffering→playing video session active · no metadata, controls via fallback"
+            } else {
+                "Runs a video-like MediaSession (no metadata, BUFFERING first, skip fallback)"
+            },
+        ) {
+            DockButton(
+                icon = if (videoTestRunning) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                label = if (videoTestRunning) "Stop" else "Start",
+                onClick = {
+                    if (videoTestRunning) {
+                        MediaTest.stop()
+                        videoTestRunning = false
+                    } else if (MediaTest.start(context, asVideo = true)) {
+                        videoTestRunning = true
+                        mediaTestRunning = false
                     }
                 },
                 style = DockButtonStyle.Outline,

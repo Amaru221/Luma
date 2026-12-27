@@ -196,6 +196,52 @@ private fun lockOptions(): List<IconOption> = iconOptions(
     "key" to "Llave",
 )
 
+/**
+ * Slots editable inline from the Home pill/alert switches: every real pill or alert row edits its own
+ * icon there (tap the icon bubble) together with the right-hand tick where applicable.
+ */
+val HOME_EDITABLE_SLOTS: Set<IconSlot> by lazy {
+    setOf(
+    IconSlot.Charging,
+    IconSlot.LowBattery,
+    IconSlot.Flashlight,
+    IconSlot.Volume,
+    IconSlot.Navigation,
+    IconSlot.IdleWeather,
+    IconSlot.Message,
+    IconSlot.Call,
+    IconSlot.Tailscale,
+    IconSlot.LockPulse,
+    IconSlot.Wifi,
+    IconSlot.Headphones,
+    IconSlot.Bluetooth,
+    IconSlot.Airplane,
+    IconSlot.Dnd,
+    IconSlot.Location,
+    IconSlot.Usb,
+    IconSlot.Hotspot,
+    IconSlot.Nfc,
+    IconSlot.PowerSave,
+    IconSlot.Silent,
+    IconSlot.Vibrate,
+    IconSlot.MobileData,
+    )
+}
+
+/** Slots without a Home switch (Lab/demo-only pills, media art…): listed under «Otros iconos» in Settings. */
+val OTHER_ICON_SLOTS: List<IconSlot> by lazy { IconSlot.entries.filter { it !in HOME_EDITABLE_SLOTS } }
+
+/**
+ * What the per-pill editor opened from a Home row must show: the row's own [slot] (icon + colour) and/or
+ * the shared right-hand [includeTick] section (glyph, chip shape, colour) for rows that fire alert pulses.
+ */
+data class IconEditTarget(
+    val slot: IconSlot? = null,
+    val includeTick: Boolean = false,
+) {
+    val isValid: Boolean get() = slot != null || includeTick
+}
+
 /** Resolved glyph id for [slot] (persisted override or the slot default). */
 fun IslandSettings.iconOptionId(slot: IconSlot): String = slot.option(iconChoices[slot]).id
 

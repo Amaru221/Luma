@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatingisland.app.data.AccentPalette
 import com.floatingisland.app.data.EntranceEffect
+import com.floatingisland.app.data.IconEditTarget
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.IslandSettings
@@ -92,7 +93,8 @@ fun IslandSettingsSheet(
     val accessibilityEnabled = accessibilityConnected || OverlayState.isAccessibilityEnabled(context)
     val liveHolePreviewAvailable = accessibilityConnected || systemOverlayRunning
     var showResetDialog by remember { mutableStateOf(false) }
-    var showIconEditor by remember { mutableStateOf(false) }
+    var showTickEditor by remember { mutableStateOf(false) }
+    var showOtherIcons by remember { mutableStateOf(false) }
     val iconCustomCount = IconSlot.entries.count { settings.isSlotCustomized(it) } + if (settings.isTickCustomized()) 1 else 0
 
     // While this sheet is open the running overlay pins the real compact pill at the top of the display
@@ -240,22 +242,30 @@ fun IslandSettingsSheet(
 
             SettingsSection("Iconos")
             SettingsLabel(
-                "Tic derecho, dibujos y colores",
+                "Iconos por píldora y tic derecho",
                 if (iconCustomCount == 0) {
-                    "Elige el icono y el cuadro del tic derecho, cambia el dibujo de cada icono (29 en total) y personaliza su color."
+                    "Toca el icono redondo de cada píldora o aviso en Inicio para cambiar su dibujo, su color y el tic derecho (dibujo, cuadro y color)."
                 } else {
-                    "$iconCustomCount personalizado${if (iconCustomCount == 1) "" else "s"} · toca para cambiar el tic, los dibujos o sus colores."
+                    "$iconCustomCount personalizado${if (iconCustomCount == 1) "" else "s"} · toca el icono de cada fila en Inicio para cambiarlo, o edita aquí el tic derecho y los iconos de Demo/Lab."
                 },
             )
-            IconTickPreview(settings, modifier = Modifier.padding(bottom = 4.dp))
             OutlinedButton(
-                onClick = { showIconEditor = true },
+                onClick = { showTickEditor = true },
                 modifier = Modifier.fillMaxWidth().height(44.dp),
                 shape = RoundedCornerShape(50),
             ) {
                 Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Personalizar iconos", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Editar tic derecho", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+            OutlinedButton(
+                onClick = { showOtherIcons = true },
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(50),
+            ) {
+                Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Otros iconos (Demo/Lab)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
 
             SettingsSection("Isla")
@@ -476,11 +486,20 @@ fun IslandSettingsSheet(
         )
     }
 
-    if (showIconEditor) {
-        IconCustomizationDialog(
+    if (showTickEditor) {
+        IconSlotEditorDialog(
+            target = IconEditTarget(slot = null, includeTick = true),
             settings = settings,
             onUpdate = onUpdate,
-            onDismiss = { showIconEditor = false },
+            onDismiss = { showTickEditor = false },
+        )
+    }
+
+    if (showOtherIcons) {
+        OtherIconsDialog(
+            settings = settings,
+            onUpdate = onUpdate,
+            onDismiss = { showOtherIcons = false },
         )
     }
 }

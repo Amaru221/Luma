@@ -114,6 +114,44 @@ class IconCustomizationTest {
     }
 
     @Test
+    fun `home inline slots cover every real pill row and other slots stay reachable`() {
+        listOf(
+            "Charging", "LowBattery", "Flashlight", "Volume", "Navigation", "IdleWeather",
+            "Message", "Call", "Tailscale", "LockPulse", "Wifi", "Headphones", "Bluetooth",
+            "Airplane", "Dnd", "Location", "Usb", "Hotspot", "Nfc", "PowerSave", "Silent",
+            "Vibrate", "MobileData",
+        ).forEach { assertTrue("$it should be editable from a Home row", IconSlot.valueOf(it) in HOME_EDITABLE_SLOTS) }
+        assertTrue("other slots must be disjoint from Home slots", OTHER_ICON_SLOTS.none { it in HOME_EDITABLE_SLOTS })
+        assertEquals(
+            "Home + other slots must cover the whole catalog",
+            IconSlot.entries.toSet(),
+            HOME_EDITABLE_SLOTS + OTHER_ICON_SLOTS.toSet(),
+        )
+        // Demo/Lab-only slots (no Home switch) remain accessible through «Otros iconos».
+        listOf("Timer", "Recording", "Transfer", "Barcode", "Notes", "Search").forEach {
+            assertTrue("$it should be listed under Otros iconos", IconSlot.valueOf(it) in OTHER_ICON_SLOTS)
+        }
+        assertFalse(IconEditTarget().isValid)
+        assertTrue(IconEditTarget(slot = IconSlot.Charging).isValid)
+        assertTrue(IconEditTarget(includeTick = true).isValid)
+    }
+
+    @Test
+    fun `inline editor reset clears only the target slot and keeps tick`() {
+        val target = IconEditTarget(slot = IconSlot.Flashlight, includeTick = false)
+        val custom = IslandSettings.DEFAULTS.copy(
+            tickGlyph = TickGlyph.Star,
+            iconChoices = mapOf(IconSlot.Flashlight to "sun", IconSlot.Volume to "equalizer"),
+            iconColors = mapOf(IconSlot.Flashlight to IconColorOption.Amber),
+        )
+        val after = if (target.slot != null) custom.resetSlot(target.slot) else custom
+        assertEquals(IconSlot.Flashlight.defaultOption, after.iconOptionId(IconSlot.Flashlight))
+        assertEquals(IconColorOption.Auto, after.iconColorOption(IconSlot.Flashlight))
+        assertTrue(after.isSlotCustomized(IconSlot.Volume))
+        assertEquals(TickGlyph.Star, after.tickGlyph)
+    }
+
+    @Test
     fun `tick customization flag follows glyph shape and colour`() {
         val base = IslandSettings.DEFAULTS
         assertTrue(base.copy(tickGlyph = TickGlyph.Star).isTickCustomized())

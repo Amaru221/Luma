@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,8 +58,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.floatingisland.app.data.IconColorOption
+import com.floatingisland.app.data.IconEditTarget
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.app.data.OTHER_ICON_SLOTS
 import com.floatingisland.app.data.TickGlyph
 import com.floatingisland.app.data.TickShape
 import com.floatingisland.app.data.iconColorOption
@@ -79,20 +79,31 @@ import com.floatingisland.core.model.AlertIcon
 import com.floatingisland.core.model.IslandAlert
 
 /**
- * Full icon-customization editor: live preview of the right-hand tick, tick glyph/shape/colour pickers,
- * and one expandable row per [IconSlot] with its glyph options and colour swatches. Every tap calls
- * [onUpdate] immediately, so the real pill at the top of the screen (overlay) and the app change live.
- * Opened from Home ("Personalizar iconos") and from the "Iconos" section of the settings sheet.
+ * Per-pill icon editor opened from a Home switch row: shows only that row's [IconEditTarget.slot]
+ * (glyph options + colour swatches) and, when the row fires alert pulses, the shared right-hand tick
+ * section (glyph, chip shape, colour). Every tap calls [onUpdate] immediately, so the real pill and
+ * the Home row change live. The Home row itself shows the chosen glyph and colour.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun IconCustomizationDialog(
+fun IconSlotEditorDialog(
+    target: IconEditTarget,
     settings: IslandSettings,
     onUpdate: ((IslandSettings) -> IslandSettings) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.90f).dp
-    var expandedSlot by remember { mutableStateOf<IconSlot?>(null) }
+    if (!target.isValid) return
+    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.88f).dp
+    val slot = target.slot
+    val includeTick = target.includeTick
+    val title = slot?.label ?: "Tic derecho de la píldora"
+    val subtitle = when {
+        slot != null && includeTick -> "${slot.hint} · y el tic derecho"
+        slot != null -> slot.hint
+        else -> "El tic que aparece a la derecha de todos los avisos."
+    }
+    val canReset = (slot != null && settings.isSlotCustomized(slot)) ||
+        (includeTick && settings.isTickCustomized())
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -102,33 +113,30 @@ fun IconCustomizationDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 16.dp)
-                // Fixed height (not heightIn) so the scrollable area keeps stable bounds while a slot row
-                // expands: otherwise remeasuring a wrap-content scroll container jumps the list back to the top.
                 .height(maxHeight),
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 2.dp,
         ) {
             Column(Modifier.padding(top = 14.dp)) {
-                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = "Iconos de la isla",
+                            text = title,
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 21.sp),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Tic derecho, dibujos y colores · se aplica al instante",
+                            text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Cerrar iconos", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Rounded.Close, contentDescription = "Cerrar editor de icono", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -140,55 +148,247 @@ fun IconCustomizationDialog(
                         .padding(top = 8.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // Live preview of the tick inside a dark capsule (replays the pop when anything changes).
-                    IconTickPreview(settings)
+                    if (slot != null) {
+                        SlotEditorSection(slot = slot, settings = settings, onUpdate = onUpdate)
+                    }
+                    if (slot != null && includeTick) {
+                        Spacer(Modifier.height(4.dp))
+                    }
+                    if (includeTick) {
+                        TickEditorSection(settings = settings, onUpdate = onUpdate)
+                    }
+                }
 
-                    // ---------------- Right-hand tick ----------------
-                    SectionHeader("Tic derecho de la píldora", "El tic que aparece a la derecha de todos los avisos.")
-                    PickerLabel("Icono")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TickGlyph.entries.forEach { glyph ->
-                            FilterChip(
-                                selected = settings.tickGlyph == glyph,
-                                onClick = { onUpdate { it.copy(tickGlyph = glyph) } },
-                                label = { Text(glyph.label, fontSize = 12.sp) },
-                                leadingIcon = {
-                                    Icon(tickGlyphVector(glyph), contentDescription = null, modifier = Modifier.size(16.dp))
-                                },
-                            )
-                        }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            onUpdate {
+                                var next = it
+                                if (slot != null) next = next.resetSlot(slot)
+                                if (includeTick) {
+                                    next = next.copy(
+                                        tickGlyph = TickGlyph.Check,
+                                        tickShape = TickShape.Circle,
+                                        tickColor = IconColorOption.Auto,
+                                    )
+                                }
+                                next
+                            }
+                        },
+                        enabled = canReset,
+                        modifier = Modifier.weight(1f).height(46.dp),
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Restablecer", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, maxLines = 1)
                     }
-                    PickerLabel("Cuadro")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TickShape.entries.forEach { shape ->
-                            FilterChip(
-                                selected = settings.tickShape == shape,
-                                onClick = { onUpdate { it.copy(tickShape = shape) } },
-                                label = { Text(shape.label, fontSize = 12.sp) },
-                            )
-                        }
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(0.7f).height(46.dp),
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Text("Listo", fontWeight = FontWeight.SemiBold)
                     }
-                    PickerLabel("Color del tic")
-                    ColorSwatches(
-                        selected = settings.tickColor,
-                        autoDescription = "Automático (color del tema)",
-                        onSelect = { color -> onUpdate { it.copy(tickColor = color) } },
+                }
+            }
+        }
+    }
+}
+
+/** Glyph options and colour swatches for one [slot], with a live preview chip of the resolved look. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SlotEditorSection(
+    slot: IconSlot,
+    settings: IslandSettings,
+    onUpdate: ((IslandSettings) -> IslandSettings) -> Unit,
+) {
+    val optionId = settings.iconOptionId(slot)
+    val option = slot.option(optionId)
+    val colorOption = settings.iconColorOption(slot)
+    val color = previewColor(slot, colorOption)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = 0.20f))
+                .border(1.dp, color.copy(alpha = 0.35f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = slotVectorFor(slot, optionId),
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = slot.label,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "${option.label} · ${colorOption.label}" +
+                    if (settings.isSlotCustomized(slot)) " · personalizado" else "",
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                color = if (settings.isSlotCustomized(slot)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    PickerLabel("Icono")
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
+    ) {
+        slot.options.forEach { opt ->
+            FilterChip(
+                selected = optionId == opt.id,
+                onClick = { onUpdate { it.copy(iconChoices = it.iconChoices + (slot to opt.id)) } },
+                label = { Text(opt.label, fontSize = 12.sp) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = slotVectorFor(slot, opt.id),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
                     )
-                    if (settings.isTickCustomized()) {
-                        TextButton(onClick = {
-                            onUpdate { it.copy(tickGlyph = TickGlyph.Check, tickShape = TickShape.Circle, tickColor = IconColorOption.Auto) }
-                        }) {
-                            Text("Restablecer solo el tic", fontSize = 12.5.sp)
-                        }
+                },
+            )
+        }
+    }
+    PickerLabel("Color")
+    ColorSwatches(
+        selected = colorOption,
+        autoDescription = "Automático (color de diseño de ${slot.label})",
+        onSelect = { picked ->
+            onUpdate {
+                it.copy(
+                    iconColors = if (picked == IconColorOption.Auto) it.iconColors - slot
+                    else it.iconColors + (slot to picked)
+                )
+            }
+        },
+    )
+    if (settings.isSlotCustomized(slot)) {
+        TextButton(onClick = { onUpdate { it.resetSlot(slot) } }) {
+            Text("Restablecer solo ${slot.label}", fontSize = 12.5.sp)
+        }
+    }
+}
+
+/** Shared right-hand tick editor: glyph, chip shape and colour, with the live alert pill preview. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TickEditorSection(
+    settings: IslandSettings,
+    onUpdate: ((IslandSettings) -> IslandSettings) -> Unit,
+) {
+    SectionHeader("Tic derecho de la píldora", "El tic que aparece a la derecha de todos los avisos.")
+    IconTickPreview(settings)
+    PickerLabel("Icono")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TickGlyph.entries.forEach { glyph ->
+            FilterChip(
+                selected = settings.tickGlyph == glyph,
+                onClick = { onUpdate { it.copy(tickGlyph = glyph) } },
+                label = { Text(glyph.label, fontSize = 12.sp) },
+                leadingIcon = {
+                    Icon(tickGlyphVector(glyph), contentDescription = null, modifier = Modifier.size(16.dp))
+                },
+            )
+        }
+    }
+    PickerLabel("Cuadro")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TickShape.entries.forEach { shape ->
+            FilterChip(
+                selected = settings.tickShape == shape,
+                onClick = { onUpdate { it.copy(tickShape = shape) } },
+                label = { Text(shape.label, fontSize = 12.sp) },
+            )
+        }
+    }
+    PickerLabel("Color del tic")
+    ColorSwatches(
+        selected = settings.tickColor,
+        autoDescription = "Automático (color del tema)",
+        onSelect = { color -> onUpdate { it.copy(tickColor = color) } },
+    )
+    if (settings.isTickCustomized()) {
+        TextButton(onClick = {
+            onUpdate {
+                it.copy(tickGlyph = TickGlyph.Check, tickShape = TickShape.Circle, tickColor = IconColorOption.Auto)
+            }
+        }) {
+            Text("Restablecer solo el tic", fontSize = 12.5.sp)
+        }
+    }
+}
+
+/**
+ * Slots without a Home switch (Timer, Recording, Transfer, Barcode, Notes, App search): still editable
+ * in one place from Settings → Iconos → «Otros iconos», with the same option + colour editor per row.
+ */
+@Composable
+fun OtherIconsDialog(
+    settings: IslandSettings,
+    onUpdate: ((IslandSettings) -> IslandSettings) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.88f).dp
+    var expandedSlot by remember { mutableStateOf<IconSlot?>(null) }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 16.dp)
+                .height(maxHeight),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 2.dp,
+        ) {
+            Column(Modifier.padding(top = 14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Otros iconos",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 21.sp),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Píldoras de Demo/Lab sin interruptor en Inicio · se aplica al instante",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-
-                    Spacer(Modifier.height(2.dp))
-                    SectionHeader(
-                        "Iconos y colores",
-                        "Toca un icono para cambiar su dibujo y su color. «Automático» conserva el color de diseño de Luma.",
-                    )
-
-                    IconSlot.entries.forEach { slot ->
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Cerrar otros iconos", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 18.dp)
+                        .padding(top = 8.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OTHER_ICON_SLOTS.forEach { slot ->
                         SlotCustomizationRow(
                             slot = slot,
                             settings = settings,
@@ -198,8 +398,6 @@ fun IconCustomizationDialog(
                         )
                     }
                 }
-
-                // Footer
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -213,7 +411,7 @@ fun IconCustomizationDialog(
                     ) {
                         Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Restablecer iconos", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, maxLines = 1)
+                        Text("Restablecer todo", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, maxLines = 1)
                     }
                     Button(
                         onClick = onDismiss,
@@ -270,7 +468,7 @@ internal fun IconTickPreview(settings: IslandSettings, modifier: Modifier = Modi
     }
 }
 
-private fun tickSummary(settings: IslandSettings): String {
+internal fun tickSummary(settings: IslandSettings): String {
     val glyph = settings.tickGlyph.label
     val shape = when (settings.tickShape) {
         TickShape.Circle -> "cuadro redondo"
@@ -320,7 +518,6 @@ private fun SlotCustomizationRow(
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Preview chip in the resolved glyph + colour.
             Box(
                 modifier = Modifier
                     .size(34.dp)
@@ -368,44 +565,7 @@ private fun SlotCustomizationRow(
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                PickerLabel("Icono")
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                ) {
-                    slot.options.forEach { opt ->
-                        FilterChip(
-                            selected = optionId == opt.id,
-                            onClick = { onUpdate { it.copy(iconChoices = it.iconChoices + (slot to opt.id)) } },
-                            label = { Text(opt.label, fontSize = 12.sp) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = slotVectorFor(slot, opt.id),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            },
-                        )
-                    }
-                }
-                PickerLabel("Color")
-                ColorSwatches(
-                    selected = colorOption,
-                    autoDescription = "Automático (color de diseño de ${slot.label})",
-                    onSelect = { picked ->
-                        onUpdate {
-                            it.copy(
-                                iconColors = if (picked == IconColorOption.Auto) it.iconColors - slot
-                                else it.iconColors + (slot to picked)
-                            )
-                        }
-                    },
-                )
-                if (customized) {
-                    TextButton(onClick = { onUpdate { it.resetSlot(slot) } }) {
-                        Text("Restablecer ${slot.label}", fontSize = 12.5.sp)
-                    }
-                }
+                SlotEditorSection(slot = slot, settings = settings, onUpdate = onUpdate)
             }
         }
     }
@@ -497,7 +657,7 @@ private fun ColorSwatches(
 
 /** Colour used by the compact preview chip of a slot: the override or a close approximation of its designed colour. */
 @Composable
-private fun previewColor(slot: IconSlot, colorOption: IconColorOption): Color {
+internal fun previewColor(slot: IconSlot, colorOption: IconColorOption): Color {
     colorOption.argb?.let { return Color(it) }
     val palette = LocalIslandPalette.current
     return when (slot) {

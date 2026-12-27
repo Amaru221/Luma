@@ -17,12 +17,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.floatingisland.app.data.EntranceEffect
 import com.floatingisland.core.motion.IslandDimens
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -108,7 +110,10 @@ internal fun DrawScope.drawEntranceEffect(
     }
 }
 
-/** "Chispas": small bright sparks shot from the capsule outline, with a short tail and a little gravity. */
+/**
+ * "Chispas": a quick radial glow plus sparks shot from the capsule outline. Bigger embers carry a
+ * three-step fading tail, a soft halo and (every few) a four-point twinkle; fine dust drifts up.
+ */
 private fun DrawScope.drawSparks(
     t: Float,
     rect: Rect,
@@ -120,10 +125,30 @@ private fun DrawScope.drawSparks(
 ) {
     val rnd = Random(20_261_224)
     val palette = listOf(primary, accent.lighten(0.24f), Color.White, secondary, tertiary, primary.lighten(0.3f))
-    val maxDist = 62.dp.toPx()
-    val gravity = 30.dp.toPx()
-    val stroke = 1.6.dp.toPx()
-    repeat(46) {
+    val maxDist = 74.dp.toPx()
+    val gravity = 34.dp.toPx()
+    val stroke = 1.5.dp.toPx()
+    val cx = rect.center.x
+    val cy = rect.center.y
+
+    // Warm radial pulse behind the capsule, like a match catching.
+    val ease = 1f - (1f - t).pow(2.2f)
+    val haloAlpha = (1f - t).pow(1.7f) * 0.22f
+    if (haloAlpha > 0.01f) {
+        val rx = rect.width * 0.5f + 20.dp.toPx() * ease
+        val ry = rect.height * 0.5f + 15.dp.toPx() * ease
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(accent.copy(alpha = haloAlpha), accent.copy(alpha = haloAlpha * 0.32f), Color.Transparent),
+                center = Offset(cx, cy),
+                radius = maxOf(rx, ry) * 1.12f,
+            ),
+            topLeft = Offset(cx - rx * 1.12f, cy - ry * 1.12f),
+            size = Size(rx * 2.24f, ry * 2.24f),
+        )
+    }
+
+    repeat(58) { index ->
         val side = rnd.nextInt(4)
         val u = rnd.nextFloat()
         val origin = when (side) {
@@ -133,39 +158,98 @@ private fun DrawScope.drawSparks(
             else -> Offset(rect.right, lerp(rect.top + radius, rect.bottom - radius, u))
         }
         val dir = when (side) {
-            0 -> Offset((u - 0.5f) * 1.15f, -1f)
-            1 -> Offset((u - 0.5f) * 1.0f, 0.62f)
-            2 -> Offset(-1f, (u - 0.5f) * 0.95f)
-            else -> Offset(1f, (u - 0.5f) * 0.95f)
+            0 -> Offset((u - 0.5f) * 1.35f, -1f)
+            1 -> Offset((u - 0.5f) * 1.05f, 0.72f)
+            2 -> Offset(-1f, (u - 0.5f) * 1.05f)
+            else -> Offset(1f, (u - 0.5f) * 1.05f)
         }
         val norm = dir.getDistance().coerceAtLeast(0.001f)
         val unit = Offset(dir.x / norm, dir.y / norm)
-        val speed = maxDist * (0.45f + rnd.nextFloat() * 0.75f)
-        val delay = rnd.nextFloat() * 0.16f
+        val speed = maxDist * (0.38f + rnd.nextFloat() * 0.86f)
+        val delay = rnd.nextFloat() * 0.20f
+        val swirl = (rnd.nextFloat() - 0.5f) * 0.55f
         val color = palette[rnd.nextInt(palette.size)]
-        val bead = (1.1f + rnd.nextFloat() * 1.3f).dp.toPx()
+        val isStar = index % 7 == 0
+        val bead = (if (isStar) 1.7f + rnd.nextFloat() * 1.2f else 1.0f + rnd.nextFloat() * 1.2f).dp.toPx()
         if (t < delay) return@repeat
         val lp = ((t - delay) / (1f - delay)).coerceIn(0f, 1f)
-        val e = 1f - (1f - lp).pow(2.6f)
-        val alpha = (1f - lp).pow(1.15f)
+        val e = 1f - (1f - lp).pow(2.4f)
+        val alpha = (1f - lp).pow(1.25f)
+        val travel = speed * e
+        val perp = Offset(-unit.y, unit.x)
         val pos = Offset(
-            origin.x + unit.x * speed * e,
-            origin.y + unit.y * speed * e + gravity * lp * lp,
+            origin.x + unit.x * travel + perp.x * swirl * 12.dp.toPx() * lp,
+            origin.y + unit.y * travel + perp.y * swirl * 12.dp.toPx() * lp + gravity * lp * lp,
         )
-        // Tail behind the bead along the opposite of the travel direction.
-        val tail = speed * 0.16f * e
-        drawLine(
-            color = color.copy(alpha = alpha * 0.55f),
-            start = Offset(pos.x - unit.x * tail, pos.y - unit.y * tail + gravity * 0.10f * lp),
-            end = pos,
-            strokeWidth = stroke * (0.6f + 0.4f * (1f - lp)),
-            cap = StrokeCap.Round,
-        )
+        // Layered tail: three fading segments trailing behind the ember.
+        val tail = travel * (if (isStar) 0.32f else 0.22f)
+        for (seg in 1..3) {
+            val f0 = (seg - 1) / 3f
+            val f1 = seg / 3f
+            val a = alpha * 0.62f * (1f - f1 * 0.72f)
+            drawLine(
+                color = color.copy(alpha = a),
+                start = Offset(pos.x - unit.x * tail * f1 + perp.x * swirl * 3.dp.toPx() * f1, pos.y - unit.y * tail * f1),
+                end = Offset(pos.x - unit.x * tail * f0 + perp.x * swirl * 3.dp.toPx() * f0, pos.y - unit.y * tail * f0),
+                strokeWidth = stroke * (1.15f - f1 * 0.75f),
+                cap = StrokeCap.Round,
+            )
+        }
+        // Soft halo + hot core.
+        drawCircle(color = color.copy(alpha = alpha * 0.20f), radius = bead * 2.6f, center = pos)
         drawCircle(color = color.copy(alpha = alpha), radius = bead, center = pos)
+        if (isStar) {
+            val arm = bead * (3.4f + 1.6f * (1f - lp))
+            val glint = Color.White.copy(alpha = (alpha * 0.88f).coerceIn(0f, 1f))
+            drawLine(glint, Offset(pos.x - arm, pos.y), Offset(pos.x + arm, pos.y), strokeWidth = 1.1.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(glint, Offset(pos.x, pos.y - arm), Offset(pos.x, pos.y + arm), strokeWidth = 1.1.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(Color.White.copy(alpha = alpha), radius = bead * 0.55f, center = pos)
+        }
+    }
+
+    // Fine upward embers: tiny twinkling dust for depth.
+    repeat(20) {
+        val u = rnd.nextFloat()
+        val delay = rnd.nextFloat() * 0.30f
+        val rise = (26f + rnd.nextFloat() * 30f).dp.toPx()
+        val drift = (rnd.nextFloat() - 0.5f) * 24.dp.toPx()
+        val fromTop = rnd.nextBoolean()
+        val baseX = lerp(rect.left + radius * 0.6f, rect.right - radius * 0.6f, u)
+        val baseY = if (fromTop) rect.top else rect.bottom
+        val dirY = if (fromTop) -1f else 1f
+        val dot = (0.6f + rnd.nextFloat() * 0.9f).dp.toPx()
+        val color = palette[rnd.nextInt(palette.size)]
+        if (t < delay) return@repeat
+        val lp = ((t - delay) / (1f - delay)).coerceIn(0f, 1f)
+        if (lp >= 1f) return@repeat
+        val e = 1f - (1f - lp).pow(2f)
+        val twinkle = 0.55f + 0.45f * sin(lp * PI.toFloat() * 3f + u * 9f)
+        val x = baseX + drift * e
+        val y = baseY + dirY * rise * e
+        val a = ((1f - lp).pow(1.2f) * twinkle * 0.85f).coerceIn(0f, 1f)
+        drawCircle(color = color.copy(alpha = a * 0.25f), radius = dot * 2.8f, center = Offset(x, y))
+        drawCircle(color = color.copy(alpha = a), radius = dot, center = Offset(x, y))
     }
 }
 
-/** "Radar": three rounded pings expanding from the capsule plus a rotating sweep beam behind it. */
+/** Point on the rounded-rect outline inflated by [inflate] along [angleDeg] from the centre. */
+private fun pointOnExpandedCapsule(rect: Rect, inflate: Float, angleDeg: Float): Offset {
+    val rad = angleDeg * PI / 180.0
+    val c = cos(rad).toFloat()
+    val s = sin(rad).toFloat()
+    val hx = rect.width / 2f + inflate
+    val hy = rect.height / 2f + inflate
+    val tx = if (abs(c) < 1e-4f) Float.MAX_VALUE else hx / abs(c)
+    val ty = if (abs(s) < 1e-4f) Float.MAX_VALUE else hy / abs(s)
+    val k = minOf(tx, ty)
+    return Offset(rect.center.x + c * k, rect.center.y + s * k)
+}
+
+/**
+ * "Radar": four rounded pings expanding from the capsule, a rotating sweep built from trailing wedges
+ * (so the fade follows the beam), a bright sweep needle with a head glow and sonar blips that light up
+ * as the beam passes over them.
+ */
 private fun DrawScope.drawRadar(
     t: Float,
     rect: Rect,
@@ -175,53 +259,128 @@ private fun DrawScope.drawRadar(
 ) {
     val cx = rect.center.x
     val cy = rect.center.y
-    val maxInflate = 46.dp.toPx()
+    val maxInflate = 54.dp.toPx()
     val ping = 1.7.dp.toPx()
-    for (i in 0..2) {
-        val lp = ((t - i * 0.13f) / 0.74f).coerceIn(0f, 1f)
-        if (lp <= 0f || lp >= 1f) continue
-        val e = 1f - (1f - lp).pow(2f)
-        val inflate = maxInflate * e
-        val color = if (i == 0) accent else primary
-        val alpha = (1f - lp).pow(1.1f) * 0.62f
-        drawRoundRect(
-            color = color.copy(alpha = alpha),
-            topLeft = Offset(rect.left - inflate, rect.top - inflate),
-            size = Size(rect.width + 2f * inflate, rect.height + 2f * inflate),
-            cornerRadius = CornerRadius(radius + inflate, radius + inflate),
-            style = Stroke(width = ping * (0.55f + 0.45f * (1f - lp)), cap = StrokeCap.Round),
+    val fade = (1f - t).pow(0.9f)
+
+    // Soft radar screen glow behind the capsule.
+    val glowRx = rect.width * 0.5f + 24.dp.toPx()
+    val glowRy = rect.height * 0.5f + 22.dp.toPx()
+    if (fade > 0.01f) {
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(accent.copy(alpha = 0.16f * fade), accent.copy(alpha = 0.05f * fade), Color.Transparent),
+                center = Offset(cx, cy),
+                radius = maxOf(glowRx, glowRy),
+            ),
+            topLeft = Offset(cx - glowRx, cy - glowRy),
+            size = Size(glowRx * 2f, glowRy * 2f),
         )
     }
-    // Sweep beam: a wedge around the capsule centre using a sweep gradient for the trailing fade.
-    val beamR = maxInflate * 1.5f + maxOf(rect.width, rect.height) * 0.5f
-    val angle = -90f + 396f * t
-    val half = 32f
-    val alpha = (1f - t).pow(1.05f) * 0.46f
-    if (alpha > 0.01f) {
-        val wedge = Path().apply {
-            moveTo(cx, cy)
-            arcTo(Rect(cx - beamR, cy - beamR, cx + beamR, cy + beamR), angle - half, half * 2f, false)
-            close()
-        }
-        drawPath(
-            path = wedge,
-            brush = Brush.sweepGradient(
-                colors = listOf(Color.Transparent, accent.copy(alpha = alpha * 0.55f), accent.copy(alpha = alpha)),
-                center = Offset(cx, cy),
-            ),
+
+    for (i in 0..3) {
+        val delay = i * 0.10f
+        val lp = ((t - delay) / 0.74f).coerceIn(0f, 1f)
+        if (lp <= 0f || lp >= 1f) continue
+        val e = 1f - (1f - lp).pow(2.3f)
+        val inflate = maxInflate * e
+        val color = if (i == 0) accent else primary
+        val alpha = (1f - lp).pow(1.05f) * (if (i == 0) 0.74f else 0.46f)
+        val topLeft = Offset(rect.left - inflate, rect.top - inflate)
+        val size = Size(rect.width + 2f * inflate, rect.height + 2f * inflate)
+        // Outer glow ring + crisp inner ring.
+        drawRoundRect(
+            color = color.copy(alpha = alpha * 0.24f),
+            topLeft = topLeft,
+            size = size,
+            cornerRadius = CornerRadius(radius + inflate, radius + inflate),
+            style = Stroke(width = ping * 3.2f, cap = StrokeCap.Round),
         )
+        drawRoundRect(
+            color = color.copy(alpha = alpha),
+            topLeft = topLeft,
+            size = size,
+            cornerRadius = CornerRadius(radius + inflate, radius + inflate),
+            style = Stroke(width = ping * (0.45f + 0.55f * (1f - lp)), cap = StrokeCap.Round),
+        )
+        // Blip riding each ping.
+        val blipAngle = -62f + i * 83f + t * 170f
+        val blip = pointOnExpandedCapsule(rect, inflate, blipAngle)
+        val blipR = (1.5f + 1.1f * (1f - lp)).dp.toPx()
+        drawCircle(color.copy(alpha = alpha * 0.30f), blipR * 2.8f, blip)
+        drawCircle(Color.White.copy(alpha = (alpha * 1.25f).coerceIn(0f, 1f)), blipR, blip)
+    }
+
+    // Sweep beam: trailing wedges behind the needle so the fade rotates with it.
+    val beamR = maxInflate * 1.9f + maxOf(rect.width, rect.height) * 0.56f
+    val angle = -90f + 432f * t
+    val beamAlpha = (1f - t).pow(1.0f)
+    if (beamAlpha > 0.01f) {
+        val beamRect = Rect(cx - beamR, cy - beamR, cx + beamR, cy + beamR)
+        val wedges = 16
+        for (k in 0 until wedges) {
+            val frac = 1f - k / (wedges - 1f)
+            val a = (frac * frac).pow(1.5f) * 0.26f * beamAlpha
+            if (a < 0.005f) continue
+            val a0 = angle - (k + 1) * 3.2f
+            drawArc(
+                color = accent.copy(alpha = a),
+                startAngle = a0,
+                sweepAngle = 3.5f,
+                useCenter = true,
+                topLeft = beamRect.topLeft,
+                size = beamRect.size,
+            )
+        }
+        // Needle: from the capsule edge out to the sweep radius.
         val rad = angle * PI.toFloat() / 180f
+        val ux = cos(rad)
+        val uy = sin(rad)
+        val startK = minOf(
+            if (abs(ux) < 1e-4f) Float.MAX_VALUE else (rect.width / 2f) / abs(ux),
+            if (abs(uy) < 1e-4f) Float.MAX_VALUE else (rect.height / 2f) / abs(uy),
+        )
+        val start = Offset(cx + ux * startK, cy + uy * startK)
+        val end = Offset(cx + ux * beamR, cy + uy * beamR)
         drawLine(
-            color = accent.copy(alpha = alpha * 1.6f),
-            start = Offset(cx + cos(rad) * (rect.width * 0.36f), cy + sin(rad) * (rect.height * 0.36f)),
-            end = Offset(cx + cos(rad) * beamR, cy + sin(rad) * beamR),
-            strokeWidth = ping * 0.8f,
+            color = accent.copy(alpha = 0.18f * beamAlpha),
+            start = start,
+            end = end,
+            strokeWidth = ping * 4.4f,
             cap = StrokeCap.Round,
         )
+        drawLine(
+            color = accent.copy(alpha = (0.90f * beamAlpha).coerceIn(0f, 1f)),
+            start = start,
+            end = end,
+            strokeWidth = ping * 0.85f,
+            cap = StrokeCap.Round,
+        )
+        // Bright head at the tip of the needle.
+        drawCircle(accent.copy(alpha = 0.28f * beamAlpha), 5.2.dp.toPx(), end)
+        drawCircle(Color.White.copy(alpha = (0.95f * beamAlpha).coerceIn(0f, 1f)), 1.8.dp.toPx(), end)
+
+        // Sonar blips on the outer ring that flare as the beam sweeps over them.
+        val outerInflate = maxInflate * 0.82f
+        val blips = listOf(-145f, -35f, 38f, 112f, 196f)
+        blips.forEachIndexed { idx, blipAngle ->
+            val delta = ((angle - blipAngle) % 360f + 360f) % 360f
+            val flare = (1f - delta / 70f).coerceIn(0f, 1f).pow(1.6f)
+            val base = 0.30f + 0.70f * flare
+            val pos = pointOnExpandedCapsule(rect, outerInflate, blipAngle)
+            val r = (1.3f + 1.5f * flare).dp.toPx()
+            val c = if (idx % 2 == 0) accent else primary
+            drawCircle(c.copy(alpha = (0.26f * base * beamAlpha).coerceIn(0f, 1f)), r * 3f, pos)
+            drawCircle(c.copy(alpha = (base * beamAlpha).coerceIn(0f, 1f)), r, pos)
+        }
     }
 }
 
-/** "Ondulado": three sinusoidal ripples travelling outward above and below the capsule. */
+/**
+ * "Ondulado": four sinusoidal ripples travelling outward above and below the capsule. Each ripple
+ * tapers at its ends (sine envelope), carries a wide soft glow plus a bright core across a horizontal
+ * fade, shifts its wavelength as it expands and leaves little glowing crest beads on the first layers.
+ */
 private fun DrawScope.drawWave(
     t: Float,
     rect: Rect,
@@ -229,31 +388,51 @@ private fun DrawScope.drawWave(
     primary: Color,
     secondary: Color,
 ) {
-    val stroke = 1.8.dp.toPx()
-    val wavelength = 26.dp.toPx()
-    val step = 3.dp.toPx()
-    val colors = listOf(primary, accent, secondary)
-    for (layer in 0..2) {
-        val delay = layer * 0.13f
+    val stroke = 1.9.dp.toPx()
+    val step = 2.5.dp.toPx()
+    val colors = listOf(primary, accent, secondary, accent.lighten(0.28f))
+    for (layer in 0..3) {
+        val delay = layer * 0.085f
         if (t < delay) continue
         val lp = ((t - delay) / (1f - delay)).coerceIn(0f, 1f)
         if (lp >= 1f) continue
-        val e = 1f - (1f - lp).pow(2.1f)
-        val alpha = (1f - lp) * 0.80f
-        val amp = (3.3f * (0.40f + 0.60f * (1f - lp))).dp.toPx()
-        val spread = 30.dp.toPx() * e
+        val e = 1f - (1f - lp).pow(2.4f)
+        val alpha = (1f - lp).pow(1.05f) * (if (layer == 0) 0.94f else 0.72f)
+        val wavelength = (21f + layer * 7f).dp.toPx() * (0.72f + 0.50f * lp)
+        val amp = (4.8f * (0.32f + 0.68f * (1f - lp))).dp.toPx() * (1f - 0.11f * layer)
+        val spread = (34.dp.toPx() + layer * 7.5.dp.toPx()) * e
         val color = colors[layer]
+        val halfW = rect.width / 2f + 15.dp.toPx() + spread * 0.36f
+        val leftX = rect.center.x - halfW
+        val rightX = rect.center.x + halfW
+        val waveBrush = Brush.horizontalGradient(
+            colors = listOf(
+                Color.Transparent,
+                color.copy(alpha = alpha * 0.30f),
+                color.copy(alpha = alpha),
+                color.copy(alpha = alpha * 0.30f),
+                Color.Transparent,
+            ),
+            startX = leftX,
+            endX = rightX,
+        )
         for (topSide in booleanArrayOf(true, false)) {
-            val baseY = if (topSide) rect.top - 5.dp.toPx() - spread * 0.55f else rect.bottom + 5.dp.toPx() + spread * 0.55f
+            val baseY = if (topSide) {
+                rect.top - 4.dp.toPx() - spread * 0.55f
+            } else {
+                rect.bottom + 4.dp.toPx() + spread * 0.55f
+            }
             val dirAmp = if (topSide) -1f else 1f
-            val leftX = rect.left - 12.dp.toPx() - spread * 0.38f
-            val rightX = rect.right + 12.dp.toPx() + spread * 0.38f
+            val phaseDir = if (topSide) 1f else -1f
             val path = Path()
             var x = leftX
             var first = true
             while (x <= rightX) {
-                val phase = ((x - rect.left) / wavelength) * 2f * PI.toFloat() + lp * 10f + layer * 1.7f
-                val y = baseY + sin(phase) * amp * dirAmp
+                val u = ((x - leftX) / (rightX - leftX)).coerceIn(0f, 1f)
+                val envelope = sin(u * PI.toFloat()).coerceAtLeast(0f).pow(0.72f)
+                val phase = ((x - rect.center.x) / wavelength) * 2f * PI.toFloat() +
+                    lp * 11f * phaseDir + layer * 1.9f
+                val y = baseY + sin(phase) * amp * dirAmp * envelope
                 if (first) {
                     path.moveTo(x, y)
                     first = false
@@ -262,23 +441,41 @@ private fun DrawScope.drawWave(
                 }
                 x += step
             }
-            val waveBrush = Brush.horizontalGradient(
-                colors = listOf(Color.Transparent, color.copy(alpha = alpha), Color.Transparent),
-                startX = leftX,
-                endX = rightX,
-            )
-            // Soft glow under the crisp ripple so it reads on light and dark wallpapers alike.
+            // Soft halo, mid glow and crisp core.
             drawPath(
                 path = path,
                 brush = waveBrush,
-                style = Stroke(width = stroke * 2.6f, cap = StrokeCap.Round),
-                alpha = 0.34f,
+                style = Stroke(width = stroke * 4.4f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                alpha = 0.22f,
             )
             drawPath(
                 path = path,
                 brush = waveBrush,
-                style = Stroke(width = stroke * (1f - 0.25f * layer) * 1.25f, cap = StrokeCap.Round),
+                style = Stroke(width = stroke * 2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                alpha = 0.42f,
             )
+            drawPath(
+                path = path,
+                brush = waveBrush,
+                style = Stroke(width = stroke * (1f - 0.16f * layer), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
+            // Crest beads riding the first two ripples.
+            if (layer <= 1) {
+                val beads = 6
+                for (b in 0 until beads) {
+                    val bu = (b + 0.5f) / beads
+                    val bx = leftX + bu * (rightX - leftX)
+                    val env = sin(bu * PI.toFloat()).coerceAtLeast(0f).pow(0.72f)
+                    val phase = ((bx - rect.center.x) / wavelength) * 2f * PI.toFloat() +
+                        lp * 11f * phaseDir + layer * 1.9f
+                    val by = baseY + sin(phase) * amp * dirAmp * env
+                    val dotR = (1.0f + 1.1f * env).dp.toPx() * (1f - lp * 0.35f)
+                    val beadAlpha = (alpha * env * 0.92f).coerceIn(0f, 1f)
+                    drawCircle(color.copy(alpha = beadAlpha * 0.24f), dotR * 2.8f, Offset(bx, by))
+                    drawCircle(Color.White.copy(alpha = beadAlpha * 0.85f), dotR * 0.62f, Offset(bx, by))
+                    drawCircle(color.copy(alpha = beadAlpha), dotR, Offset(bx, by))
+                }
+            }
         }
     }
 }

@@ -1,15 +1,55 @@
-# Luma 1.1.3 — Notas de la versión
+# Luma 1.2.0 — Notas de la versión
 
-**Fecha:** 26 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 5 · **versionName:** 1.1.3
-**Archivo:** [`luma-1.1.3.apk`](luma-1.1.3.apk) (1 698 079 bytes · ~1,70 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
+**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 6 · **versionName:** 1.2.0
+**Archivo:** [`luma-1.2.0.apk`](luma-1.2.0.apk) (1 698 079 bytes · ~1,70 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
 **Requisitos:** Android 8.0+ (API 26) · **targetSdk:** 35 (Android 15)
 
 Luma convierte el hueco de la cámara de tu móvil en una **isla dinámica**: una cápsula negra que flota
 por encima de cualquier app y se transforma en tarjetas vivas para música, carga, linterna,
-notificaciones, llamadas, clima o VPN. La 1.1.0 fue la primera **release firmada y empaquetada** del
-proyecto; la 1.1.1 y la 1.1.2 añadieron la selección individual de avisos de estado (interruptores) y la
-**1.1.3** estrena **«Acerca de la versión»** con **actualizaciones automáticas conectadas a las releases de
-GitHub**.
+notificaciones, llamadas, clima o VPN. La 1.2.0 añade **controles reales para vídeos** (YouTube, Flow…),
+renueva las animaciones de entrada **Chispas, Radar y Ondulado** y mueve la edición de iconos y tic
+**a cada fila de píldora/aviso en Inicio**.
+
+---
+
+## ✨ Novedades de la 1.2.0
+
+### 🎬 El reproductor también controla vídeos (YouTube, Flow…)
+- Las sesiones de **vídeo** publican su `MediaSession` de otra forma que la música: mientras cargan están
+  en `BUFFERING` (no en `PLAYING`), muchas veces **sin título ni carátula** y con acciones de transporte
+  incompletas. Nueva lógica pura `MediaSessionPolicy` (con tests) para detectarlas y controlarlas:
+  - se selecciona cualquier sesión **activa** (reproduciendo, cargando o avanzando rápido) aunque no
+    tenga metadatos; si no, una sesión pausada que sí los tenga;
+  - las sesiones sin metadatos muestran el **nombre de la app** como título y el botón correcto
+    (**pausa** mientras carga/reproduce, **play** en pausa) con la posición avanzando solo al reproducir;
+  - si la app de vídeo ignora el transporte (`pause/play/skip`), se envía la **tecla multimedia** de
+    respaldo tras comprobar que el estado no cambió;
+  - la posición y los controles (play/pausa, anterior/siguiente, avanzar en la barra) funcionan igual
+    que con música; el switch de Inicio ahora se llama **«Reproductor (música y vídeo)»**.
+- Nuevo **Video test** en la pestaña Live: crea una sesión tipo vídeo (sin metadatos, `BUFFERING` →
+  `PLAYING`, sin acciones de salto) para probar este camino en emulador sin instalar YouTube.
+
+### ✨ Chispas, Radar y Ondulado renovados
+- **Chispas:** estallido de brasas con **cola en tres tramos**, halo suave, destellos en cruz en las
+  chispas grandes, polvo fino que asciende con parpadeo y pulso radial cálido detrás de la cápsula.
+- **Radar:** cuatro **anillos** con doble trazo (glow + núcleo), barrido construido con **cuñas en estela**
+  que giran con la aguja, aguja luminosa con cabeza brillante, **ecos** en el anillo exterior que se
+  encienden al pasar el haz y blips que recorren cada ping.
+- **Ondulado:** cuatro olas con **envolvente** que se desvanece en los extremos, halo + brillo + núcleo,
+  longitud de onda que cambia al expandirse, fases opuestas arriba/abajo y **cuentas de luz** en las
+  crestas.
+
+### 🎨 Iconos y tic por píldora, en cada fila de Inicio
+- **Fuera el editor global «Personalizar iconos»**: ahora cada fila de interruptor en Inicio lleva una
+  **burbuja de icono con lápiz**. Al tocarla se abre el editor de **esa** píldora o aviso: sus dibujos,
+  su color y, cuando el aviso lleva tic, también el **tic derecho** (dibujo, cuadro redondo/cuadrado/
+  rombado/sin cuadro y color).
+- La propia fila muestra el icono y el color elegidos (atenuados si el interruptor está apagado), y los
+  13 avisos de estado tienen su editor individual (icono + tic). Las filas sin icono propio pero con
+  aviso (carga completa, avisos de estado) abren el editor del tic.
+- En **Ajustes → Iconos** quedan dos accesos directos: **Editar tic derecho** y **Otros iconos
+  (Demo/Lab)** para las píldoras de demo sin interruptor en Inicio (temporizador, grabación,
+  transferencia, QR, notas y búsqueda). Todo se sigue guardando en DataStore y se aplica al instante.
 
 ---
 

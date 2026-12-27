@@ -60,6 +60,7 @@
 | R40 | **Casillas por aviso de estado:** en Home → Bloqueo y pantalla, 13 checkboxes (Wi‑Fi, Auriculares, Bluetooth, Modo avión, No molestar, Ubicación (GPS), USB, Punto de acceso, NFC, Ahorro de batería, Modo silencio, Modo vibración, Datos móviles) + «Quitar todos / Marcar todos», persistido en DataStore (`disabled_status_pulses`) y aplicado en `pulseStatus`. **Release 1.1.1** (versionCode 3) regenerada en `releases/luma-1.1.1.apk` | **Hecho** (ronda 40, emulador API 34) |
 | R41 | **Switches en lugar de casillas:** la selección por aviso de estado usa 13 `Switch` Material 3 con el mismo aspecto que el resto de switches de Home (burbuja con el icono real de cada aviso, nombre y switch; atenuado y glifo «off» al apagar), manteniendo maestro + «Quitar todos / Marcar todos» + DataStore. **Release 1.1.2** (versionCode 4) en `releases/luma-1.1.2.apk` | **Hecho** (ronda 41, emulador API 34) |
 | R42 | **«Acerca de la versión» + actualizaciones desde GitHub Releases:** botón en Home → diálogo con versión/código, comprobación automática contra `Amaru221/Luma`, notas de la release, descarga con progreso, permiso «Instalar apps desconocidas» con reintento automático, verificación (tamaño, SHA-256 `digest`, paquete, versión y firma) e instalación por `PackageInstaller`. **Release 1.1.3** (versionCode 5) publicada en `releases/` y en GitHub Releases (tag `v1.1.3`), commits subidos a `origin/main` | **Hecho** (ronda 42; actualización 1.1.3→1.1.4 probada de extremo a extremo en emulador API 34) |
+| R43 | **Vídeo en el reproductor (YouTube, Flow…):** `MediaSessionPolicy` + `MediaSessionSource` reconocen sesiones en `BUFFERING`/sin metadatos, pausa/play correctos y teclas multimedia de respaldo; **Chispas, Radar y Ondulado renovados**; **iconos y tic por píldora:** la burbuja con lápiz de cada fila de Inicio abre el editor de esa píldora/aviso (dibujos, color y tic derecho), Ajustes conserva «Editar tic derecho» y «Otros iconos (Demo/Lab)». **Release 1.2.0** (versionCode 6) en `releases/` y GitHub (`v1.2.0`) | **Hecho** (ronda 43; verificado en emulador API 34: editor por píldora, persistencia, efectos y `Video test` con pausa real) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2631,3 +2632,43 @@ opciones de iconos para la mayoría que sea posible.»
 - [x] Siempre elige la release publicada más nueva (orden por versión, sin drafts/prereleases/sin APK) y no ofrece downgrades.
 - [x] Release 1.1.3 firmada en `releases/` y publicada en GitHub (`v1.1.3`) con su APK; 180 tests OK; actualización
       1.1.3→1.1.4 verificada de extremo a extremo en emulador; docs actualizadas.
+
+## Ronda 43: vídeo en el reproductor, animaciones Chispas/Radar/Ondulado e iconos por píldora (cerrado, release 1.2.0)
+
+### Pedido del usuario
+> «El reproductor también tiene que reconocer vídeos (por ejemplo YouTube, Flow): pausar/reanudar, siguiente/anterior, etc.
+> tienen que funcionar también con vídeos, no solo con canciones. Mejora las animaciones de entrada Chispas, Radar y Ondulado
+> para que se vean mejor. Mueve la personalización de iconos del editor global “Personalizar iconos” a cada fila de interruptor
+> de píldora/aviso: al tocar la fila de una píldora (en Inicio, donde están los interruptores) se abre la edición de su icono
+> (elegir entre las opciones) y, donde aplique, el tic derecho (dibujo/cuadro/color), además de los colores.»
+
+### Evidencia
+- **Vídeo (`MediaSessionPolicy.kt`, `MediaSessionSource.kt`, `MediaTest.kt`):** política pura (`isActivePlayback`, `isUsable`,
+  `selectSession`, `transportAction`, `supportsAction`, `stateChangedAsExpected`, `fallbackKey`, `skipKey`) integrada en la
+  fuente: sesiones `BUFFERING`/sin metadatos seleccionables, título de la app como fallback, pausa durante la carga, tecla
+  multimedia de respaldo si el transporte no cambia el estado, seek solo si está anunciado. Nueva sesión de prueba tipo vídeo en
+  `MediaTest` (`asVideo=true`) y fila **Video test** en Live. Verificado en emulador: Live muestra «Luma · Playing» con la sesión
+  sin metadatos; overlay sobre el launcher muestra la píldora de música (`195_emulator_video_pill_overlay.png`), la tarjeta
+  (`196_emulator_video_card_overlay.png`) y al pulsar pausa se registra `IslandMedia: onPause at 119425ms (video=true)`
+  (`197_emulator_video_card_paused.png`). `MediaSessionPolicyTest`: 8 tests.
+- **Animaciones (`IslandEntranceEffect.kt`):** `drawSparks` (pulso radial, cola en 3 tramos, halos, destellos en cruz, polvo
+  ascendente), `drawRadar` (4 anillos con glow + blips, barrido de cuñas en estela, aguja con cabeza brillante, ecos que se
+  encienden al paso del haz) y `drawWave` (4 olas con envolvente, halo/brillo/núcleo, longitud de onda variable y cuentas de luz
+  en las crestas). Verificado con la vista previa en bucle de Home (capturas `193` y `194_*`; píxeles de color fuera de la
+  cápsula en las tres).
+- **Iconos por píldora (`IconCustomization.kt`, `IconCustomizationDialog.kt`, `HomeScreen.kt`, `IslandSettingsSheet.kt`):**
+  `HOME_EDITABLE_SLOTS`/`OTHER_ICON_SLOTS`/`IconEditTarget`; `IconSlotEditorDialog` y `OtherIconsDialog`; `EditableIconBubble`
+  con insignia de lápiz en cada fila de Home; desaparece la sección global «Iconos de la píldora» y el botón global de Ajustes.
+  Verificado en emulador: editor de Carga con opciones + color + tic (`189`, `190`), persistencia tras `force-stop`
+  (`191`), editor solo-tic de Carga completa (`192`). `IconCustomizationTest`: +2 tests.
+- **Tests/builds:** 67 core + 123 app = **190 unitarios OK**; 71 goldens sin cambios; debug y release OK. **Release 1.2.0**
+  (versionCode 6): `releases/luma-1.2.0.apk` (1 698 079 B, v2 + zipalign OK, SHA-256
+  `9551c15708171226677d7fba8001aa9dd684ea5137d95ffade9e36b58a432ed5`), mapping gz, `SHA256SUMS.txt`, `RELEASE_NOTES.md`,
+  `signing/README.md`, README y `docs/ITERATION_LOG.md` actualizados; tag/release `v1.2.0` en GitHub.
+
+### Definición de Done (R43) — todas las casillas cumplidas
+- [x] El reproductor controla también vídeos (selección de sesiones activas sin metadatos, pausa/play correctos, respaldo por
+      tecla multimedia, seek condicionado) con tests puros y prueba en emulador.
+- [x] Chispas, Radar y Ondulado renovados con capturas de la vista previa en bucle.
+- [x] Edición de icono/color y tic derecho desde cada fila de Inicio; editor global retirado; Ajustes conserva tic y Otros iconos.
+- [x] Tests (190), builds debug/release, release 1.2.0 firmada y publicada; docs actualizadas.

@@ -1083,3 +1083,52 @@ Wi‑Fi on, avión off).
   «Acerca de la versión» → «Versión 1.1.3 · código 5» + «Tienes la última versión publicada (v1.1.3). No hay actualizaciones
   disponibles.» (log `LumaUpdate: GitHub releases fetched (16309 chars)` → `up to date: latest 1.1.3`). El móvil queda listo para
   recibir las próximas releases desde la propia app.
+
+## Ronda 48 - Ronda 43: vídeo en el reproductor, Chispas/Radar/Ondulado renovados e iconos por píldora (release 1.2.0)
+
+- **Reproductor con vídeos (YouTube, Flow…):** nuevo `events/MediaSessionPolicy.kt` puro con las reglas de selección y control:
+  `isActivePlayback` (PLAYING, BUFFERING y FAST_FORWARDING cuentan como activas), `isUsable` (una sesión en reproducción/carga
+  sin metadatos es válida; una pausada solo si tiene metadatos), `selectSession` (primero activa aunque no tenga título/carátula;
+  si no, pausada con metadatos), `transportAction` (pausa mientras carga/reproduce), `supportsAction` (máscara 0 → intentar
+  transporte igualmente), `stateChangedAsExpected`, `fallbackKey`/`skipKey`. `MediaSessionSource.readCurrent` usa el policy:
+  título de la app si no hay metadatos, `isPlaying` = activo (posición solo extrapola en PLAYING). `togglePlayPause` y
+  `skipNext/skipPrevious` verificado el estado tras el transporte y, si la app lo ignora, envían la tecla multimedia de respaldo
+  (`AudioManager.dispatchMediaKeyEvent`). `seekTo` solo si la acción está anunciada. `MediaTest.start(context, asVideo=true)`
+  publica una sesión tipo vídeo (sin metadata, `BUFFERING` 1,4 s → `PLAYING`, sin acciones de salto) y Live gana la fila
+  **Video test**. Home: switch renombrado a «Reproductor (música y vídeo)».
+- **Animaciones de entrada:** `IslandEntranceEffect.kt` reescribe `drawSparks` (pulso radial, 58 chispas con cola de 3 tramos,
+  halo + núcleo, destellos en cruz cada 7, 20 motas de polvo con parpadeo), `drawRadar` (glow radial, 4 anillos con doble trazo
+  glow+núcleo y blip, barrido de 16 cuñas en estela que giran con la aguja, aguja con cabeza blanca y 5 ecos exteriores que se
+  encienden al pasar el haz) y `drawWave` (4 olas con envolvente sin→0 en extremos, halo+brillo+núcleo, longitud de onda
+  variable, fase opuesta arriba/abajo y cuentas de luz en las crestas). Descripciones de Home actualizadas.
+- **Iconos y tic por píldora:** `IconCustomization.kt` añade `HOME_EDITABLE_SLOTS` (23 ranuras con fila real en Home),
+  `OTHER_ICON_SLOTS` (Timer, Recording, Transfer, Barcode, Notes, Search → «Otros iconos (Demo/Lab)» en Ajustes) e
+  `IconEditTarget(slot, includeTick)`. `IconCustomizationDialog.kt` se rehace como `IconSlotEditorDialog` (editor de UNA ranura:
+  vista previa, chips de dibujos, colores y, si procede, sección del tic derecho con vista previa animada, cuadro y color;
+  restablecer) + `OtherIconsDialog`. En Home cada `FeatureSwitchRow`/`StatusPulseSwitchRow` usa `EditableIconBubble` (burbuja con
+  insignia de lápiz, glifo y color personalizados, atenuado en off): tocar la burbuja abre el editor de esa fila; el resto de la
+  fila sigue conmutando el switch. Filas con aviso pero sin ranura (carga completa, maestro de avisos de estado) abren el editor
+  del tic. Eliminada la sección global «Iconos de la píldora» de Home y el botón «Personalizar iconos» de Ajustes (quedan «Editar
+  tic derecho» y «Otros iconos (Demo/Lab)»). Sin cambios de claves DataStore.
+- **Tests:** nuevo `MediaSessionPolicyTest` (8) y +2 en `IconCustomizationTest` (cobertura de ranuras Home/Otros y reset por
+  objetivo) → **67 core + 123 app = 190 unitarios OK**; 71 goldens sin cambios.
+- **Verificación en emulador API 34 (debug, `emulator-5554`):**
+  - Home muestra la burbuja con lápiz en cada fila y desaparece la sección global (`188_emulator_home_inline_icons.png`).
+  - Tocar la burbuja de «Píldora de carga» abre su editor con Rayo/Eléctrico/Destello/Batería cargando/Estación de carga,
+    colores y tic derecho (`189_emulator_inline_icon_editor.png`); elegir «Batería cargando» + «Turquesa» actualiza la vista
+    previa (`190_emulator_inline_icon_editor_custom.png`); tras `force-stop`+relanzar persiste en DataStore y en la fila
+    (`191_emulator_home_custom_icon_persisted.png`). La burbuja de «Aviso de carga completa» abre el editor solo-tic
+    (`192_emulator_tick_editor.png`).
+  - Animación de entrada en Home: chips Chispas/Radar/Ondulado con capturas de la vista previa en bucle
+    (`193_emulator_entrance_section.png`, `194_emulator_entrance_{sparks,radar,wave}_{a,b,c}.png`); análisis de píxeles
+    confirma píxeles de color fuera de la cápsula (Chispas hasta x 286–814, Radar 292–786, Ondulado 424–660).
+  - Vídeo: Live → «Video test» → log `IslandMedia: Started test video session`; la fila «Media session» muestra título **Luma**
+    (sin metadatos) y **Playing**; overlay de accesibilidad iniciado desde Home: píldora compacta de música sobre el launcher
+    (`195_emulator_video_pill_overlay.png`), toque → tarjeta («Luma», sin duración) (`196_emulator_video_card_overlay.png`),
+    toque en pausa → log `IslandMedia: onPause at 119425ms (video=true)` y la tarjeta se repliega (`197_emulator_video_card_paused.png`).
+    Al ser una sesión sin metadatos, en pausa deja de ser «usable» y vuelve Idle (YouTube real sí publica metadatos y permanece).
+- **Release 1.2.0:** `versionCode 6` / `versionName 1.2.0`; `releases/luma-1.2.0.apk` (1 698 079 B, v2 OK, zipalign OK, no
+  debuggable; SHA-256 `9551c15708171226677d7fba8001aa9dd684ea5137d95ffade9e36b58a432ed5`), `luma-1.2.0-mapping.txt.gz`
+  (2 480 184 B; SHA-256 `934437aba66e8a785b35872764bdf9bb0fb6fb089130c62ed679d9d1fc7b8ccd`), `SHA256SUMS.txt`,
+  `RELEASE_NOTES.md` (novedades 1.2.0 + historial), `signing/README.md` y README (1.2.0, 190 tests, 71 goldens). Artefactos
+  1.1.3 retirados de `releases/`. Publicada en GitHub como tag `v1.2.0` con el APK y el mapping como assets.

@@ -3,11 +3,13 @@ package com.floatingisland.app.events
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.SystemClock
+import android.view.KeyEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,31 +84,89 @@ class MediaSessionSource(
         return activeController
     }
 
+    /**
+     * Play/pause for any media session, music or video. Video players often sit in BUFFERING while they
+     * are already running (so they must receive pause, not play) and some ignore transport controls: if
+     * the state did not react, a media key event is dispatched as fallback.
+     */
     fun togglePlayPause() {
         val controller = controller() ?: return
-        val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
-        runCatching {
+        val state = controller.playbackState
+        val playing = MediaSessionPolicy.isActivePlayback(state?.state)
+        val action = MediaSessionPolicy.transportAction(playing)
+        val viaTransport = MediaSessionPolicy.supportsAction(state?.actions ?: 0L, action)
+        val sent = viaTransport && runCatching {
             if (playing) controller.transportControls.pause() else controller.transportControls.play()
+        }.isSuccess
+        scope.launch(Dispatchers.Default) {
+            if (sent) delay(600L)
+            val after = runCatching { activeController?.playbackState?.state ?: controller.playbackState?.state }.getOrNull()
+            if (!sent || !MediaSessionPolicy.stateChangedAsExpected(playing, after)) {
+                dispatchMediaKey(MediaSessionPolicy.fallbackKey(playing))
+            }
+            tick()
+            // Media apps update their PlaybackState asynchronously; poll twice more so the card reflects
+            // the result quickly (play/pause icon, new track title…) instead of waiting for the 500 ms loop.
+            delay(300L)
+            tick()
+            delay(500L)
+            tick()
         }
-        refreshSoon()
     }
 
-    fun skipNext() {
-        controller()?.let { controller -> runCatching { controller.transportControls.skipToNext() } }
-        refreshSoon()
-    }
+    fun skipNext() = skip(true)
 
-    fun skipPrevious() {
-        controller()?.let { controller -> runCatching { controller.transportControls.skipToPrevious() } }
-        refreshSoon()
+    fun skipPrevious() = skip(false)
+
+    private fun skip(next: Boolean) {
+        val controller = controller() ?: return
+        val state = controller.playbackState
+        val action: Long = if (next) PlaybackState.ACTION_SKIP_TO_NEXT else PlaybackState.ACTION_SKIP_TO_PREVIOUS
+        val viaTransport = MediaSessionPolicy.supportsAction(state?.actions ?: 0L, action)
+        if (viaTransport) {
+            runCatching { if (next) controller.transportControls.skipToNext() else controller.transportControls.skipToPrevious() }
+        }
+        val before = itemKey(controller)
+        scope.launch(Dispatchers.Default) {
+            if (viaTransport) delay(450L)
+            val after = runCatching { itemKey(activeController ?: controller) }.getOrDefault(before)
+            if (!viaTransport || after == before) dispatchMediaKey(MediaSessionPolicy.skipKey(next))
+            tick()
+            delay(300L)
+            tick()
+            delay(500L)
+            tick()
+        }
     }
 
     fun seekTo(positionMs: Long) {
-        controller()?.let { controller ->
+        val controller = controller() ?: return
+        val state = controller.playbackState
+        if (MediaSessionPolicy.supportsAction(state?.actions ?: 0L, PlaybackState.ACTION_SEEK_TO)) {
             runCatching { controller.transportControls.seekTo(positionMs.coerceAtLeast(0L)) }
         }
         refreshSoon()
     }
+
+    /** Media key fallback for video apps that publish a session but ignore its transport controls. */
+    private fun dispatchMediaKey(keyCode: Int) {
+        runCatching {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        }
+    }
+
+    /** Cheap identity of the current media item + coarse position, used to detect if a skip worked. */
+    private fun itemKey(controller: MediaController): String = runCatching {
+        val metadata = controller.metadata
+        val state = controller.playbackState
+        listOf(
+            metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty(),
+            metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty(),
+            (state?.position ?: 0L).div(700L).toString(),
+        ).joinToString("|")
+    }.getOrDefault("")
 
     @Synchronized
     fun toggleShuffle() {
@@ -147,44 +207,46 @@ class MediaSessionSource(
             activeController = null
             return null
         }
-        val controller = sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            ?: sessions.firstOrNull {
-                val state = it.playbackState?.state ?: PlaybackState.STATE_NONE
-                it.metadata != null && state != PlaybackState.STATE_NONE && state != PlaybackState.STATE_STOPPED
-            }
-            ?: run {
-                activeController = null
-                return null
-            }
+        // Video sessions (YouTube, Flow…) may be BUFFERING or have no metadata at all while playing, so
+        // the selection uses the shared MediaSessionPolicy instead of requiring STATE_PLAYING + metadata.
+        val index = MediaSessionPolicy.selectSession(
+            sessions.map { it.playbackState?.state },
+            sessions.map { it.metadata != null },
+        ) ?: run {
+            activeController = null
+            return null
+        }
+        val controller = sessions[index]
         activeController = controller
 
         val state = controller.playbackState
         val stateCode = state?.state ?: PlaybackState.STATE_NONE
-        if (stateCode == PlaybackState.STATE_NONE || stateCode == PlaybackState.STATE_STOPPED) {
+        if (!MediaSessionPolicy.isUsable(stateCode, controller.metadata != null)) {
             activeController = null
             return null
         }
-        val metadata = controller.metadata ?: return null
+        val metadata = controller.metadata
 
-        val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
+        val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
             ?: appLabel(controller.packageName)
-        val artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-            ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
+        val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
             ?: ""
-        val album = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
-        val duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION).coerceAtLeast(0L)
-        val playing = stateCode == PlaybackState.STATE_PLAYING
+        val album = metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
+        val duration = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L) ?: 0L
+        val playing = MediaSessionPolicy.isActivePlayback(stateCode)
+        val advancing = stateCode == PlaybackState.STATE_PLAYING
         val basePosition = state?.position?.coerceAtLeast(0L) ?: 0L
-        val elapsed = if (playing && state != null) {
+        val elapsed = if (advancing && state != null) {
             (SystemClock.elapsedRealtime() - state.lastPositionUpdateTime).coerceAtLeast(0L)
         } else 0L
         val rawPosition = basePosition + elapsed
         val position = if (duration > 0L) rawPosition.coerceIn(0L, duration) else rawPosition
 
-        val bitmap = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-            ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val bitmap = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
 
         val seed = "$title|$artist"
         val artworkId: String?

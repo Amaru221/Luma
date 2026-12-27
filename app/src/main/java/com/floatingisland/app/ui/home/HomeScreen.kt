@@ -34,13 +34,13 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.TurnRight
@@ -75,6 +75,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -83,12 +85,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.floatingisland.app.FloatingIslandApp
 import com.floatingisland.app.data.EntranceEffect
+import com.floatingisland.app.data.IconEditTarget
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IslandSettings
 import com.floatingisland.app.data.OverlayEngine
+import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
-import com.floatingisland.app.data.isSlotCustomized
-import com.floatingisland.app.data.isTickCustomized
 import com.floatingisland.app.events.PillPolicy
 import com.floatingisland.app.events.SystemStatus
 import com.floatingisland.app.events.iconSlot
@@ -97,8 +99,7 @@ import com.floatingisland.app.overlay.OverlayState
 import com.floatingisland.app.ui.island.EntranceEffectPreview
 import com.floatingisland.app.ui.island.slotVectorFor
 import com.floatingisland.app.ui.settings.AboutVersionDialog
-import com.floatingisland.app.ui.settings.IconCustomizationDialog
-import com.floatingisland.app.ui.settings.IconTickPreview
+import com.floatingisland.app.ui.settings.IconSlotEditorDialog
 import com.floatingisland.app.ui.settings.IslandSettingsSheet
 import com.floatingisland.app.ui.theme.IslandColors
 
@@ -126,8 +127,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
     var awaitingAccessibilityEnable by remember { mutableStateOf(false) }
     var showAppearance by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
-    var showIconEditor by remember { mutableStateOf(false) }
-    val iconCustomCount = IconSlot.entries.count { settings.isSlotCustomized(it) } + if (settings.isTickCustomized()) 1 else 0
+    var iconEditTarget by remember { mutableStateOf<IconEditTarget?>(null) }
 
     LaunchedEffect(Unit) { graph.refreshAccess() }
     DisposableEffect(lifecycleOwner) {
@@ -292,6 +292,8 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
             SectionTitle("Píldoras y avisos")
             Text(
                 text = "Activa solo lo que quieras ver, agrupado por su naturaleza. " +
+                    "Toca el icono redondo de cada fila para cambiar su dibujo, su color y el tic derecho " +
+                    "(dibujo, cuadro y color) de los avisos. " +
                     "Prioridad: Llamada › Carga › Linterna › Música › Volumen › Mensajes. " +
                     "La llamada, la carga, la linterna y la música son principales y permanecen; " +
                     "el volumen y los mensajes son pasajeros y devuelven el turno.",
@@ -313,6 +315,10 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Rayo, porcentaje y anillo verde mientras el móvil está enchufado",
                     checked = settings.pillChargingEnabled,
                     onCheckedChange = { value -> update { it.copy(pillChargingEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Charging,
+                    includeTick = true,
+                    onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
                 FeatureSwitchRow(
@@ -321,6 +327,9 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Pulso al alcanzar el 100 % de carga",
                     checked = settings.alertFullChargeEnabled,
                     onCheckedChange = { value -> update { it.copy(alertFullChargeEnabled = value) } },
+                    settings = settings,
+                    includeTick = true,
+                    onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
                 FeatureSwitchRow(
@@ -329,6 +338,10 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Pulso al bajar del 15 % de batería",
                     checked = settings.alertLowBatteryEnabled,
                     onCheckedChange = { value -> update { it.copy(alertLowBatteryEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.LowBattery,
+                    includeTick = true,
+                    onEdit = { iconEditTarget = it },
                 )
             }
 
@@ -342,6 +355,9 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Reloj y batería sin eventos. Desactivada: se oculta.",
                     checked = settings.idlePillEnabled,
                     onCheckedChange = { value -> update { it.copy(idlePillEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.IdleWeather,
+                    onEdit = { iconEditTarget = it },
                 )
             }
 
@@ -355,6 +371,10 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Mensajes con remitente y respuesta inline de WhatsApp y Business",
                     checked = settings.whatsappMessagesEnabled,
                     onCheckedChange = { value -> update { it.copy(whatsappMessagesEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    includeTick = true,
+                    onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
                 FeatureSwitchRow(
@@ -363,6 +383,10 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Mensajes con remitente y respuesta inline de Telegram, X y Plus",
                     checked = settings.telegramMessagesEnabled,
                     onCheckedChange = { value -> update { it.copy(telegramMessagesEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    includeTick = true,
+                    onEdit = { iconEditTarget = it },
                 )
             }
 
@@ -376,6 +400,10 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Principal · telefonillo y tiempo; al ampliar: responder, colgar o silenciar",
                     checked = settings.pillCallsEnabled,
                     onCheckedChange = { value -> update { it.copy(pillCallsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Call,
+                    includeTick = true,
+                    onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
                 FeatureSwitchRow(
@@ -384,6 +412,10 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Píldora de llamada con Responder / Colgar / Silenciar (voz o vídeo)",
                     checked = settings.whatsappCallsEnabled,
                     onCheckedChange = { value -> update { it.copy(whatsappCallsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Call,
+                    includeTick = true,
+                    onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
                 FeatureSwitchRow(
@@ -392,6 +424,10 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Píldora de llamada con Responder / Colgar / Silenciar (voz o vídeo)",
                     checked = settings.telegramCallsEnabled,
                     onCheckedChange = { value -> update { it.copy(telegramCallsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Call,
+                    includeTick = true,
+                    onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
                 FeatureSwitchRow(
@@ -400,6 +436,10 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Mensajes con acciones directas y respuesta inline",
                     checked = settings.pillNotificationsEnabled,
                     onCheckedChange = { value -> update { it.copy(pillNotificationsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    includeTick = true,
+                    onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
                 FeatureSwitchRow(
@@ -408,6 +448,10 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Muestra notificaciones de Chrome, Firefox, Edge…",
                     checked = settings.pillBrowserEnabled,
                     onCheckedChange = { value -> update { it.copy(pillBrowserEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    includeTick = true,
+                    onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
                 FeatureSwitchRow(
@@ -416,6 +460,10 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Avisos de Google Maps, Waze y GPS con acceso directo",
                     checked = settings.pillNavigationEnabled,
                     onCheckedChange = { value -> update { it.copy(pillNavigationEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Navigation,
+                    includeTick = true,
+                    onEdit = { iconEditTarget = it },
                 )
             }
 
@@ -425,8 +473,8 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
             ) {
                 FeatureSwitchRow(
                     icon = Icons.Rounded.MusicNote,
-                    title = "Reproductor / música",
-                    subtitle = "Canción activa con play/pausa, anterior/siguiente, avanzar y aleatorio",
+                    title = "Reproductor (música y vídeo)",
+                    subtitle = "Canción o vídeo activos (YouTube, Flow…) con play/pausa, anterior/siguiente, avanzar y aleatorio",
                     checked = settings.pillMediaEnabled,
                     onCheckedChange = { value -> update { it.copy(pillMediaEnabled = value) } },
                 )
@@ -437,6 +485,9 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Píldora y tarjeta con interruptor real y brillo",
                     checked = settings.pillFlashlightEnabled,
                     onCheckedChange = { value -> update { it.copy(pillFlashlightEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Flashlight,
+                    onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
                 FeatureSwitchRow(
@@ -445,6 +496,9 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "HUD del volumen real del sistema",
                     checked = settings.pillVolumeEnabled,
                     onCheckedChange = { value -> update { it.copy(pillVolumeEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Volume,
+                    onEdit = { iconEditTarget = it },
                 )
             }
 
@@ -458,6 +512,9 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Píldora fija para conectar y desconectar Tailscale con un toque (requiere la app Tailscale instalada)",
                     checked = settings.tailscalePillEnabled,
                     onCheckedChange = { value -> update { it.copy(tailscalePillEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Tailscale,
+                    onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
                 FeatureSwitchRow(
@@ -479,6 +536,10 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Pulso con candado animado (se cierra al bloquear y se abre, al revés, al desbloquear) y tic, también en la pantalla de bloqueo",
                     checked = settings.lockPillsEnabled,
                     onCheckedChange = { value -> update { it.copy(lockPillsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.LockPulse,
+                    includeTick = true,
+                    onEdit = { iconEditTarget = it },
                 )
                 RowDivider()
                 FeatureSwitchRow(
@@ -487,10 +548,14 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Avisos con icono + tic; elige abajo cuáles quieres ver.",
                     checked = settings.statusPulsesEnabled,
                     onCheckedChange = { value -> update { it.copy(statusPulsesEnabled = value) } },
+                    settings = settings,
+                    includeTick = true,
+                    onEdit = { iconEditTarget = it },
                 )
                 if (settings.statusPulsesEnabled) {
                     StatusPulseCheckList(
                         settings = settings,
+                        onEditIcon = { iconEditTarget = it },
                         onToggle = { status, checked ->
                             update { current ->
                                 current.copy(
@@ -556,37 +621,6 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                             fontWeight = FontWeight.Medium,
                         ),
                     )
-                }
-            }
-
-            SectionTitle("Iconos de la píldora")
-            Text(
-                text = "Personaliza el tic derecho (dibujo, cuadro redondo/cuadrado/rombo… y color) y elige " +
-                    "entre varios iconos y colores para cada píldora y aviso. Se aplica al instante en la isla real.",
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
-                style = TextStyle(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-            )
-            HomeCard {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                    IconTickPreview(settings, modifier = Modifier.padding(bottom = 6.dp))
-                    OutlinedButton(
-                        onClick = { showIconEditor = true },
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                        shape = RoundedCornerShape(50),
-                    ) {
-                        Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (iconCustomCount == 0) "Personalizar iconos"
-                            else "Personalizar iconos · $iconCustomCount activo${if (iconCustomCount == 1) "" else "s"}",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                        )
-                    }
                 }
             }
 
@@ -688,20 +722,21 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
         AboutVersionDialog(onDismiss = { showAbout = false })
     }
 
-    if (showIconEditor) {
-        IconCustomizationDialog(
+    iconEditTarget?.let { target ->
+        IconSlotEditorDialog(
+            target = target,
             settings = settings,
             onUpdate = { transform -> update(transform) },
-            onDismiss = { showIconEditor = false },
+            onDismiss = { iconEditTarget = null },
         )
     }
 }
 
 private fun entranceEffectDescription(effect: EntranceEffect): String = when (effect) {
     EntranceEffect.None -> "Ninguna: solo el morph de siempre, como hasta ahora."
-    EntranceEffect.Sparks -> "Chispas: destellos que saltan desde el borde de la cápsula con una pequeña cola y gravedad."
-    EntranceEffect.Radar -> "Radar: tres anillos que se expanden desde la píldora y un haz que barre a su alrededor."
-    EntranceEffect.Wave -> "Ondulado: ondas sinusoidales que se alejan por encima y por debajo de la cápsula."
+    EntranceEffect.Sparks -> "Chispas: estallido de brasas con cola, halo, destellos en cruz y polvo que sube desde la cápsula."
+    EntranceEffect.Radar -> "Radar: anillos que se expanden, haz barrido con estela, aguja luminosa y ecos que se encienden a su paso."
+    EntranceEffect.Wave -> "Ondulado: olas sinusoidales con halo, brillo en las crestas y cuentas de luz que se alejan por arriba y por abajo."
     EntranceEffect.Halo -> "Halo: halos de luz suaves con un anillo fino que respiran hacia fuera."
     EntranceEffect.Pixels -> "Pixels: polvo de píxeles que sale empujado desde los bordes de la píldora."
     EntranceEffect.Vice -> "Vice City: neón rosa y cian, resplandor atardecer y estelas de velocidad ochenteras."
@@ -719,6 +754,7 @@ private fun entranceEffectDescription(effect: EntranceEffect): String = when (ef
 @Composable
 private fun StatusPulseCheckList(
     settings: IslandSettings,
+    onEditIcon: (IconEditTarget) -> Unit,
     onToggle: (SystemStatus, Boolean) -> Unit,
     onToggleAll: (Boolean) -> Unit,
 ) {
@@ -760,20 +796,26 @@ private fun StatusPulseCheckList(
                 checked = status.name !in settings.disabledStatusPulses,
                 settings = settings,
                 onCheckedChange = { value -> onToggle(status, value) },
+                onEditIcon = { onEditIcon(IconEditTarget(slot = status.iconSlot, includeTick = true)) },
             )
         }
     }
 }
 
-/** One status pulse in the list: the same icon bubble + name + Switch layout as [FeatureSwitchRow]. */
+/**
+ * One status pulse in the list: the same icon bubble + name + Switch layout as [FeatureSwitchRow].
+ * Tapping the icon bubble opens this status's icon + tick editor; tapping the rest of the row toggles.
+ */
 @Composable
 private fun StatusPulseSwitchRow(
     status: SystemStatus,
     checked: Boolean,
     settings: IslandSettings,
     onCheckedChange: (Boolean) -> Unit,
+    onEditIcon: () -> Unit,
 ) {
     val slot = status.iconSlot
+    val custom = settings.iconColorOption(slot).argb?.let { Color(it) }
     val icon = slotVectorFor(slot, settings.iconOptionId(slot), off = !checked)
     Row(
         modifier = Modifier
@@ -782,20 +824,21 @@ private fun StatusPulseSwitchRow(
             .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = if (checked) 0.18f else 0.07f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+        EditableIconBubble(
+            icon = icon,
+            tint = when {
+                custom != null -> if (checked) custom else custom.copy(alpha = 0.58f)
+                checked -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            container = when {
+                custom != null -> custom.copy(alpha = if (checked) 0.20f else 0.10f)
+                checked -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.07f)
+            },
+            onClick = onEditIcon,
+            editDescription = "Personalizar icono de ${status.label} y tic",
+        )
         Spacer(Modifier.width(10.dp))
         Text(
             text = status.label,
@@ -908,6 +951,60 @@ private fun StatusPill(label: String, ok: Boolean) {
     }
 }
 
+/**
+ * Shared leading icon bubble of a Home switch row. When [onClick] is set it carries a small pencil badge
+ * and opens the inline icon/tick editor for that row; otherwise it is a plain decorative bubble.
+ */
+@Composable
+private fun EditableIconBubble(
+    icon: ImageVector,
+    tint: Color,
+    container: Color,
+    onClick: (() -> Unit)? = null,
+    editDescription: String = "",
+) {
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(container)
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .clickable(role = Role.Button, onClick = onClick)
+                        .semantics { contentDescription = editDescription }
+                } else {
+                    Modifier
+                }
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(18.dp),
+        )
+        if (onClick != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(9.dp),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun FeatureSwitchRow(
     icon: ImageVector,
@@ -915,7 +1012,24 @@ private fun FeatureSwitchRow(
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    settings: IslandSettings = IslandSettings.DEFAULTS,
+    slot: IconSlot? = null,
+    includeTick: Boolean = false,
+    onEdit: ((IconEditTarget) -> Unit)? = null,
 ) {
+    val editable = onEdit != null && (slot != null || includeTick)
+    val custom = slot?.let { settings.iconColorOption(it).argb?.let { argb -> Color(argb) } }
+    val bubbleIcon = if (slot != null) slotVectorFor(slot, settings.iconOptionId(slot), off = !checked) else icon
+    val bubbleTint = when {
+        custom != null -> if (checked) custom else custom.copy(alpha = 0.58f)
+        checked -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val bubbleContainer = when {
+        custom != null -> custom.copy(alpha = if (checked) 0.20f else 0.10f)
+        checked -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.07f)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -923,20 +1037,17 @@ private fun FeatureSwitchRow(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = if (checked) 0.18f else 0.07f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+        EditableIconBubble(
+            icon = bubbleIcon,
+            tint = bubbleTint,
+            container = bubbleContainer,
+            onClick = if (editable) ({ onEdit?.invoke(IconEditTarget(slot = slot, includeTick = includeTick)) }) else null,
+            editDescription = if (slot != null) {
+                "Personalizar icono de $title" + if (includeTick) " y tic" else ""
+            } else {
+                "Personalizar tic derecho de $title"
+            },
+        )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
