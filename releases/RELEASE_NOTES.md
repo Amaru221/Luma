@@ -1,32 +1,41 @@
-# Luma 1.5.0 — Release notes
+# Luma 1.6.0 — Release notes
 
-**Date:** 29 December 2026 · **Package:** `com.floatingisland.app` · **versionCode:** 15 · **versionName:** 1.5.0
-**File:** [`luma-1.5.0.apk`](luma-1.5.0.apk) (1,780,491 bytes · ~1.78 MB) · **Signature:** Luma distribution key (self-signed, RSA 4096)
+**Date:** 29 December 2026 · **Package:** `com.floatingisland.app` · **versionCode:** 16 · **versionName:** 1.6.0
+**File:** [`luma-1.6.0.apk`](luma-1.6.0.apk) (1,781,179 bytes · ~1.78 MB) · **Signature:** Luma distribution key (self-signed, RSA 4096)
 **Requirements:** Android 8.0+ (API 26) · **targetSdk:** 35 (Android 15)
 
-Luma **1.5.0** brings full **Spanish, English, French and Portuguese** localization with automatic system-language detection, plus a cleaner rendering of code blocks in release notes.
+Luma **1.6.0** delivers the full UX audit follow-ups: an honest Idle, Tailscale that no longer traps the pill, smarter notification/volume priority, localized Idle clock/date, and Home/Settings polish.
 
 ---
 
-## ✨ What's new in 1.5.0
+## ✨ What's new in 1.6.0
 
-### 🌍 Full localization: Español · English · Français · Português
-- **Automatic language detection:** Luma follows the system language when it is Spanish, English, French or Portuguese.
-- **English fallback:** any other system language defaults to English automatically.
-- **Complete coverage:** Home, Settings sheet, camera-hole and pill-size controls, Demo/Lab/Live, pills, cards, alerts, stack, reply screen, update dialogs, "What's new" modal, permission and error texts, plus legacy English strings that were mixed into the Spanish UI (`Charging`, `Not charging`, `Playing`, `Paused`, `Done`, `Search`, `1 msg`, `Phone speaker`…).
-- **Localized system resources:** overlay notification/channel texts and the accessibility service label and description now have English (default), Spanish, French and Portuguese resources.
-- **Layout-aware wording:** longer labels were revised and shortened where needed so buttons, chips and cards fit without clipping in every language.
+### 🌤️ Honest Idle: real weather or nothing
+- **No more demo weather:** the built-in `22° Despejado · Newcastle` sample is hidden unless the **Weather** switch is on and a real reading was synced. Without data the Idle card shows a clean neutral background with the clock and greeting, no fake forecast, no weather open button.
+- **Compact pill follows the resting style:** **Clock + weather**, **Clock** and **Weather** now change the compact pill too (with the camera hole: temperature on the left and battery/condition on the right for Weather; without the hole: icon + temperature + condition).
+- **Localized date + 24 h clock:** day/month abbreviations now follow the app language (`Tue, 29 Dec`, `Mar, 29 dic`, `Mar. 29 déc.`, `Ter., 29 dez.`) and the Idle time is 24 h.
 
-### 📝 Release notes polish
-- **Proper code blocks:** fenced Markdown code blocks (for example shell snippets in release notes) are now rendered as a dedicated monospace block instead of raw backticks and plain text.
-- **Structured notes:** headings, bullets, numbered lists, checkboxes, dividers, inline bold/code/links and leading emoji icon chips continue to render cleanly in the update dialog and the post-update modal.
+### 🕰️ Tailscale swipe and clock access
+- **No bounce:** connected Tailscale is promoted only on a real disconnected → connected transition. Swiping to another pill stays there.
+- **Clock in the rotation:** Idle joins the lateral swipe rotation while the resting pill is enabled, and a clock chosen by the user stays visible even while charging.
+- **Brand and universal labels:** **Tailscale** is never translated (no more "Escala de cola / Échelle arrière"); On/Off on right wings stay as universal **On / Off** in every language so they never clip.
+
+### 🔔 Priorities and coexistence
+- **Notifications take the front briefly:** over charging, music, flashlight, connected Tailscale (and demo recording/timer), the notification pill takes the front with `FocusKeeping` and returns to the principal after its hold. Calls and navigation are never displaced.
+- **Volume HUD always visible:** the HUD takes the front over charging, music, flashlight, recording and timer (only calls/navigation keep priority).
+- **Home priority text updated** to the real order: Call › Connected Tailscale › Charging › Flashlight › Volume › Music › Notifications › Idle, and the Navigation switch subtitle now accurately describes Maps/Waze/GPS notifications with their actions.
+
+### 🎨 Home and Settings polish
+- The Settings sheet reserves a top band so the live camera-hole preview pill never covers the title or the close button.
+- Removed the duplicate divider after “Animation speed” and the duplicated “System status alerts” switch from the sheet (it lives in Home → Lock and screen with the full per-status list).
+- Home status card now clarifies when the island is active but hidden while Luma is in the foreground.
 
 ---
 
 ## 🧪 Tests and quality
-- **205 unit tests passing** (68 `island-core` + 137 `:app`), including the new release-notes code block test.
-- **84 golden screenshots** verified on the emulator (`connectedDebugAndroidTest`).
-- Localization checked on the API 34 emulator in English, French and Portuguese, with the original Spanish wording preserved and automatic fallback to English for unsupported languages.
+- **212 unit tests passing** (70 `island-core` + 142 `:app`), including new tests for Idle weather availability, Idle clock/date localization and priority coexistence.
+- **87 golden screenshots** verified on the emulator (`connectedDebugAndroidTest`).
+- Verified on the API 34 emulator (settings sheet, locales) and on a Nothing A065 (Tailscale on/off swipe, Idle clock, real weather sync).
 
 ---
 
@@ -34,15 +43,15 @@ Luma **1.5.0** brings full **Spanish, English, French and Portuguese** localizat
 
 | File | What it is |
 |---|---|
-| `luma-1.5.0.apk` | Signed release APK, R8-minified and zipaligned. Ready to install and used by the in-app updater. |
-| `luma-1.5.0-mapping.txt.gz` | Compressed R8 mapping for this version (to deobfuscate crash traces). |
+| `luma-1.6.0.apk` | Signed release APK, R8-minified and zipaligned. Ready to install and used by the in-app updater. |
+| `luma-1.6.0-mapping.txt.gz` | Compressed R8 mapping for this version (to deobfuscate crash traces). |
 | `SHA256SUMS.txt` | SHA-256 hashes of the APK and mapping. |
 | `RELEASE_NOTES.md` | This document (used as the body of the GitHub release). |
 
 **APK SHA-256:**
 
 ```
-a0525d14aa9ae34d9d3ab895b61b750db7e711b971cd827ea91f0b5d89d0897b  luma-1.5.0.apk
+10fdfba81392d3f0b6fca703da582caea5af5c71fab64f692e88a11672e59fad  luma-1.6.0.apk
 ```
 
 **Signing certificate fingerprint (SHA-256):**
@@ -58,13 +67,13 @@ The key and its credentials live in `signing/` (`luma-release.jks` + `keystore.p
 ## 📲 Installation
 
 ### From the phone
-1. Copy `luma-1.5.0.apk` to the phone (or download it from the repository / GitHub release).
+1. Copy `luma-1.6.0.apk` to the phone (or download it from the repository / GitHub release).
 2. Open the file with the file manager and allow "Install unknown apps" for that app when asked.
 3. Open **Luma** and tap the activation button: if prompted, enable Luma's **Accessibility** service and grant **notification access** and the **notifications** permission.
 
 ### Via ADB
 ```powershell
-adb install -r releases\luma-1.5.0.apk
+adb install -r releases\luma-1.6.0.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
 
