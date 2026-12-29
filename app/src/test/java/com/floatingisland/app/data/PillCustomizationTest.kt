@@ -1,0 +1,251 @@
+package com.floatingisland.app.data
+
+import com.floatingisland.app.ui.settings.previewPillGeometry
+import com.floatingisland.app.ui.settings.previewSpecFor
+import com.floatingisland.core.motion.IslandDimens
+import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.CallItem
+import com.floatingisland.core.model.CallOrigin
+import com.floatingisland.core.model.ChargingItem
+import com.floatingisland.core.model.ChatBrand
+import com.floatingisland.core.model.FlashlightItem
+import com.floatingisland.core.model.IdleItem
+import com.floatingisland.core.model.IslandAlert
+import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.TailscaleItem
+import com.floatingisland.core.model.TickSlot
+import com.floatingisland.core.model.VolumeItem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PillCustomizationTest {
+
+    @Test
+    fun `empty customization keeps the designed look bit for bit`() {
+        assertTrue(PillSideStyle().isDefault)
+        assertTrue(PillCustomization().isDefault)
+        assertTrue(IslandSettings.DEFAULTS.pillCustomizations.isEmpty())
+        assertTrue(IslandSettings.DEFAULTS.pillCustomization(pillCustomKey(IconSlot.Charging, TickSlot.Charging)).isDefault)
+        assertEquals(IconColorOption.Auto, PillSideStyle().color)
+        assertEquals(PillIconFill.Toned, PillSideStyle().fill)
+        assertEquals(PillIconShape.Circle, PillSideStyle().shape)
+        assertEquals(PillIconEffect.None, PillSideStyle().effect)
+        assertEquals(PillContentAnimation.Static, PillSideStyle().animation)
+        assertEquals(1f, PillSideStyle().animationSpeed)
+        assertEquals(PillContentVariant.Original, PillSideStyle().variant)
+    }
+
+    @Test
+    fun `panel edits one side independently and clears the entry when everything is default`() {
+        val key = pillCustomKey(IconSlot.Message, TickSlot.WhatsAppMessages)
+        val settings = IslandSettings.DEFAULTS
+            .withPillSide(key, PillSide.Left) { it.copy(glyph = "sms", color = IconColorOption.Mint, fill = PillIconFill.Filled, shape = PillIconShape.Diamond, effect = PillIconEffect.Glow, animation = PillContentAnimation.Pulse, animationSpeed = 1.5f, variant = PillContentVariant.Bold) }
+            .withPillSide(key, PillSide.Right) { it.copy(glyph = TickGlyph.Heart.name, color = IconColorOption.Pink, shape = PillIconShape.RoundedSquare, fill = PillIconFill.Simple, effect = PillIconEffect.Halo, animation = PillContentAnimation.Shimmer, animationSpeed = 0.75f, variant = PillContentVariant.Compact) }
+
+        assertEquals("sms", settings.pillSideStyle(key, PillSide.Left).glyph)
+        assertEquals(PillIconFill.Filled, settings.pillSideStyle(key, PillSide.Left).fill)
+        assertEquals(PillIconShape.Diamond, settings.pillSideStyle(key, PillSide.Left).shape)
+        assertEquals(PillIconEffect.Glow, settings.pillSideStyle(key, PillSide.Left).effect)
+        assertEquals(PillContentAnimation.Pulse, settings.pillSideStyle(key, PillSide.Left).animation)
+        assertEquals(1.5f, settings.pillSideStyle(key, PillSide.Left).animationSpeed)
+        assertEquals(PillContentVariant.Bold, settings.pillSideStyle(key, PillSide.Left).variant)
+
+        assertEquals(TickGlyph.Heart.name, settings.pillSideStyle(key, PillSide.Right).glyph)
+        assertEquals(IconColorOption.Pink, settings.pillSideStyle(key, PillSide.Right).color)
+        assertEquals(PillIconShape.RoundedSquare, settings.pillSideStyle(key, PillSide.Right).shape)
+        assertEquals(PillContentVariant.Compact, settings.pillSideStyle(key, PillSide.Right).variant)
+        assertFalse(settings.pillCustomization(key).isDefault)
+
+        // Resetting one side leaves the other side untouched.
+        val leftReset = settings.withPillSide(key, PillSide.Left, PillSideStyle())
+        assertTrue(leftReset.pillSideStyle(key, PillSide.Left).isDefault)
+        assertFalse(leftReset.pillSideStyle(key, PillSide.Right).isDefault)
+
+        // Resetting the remaining side removes the entry entirely.
+        val allReset = leftReset.withPillSide(key, PillSide.Right, PillSideStyle())
+        assertTrue(allReset.pillCustomizations.isEmpty())
+        assertFalse(allReset.pillCustomizations.containsKey(key))
+    }
+
+    @Test
+    fun `customizations round-trip through the compact DataStore encoding`() {
+        val a = pillCustomKey(IconSlot.Charging, TickSlot.Charging)
+        val b = pillCustomKey(IconSlot.Call, TickSlot.WhatsAppCalls)
+        val map = mapOf(
+            a to PillCustomization(
+                left = PillSideStyle(
+                    glyph = "station",
+                    color = IconColorOption.Amber,
+                    fill = PillIconFill.Filled,
+                    shape = PillIconShape.Soft,
+                    effect = PillIconEffect.Shadow,
+                    animation = PillContentAnimation.Shimmer,
+                    animationSpeed = 2f,
+                    variant = PillContentVariant.Bold,
+                ),
+                right = PillSideStyle(
+                    glyph = TickGlyph.Bolt.name,
+                    color = IconColorOption.Lime,
+                    fill = PillIconFill.Simple,
+                    shape = PillIconShape.Diamond,
+                    effect = PillIconEffect.Glow,
+                    animation = PillContentAnimation.Pulse,
+                    animationSpeed = 0.5f,
+                    variant = PillContentVariant.Compact,
+                ),
+            ),
+            b to PillCustomization(right = PillSideStyle(glyph = TickGlyph.DoubleCheck.name)),
+        )
+
+        val encoded = encodePillCustomizations(map)
+        assertFalse(encoded.contains(";;"))
+        assertEquals(map, decodePillCustomizations(encoded))
+        assertTrue(decodePillCustomizations("").isEmpty())
+        // Fully default entries are not written at all.
+        assertTrue(encodePillCustomizations(mapOf(b to PillCustomization())).isEmpty())
+    }
+
+    @Test
+    fun `decoder keeps older seven-field entries and ignores corrupt values`() {
+        val key = pillCustomKey(IconSlot.Flashlight, null)
+        // Saved before content variants existed: seven fields per side.
+        val legacy = "$key,lightbulb|Amber|Filled|Diamond|Glow|Pulse|1.50,|Auto|Toned|Circle|None|Static|1.00"
+        val decoded = decodePillCustomizations(legacy)
+        val side = decoded.getValue(key).left
+        assertEquals("lightbulb", side.glyph)
+        assertEquals(IconColorOption.Amber, side.color)
+        assertEquals(PillIconFill.Filled, side.fill)
+        assertEquals(PillIconShape.Diamond, side.shape)
+        assertEquals(PillIconEffect.Glow, side.effect)
+        assertEquals(PillContentAnimation.Pulse, side.animation)
+        assertEquals(1.5f, side.animationSpeed)
+        assertEquals(PillContentVariant.Original, side.variant)
+        assertTrue(decoded.getValue(key).right.isDefault)
+
+        val corrupt = "$key,garbage|Nope|Bad|Bad|Bad|Bad|99,|Auto|Toned|Circle|None|Static|1.00"
+        val sideCorrupt = decodePillCustomizations(corrupt).getValue(key).left
+        assertEquals("garbage", sideCorrupt.glyph)
+        assertEquals(IconColorOption.Auto, sideCorrupt.color)
+        assertEquals(PillIconFill.Toned, sideCorrupt.fill)
+        assertEquals(PillIconShape.Circle, sideCorrupt.shape)
+        assertEquals(2f, sideCorrupt.animationSpeed)
+        assertEquals(PillContentVariant.Original, sideCorrupt.variant)
+        // Malformed entries are skipped, never crash.
+        assertTrue(decodePillCustomizations("only-one-field;broken;,,,").isEmpty())
+    }
+
+    @Test
+    fun `reset helpers clear the panel customization without touching other settings`() {
+        val key = pillCustomKey(IconSlot.Volume, null)
+        val custom = IslandSettings.DEFAULTS.copy(
+            accentPalette = AccentPalette.Violet,
+            pillCustomizations = mapOf(
+                key to PillCustomization(left = PillSideStyle(color = IconColorOption.Sky, fill = PillIconFill.Filled)),
+                pillCustomKey(IconSlot.Flashlight, null) to PillCustomization(left = PillSideStyle(glyph = "sun")),
+            ),
+            iconChoices = mapOf(IconSlot.Flashlight to "sun"),
+            tickStyles = mapOf(TickSlot.Charging to TickStyle(glyph = TickGlyph.Star)),
+        )
+        val oneReset = custom.resetPillCustomization(key)
+        assertFalse(oneReset.pillCustomizations.containsKey(key))
+        assertTrue(oneReset.pillCustomizations.containsKey(pillCustomKey(IconSlot.Flashlight, null)))
+        assertEquals(AccentPalette.Violet, oneReset.accentPalette)
+
+        val allReset = custom.resetIconCustomization()
+        assertTrue(allReset.pillCustomizations.isEmpty())
+        assertTrue(allReset.tickStyles.isEmpty())
+        assertTrue(allReset.iconChoices.isEmpty())
+        assertEquals(AccentPalette.Violet, allReset.accentPalette)
+    }
+
+    @Test
+    fun `items and alerts resolve their own customization key`() {
+        assertEquals(pillCustomKey(IconSlot.Charging, TickSlot.Charging), ChargingItem(percent = 50).pillCustomKey())
+        assertEquals(pillCustomKey(IconSlot.Flashlight, null), FlashlightItem().pillCustomKey())
+        assertEquals(pillCustomKey(IconSlot.Volume, null), VolumeItem().pillCustomKey())
+        assertEquals(pillCustomKey(IconSlot.Tailscale, null), TailscaleItem().pillCustomKey())
+        assertEquals(pillCustomKey(IconSlot.IdleWeather, null), IdleItem().pillCustomKey())
+        assertEquals(
+            pillCustomKey(IconSlot.Message, TickSlot.WhatsAppMessages),
+            NotificationItem(sender = "A", message = "B", brand = ChatBrand.WhatsApp).pillCustomKey(),
+        )
+        assertEquals(
+            pillCustomKey(IconSlot.Message, TickSlot.Notifications),
+            NotificationItem(sender = "A", message = "B").pillCustomKey(),
+        )
+        assertEquals(
+            pillCustomKey(IconSlot.Call, TickSlot.WhatsAppCalls),
+            CallItem(origin = CallOrigin.WhatsApp).pillCustomKey(),
+        )
+        // Explicit tick owner wins over the icon + brand heuristic.
+        val alert = IslandAlert("Mensaje", AlertIcon.Message, 0xFF25D366, tickSlot = TickSlot.TelegramMessages, brand = ChatBrand.WhatsApp)
+        assertEquals(pillCustomKey(IconSlot.Message, TickSlot.TelegramMessages), alertPillCustomKeyForTest(alert))
+    }
+
+    private fun alertPillCustomKeyForTest(alert: IslandAlert): String =
+        pillCustomKey(IconSlot.Message, tickSlotFor(alert))
+
+    @Test
+    fun `live preview uses the exact overlay geometry for hole mode, flat mode and custom sizes`() {
+        val charging = ChargingItem(percent = 82)
+        val hole = previewPillGeometry(IslandSettings.DEFAULTS, charging, null, screenWidthDp = 360f)
+        assertNotNull(hole)
+        assertEquals(IslandDimens.compactWidthWithHole(charging, 22f), hole!!.widthDp)
+        assertEquals(IslandDimens.COMPACT_HEIGHT, hole.heightDp)
+        assertEquals(hole.heightDp / 2f, hole.radiusDp)
+
+        // Alert with the real charging title: same width the overlay clamps around the hole.
+        val alert = previewSpecFor(IconEditTarget(slot = IconSlot.Charging, tickSlot = TickSlot.Charging)).alert!!
+        val alertHole = previewPillGeometry(IslandSettings.DEFAULTS, null, alert, screenWidthDp = 360f)!!
+        assertEquals(IslandDimens.alertWidthWithHole(alert.title, 22f, 344f), alertHole.widthDp)
+        assertEquals(IslandDimens.COMPACT_HEIGHT, alertHole.heightDp)
+
+        // Without the camera hole the preview matches the flat capsule and the custom size.
+        val flatSettings = IslandSettings.DEFAULTS.copy(
+            cameraHoleEnabled = false,
+            pillWidthDp = 340f,
+            pillHeightDp = 50f,
+        )
+        val flat = previewPillGeometry(flatSettings, charging, null, screenWidthDp = 360f)!!
+        assertEquals(340f, flat.widthDp)
+        assertEquals(50f, flat.heightDp)
+        assertEquals(25f, flat.radiusDp)
+        val flatAlert = previewPillGeometry(flatSettings, null, alert, screenWidthDp = 360f)!!
+        assertEquals(IslandDimens.alertWidth(alert.title), flatAlert.widthDp)
+        assertEquals(50f, flatAlert.heightDp)
+
+        // A custom width grows a hole capsule too (clamped by pillWidthFor) and never shrinks below auto.
+        val wide = IslandSettings.DEFAULTS.copy(pillWidthDp = 340f, pillHeightDp = 44f)
+        val wideHole = previewPillGeometry(wide, charging, null, screenWidthDp = 360f)!!
+        assertEquals(340f, wideHole.widthDp)
+        assertEquals(44f, wideHole.heightDp)
+        assertEquals(22f, wideHole.radiusDp)
+
+        assertNull(previewPillGeometry(IslandSettings.DEFAULTS, null, null, screenWidthDp = 360f))
+    }
+
+    @Test
+    fun `every Home target has a live preview with its own sample and tick`() {
+        HOME_EDITABLE_SLOTS.forEach { slot ->
+            val spec = previewSpecFor(IconEditTarget(slot = slot))
+            assertTrue("$slot needs a preview pill or alert", spec.item != null || spec.alert != null)
+        }
+        TickSlot.entries.forEach { tick ->
+            val spec = previewSpecFor(IconEditTarget(tickSlot = tick))
+            assertNotNull("$tick needs a sample alert", spec.alert)
+            assertEquals("$tick must preview its own tick", tick, spec.alert?.tickSlot)
+        }
+        // Rows with both an item and a tick preview the real compact pill and expose its alert.
+        val wa = previewSpecFor(IconEditTarget(slot = IconSlot.Message, tickSlot = TickSlot.WhatsAppMessages))
+        assertTrue((wa.item as? NotificationItem)?.brand == ChatBrand.WhatsApp)
+        assertEquals(TickSlot.WhatsAppMessages, wa.alert?.tickSlot)
+        assertNotNull(wa.alert)
+        // Invalid targets never open the panel; the preview builder still falls back to the Idle pill.
+        assertNotNull(previewSpecFor(IconEditTarget()).item)
+        assertNull(previewSpecFor(IconEditTarget()).alert)
+    }
+}

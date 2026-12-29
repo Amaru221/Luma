@@ -368,4 +368,5 @@ fun IslandSettings.resetIconCustomization(): IslandSettings = copy(
     tickStyles = emptyMap(),
     iconChoices = emptyMap(),
     iconColors = emptyMap(),
+    pillCustomizations = emptyMap(),
 )

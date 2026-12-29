@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
 import com.floatingisland.app.data.PillStyle
+import com.floatingisland.app.data.pillCustomKey
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.IslandPalette
 import com.floatingisland.app.ui.theme.LocalIslandPalette
@@ -414,10 +415,12 @@ internal fun PillStylePreview(style: PillStyle, modifier: Modifier = Modifier) {
                 .size(pillWidthDp.dp, pillHeightDp.dp),
             contentAlignment = Alignment.Center,
         ) {
-            if (holeEnabled) {
-                IslandHolePillContent(item = previewItem, holeWidthDp = holeDp)
-            } else {
-                IslandPillContent(item = previewItem)
+            PillCustomizationProvider(key = previewItem.pillCustomKey()) {
+                if (holeEnabled) {
+                    IslandHolePillContent(item = previewItem, holeWidthDp = holeDp)
+                } else {
+                    IslandPillContent(item = previewItem)
+                }
             }
         }
     }

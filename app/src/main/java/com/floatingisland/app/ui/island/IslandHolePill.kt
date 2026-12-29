@@ -129,8 +129,7 @@ fun IslandHolePillContent(item: IslandItem, holeWidthDp: Float, modifier: Modifi
 fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier: Modifier = Modifier) {
     val hole = IslandDimens.clampHoleWidth(holeWidthDp)
     val hasText = !alert.status && alert.title.isNotEmpty()
-    val tickSettings = LocalIslandSettings.current
-    val tickStyle = tickSettings.tickStyleFor(tickSlotFor(alert))
+    val tickLook = effectiveTickLook(tickSlotFor(alert))
     Row(
         modifier = modifier
             .fillMaxSize()
@@ -168,8 +167,13 @@ fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier:
                         AnimatedTick(
                             tint = alertTickTint(alert),
                             modifier = Modifier.size((IslandDimens.ALERT_TICK_SIZE - 1f).dp),
-                            glyph = tickStyle.glyph,
-                            shape = tickStyle.shape,
+                            glyph = tickLook.glyph,
+                            shape = tickLook.shape,
+                            fillStyle = tickLook.fill,
+                            effect = tickLook.effect,
+                            animation = tickLook.animation,
+                            animationSpeed = tickLook.animationSpeed,
+                            variant = tickLook.variant,
                         )
                     }
                 }
@@ -178,8 +182,13 @@ fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier:
                     AnimatedTick(
                         tint = alertTickTint(alert),
                         modifier = Modifier.size(IslandDimens.ALERT_TICK_SIZE.dp),
-                        glyph = tickStyle.glyph,
-                        shape = tickStyle.shape,
+                        glyph = tickLook.glyph,
+                        shape = tickLook.shape,
+                        fillStyle = tickLook.fill,
+                        effect = tickLook.effect,
+                        animation = tickLook.animation,
+                        animationSpeed = tickLook.animationSpeed,
+                        variant = tickLook.variant,
                     )
                 }
             }
@@ -208,27 +217,13 @@ private fun HoleLeftWing(item: IslandItem) {
 
         // Tailscale control: animated padlock (closes on connect, opens on disconnect), green when on;
         // the "Tailscale" icon slot can swap it for a classic lock, shield or key and recolor it.
-        is TailscaleItem -> {
-            val settings = LocalIslandSettings.current
-            val option = settings.iconOptionId(IconSlot.Tailscale)
-            val custom = settings.iconColorOption(IconSlot.Tailscale).argb?.let { Color(it) }
-            if (option == "padlock_anim") {
-                AnimatedPadlock(
-                    locked = item.connected,
-                    modifier = Modifier.size(17.dp),
-                    lockedTint = custom ?: Color(0xFF5BE38F),
-                    unlockedTint = custom?.copy(alpha = 0.60f) ?: Color.White.copy(alpha = 0.60f),
-                )
-            } else {
-                Icon(
-                    imageVector = slotVectorFor(IconSlot.Tailscale, option, off = !item.connected),
-                    contentDescription = null,
-                    tint = custom?.let { if (item.connected) it else it.copy(alpha = 0.60f) }
-                        ?: if (item.connected) Color(0xFF5BE38F) else Color.White.copy(alpha = 0.60f),
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-        }
+        is TailscaleItem -> TailscaleSlotIcon(
+            connected = item.connected,
+            bareSize = 17.dp,
+            bubbleSize = 22.dp,
+            iconSize = 13.dp,
+            unlockedAlpha = 0.60f,
+        )
 
         is MusicItem -> ArtworkThumb(
             accent = item.accent,
@@ -243,6 +238,8 @@ private fun HoleLeftWing(item: IslandItem) {
             slot = IconSlot.Charging,
             defaultTint = Color(0xFF5BE38F),
             modifier = Modifier.size(18.dp),
+            bubbleSize = 22.dp,
+            iconSize = 13.dp,
         )
 
         is FlashlightItem -> {
@@ -260,7 +257,16 @@ private fun HoleLeftWing(item: IslandItem) {
 
         is NotificationItem -> {
             val brand = item.brand
-            if (brand != null) {
+            if (leftSlotOverridesBrand(IconSlot.Message)) {
+                SlotIconBubble(
+                    slot = IconSlot.Message,
+                    defaultTint = if (brand != null) Color(0xFF0B0D12) else Color.White,
+                    defaultContainer = if (brand != null) brandTint(brand) else Color(item.accent),
+                    defaultGradient = null,
+                    size = 24.dp,
+                    iconSize = 13.dp,
+                )
+            } else if (brand != null) {
                 BrandAvatarBubble(brand = brand, size = 24.dp)
             } else {
                 AvatarBubble(
@@ -325,6 +331,7 @@ private fun HoleLeftWing(item: IslandItem) {
                 iconSize = 13.dp,
                 vector = if (muted) Icons.Rounded.VolumeOff else null,
                 off = muted,
+                defaultAccent = IslandColors.Sky,
             )
         }
 
@@ -555,6 +562,9 @@ private fun HoleRightWing(item: IslandItem) {
                     slot = IconSlot.IdleWeather,
                     defaultTint = IslandColors.Amber,
                     modifier = Modifier.size(14.dp),
+                    bubbleSize = 16.dp,
+                    iconSize = 10.dp,
+                    defaultAccent = IslandColors.Amber,
                 )
                 // Both style without battery: weather glyph + temperature as before (only with real data).
                 hasWeather && style == IdleWidgetStyle.Both -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -562,6 +572,9 @@ private fun HoleRightWing(item: IslandItem) {
                         slot = IconSlot.IdleWeather,
                         defaultTint = IslandColors.Amber,
                         modifier = Modifier.size(14.dp),
+                        bubbleSize = 16.dp,
+                        iconSize = 10.dp,
+                        defaultAccent = IslandColors.Amber,
                     )
                     Spacer(Modifier.width(2.dp))
                     WingValue(
@@ -584,10 +597,19 @@ private fun WingValue(
     fontSize: Float,
     weight: FontWeight = FontWeight.SemiBold,
 ) {
+    val right = LocalPillRightStyle.current
+    val sideColor = right?.color?.takeIf { it != com.floatingisland.app.data.IconColorOption.Auto }?.argb?.let { Color(it) }
     Text(
         text = text,
+        modifier = Modifier
+            .then(if (right != null) Modifier.pillVariant(right.variant) else Modifier)
+            .then(
+                if (right != null && right.animation != com.floatingisland.app.data.PillContentAnimation.Static) {
+                    Modifier.pillContentAnimation(right.animation, right.animationSpeed)
+                } else Modifier
+            ),
         style = TextStyle(
-            color = color,
+            color = sideColor ?: color,
             fontSize = fontSize.sp,
             fontWeight = weight,
             fontFeatureSettings = "tnum",

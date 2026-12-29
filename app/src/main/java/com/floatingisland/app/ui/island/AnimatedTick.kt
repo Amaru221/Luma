@@ -23,6 +23,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import com.floatingisland.app.data.PillContentAnimation
+import com.floatingisland.app.data.PillContentVariant
+import com.floatingisland.app.data.PillIconEffect
+import com.floatingisland.app.data.PillIconFill
 import com.floatingisland.app.data.TickGlyph
 import com.floatingisland.app.data.TickShape
 import kotlin.math.pow
@@ -46,23 +50,34 @@ internal fun AnimatedTick(
     chip: Boolean = true,
     glyph: TickGlyph = TickGlyph.Check,
     shape: TickShape = TickShape.Circle,
+    fillStyle: PillIconFill = PillIconFill.Toned,
+    effect: PillIconEffect = PillIconEffect.None,
+    animation: PillContentAnimation = PillContentAnimation.Static,
+    animationSpeed: Float = 1f,
+    variant: PillContentVariant = PillContentVariant.Original,
 ) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         progress.snapTo(0f)
         progress.animateTo(1f, tween(durationMillis = 700, easing = LinearEasing))
     }
-    Box(modifier, contentAlignment = Alignment.Center) {
+    val decorated = modifier
+        .pillVariant(variant)
+        .pillContentAnimation(animation, animationSpeed)
+        .pillIconEffectModifier(effect, tint, shape.toChipShape())
+    Box(decorated, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val s = size.minDimension
             if (s <= 0f) return@Canvas
             val t = progress.value.coerceIn(0f, 1f)
             val c = center
+            val glyphTint = if (fillStyle == PillIconFill.Filled) Color(0xFF0B0D12) else tint
 
-            if (chip && shape != TickShape.None) {
+            if (chip && shape != TickShape.None && fillStyle != PillIconFill.Simple) {
                 val chipIn = ramp(t, 0f, 0.22f)
-                val fill = tint.copy(alpha = 0.15f * chipIn)
-                val stroke = tint.copy(alpha = 0.36f * chipIn)
+                val filled = fillStyle == PillIconFill.Filled
+                val fill = if (filled) tint.copy(alpha = 0.96f * chipIn) else tint.copy(alpha = 0.15f * chipIn)
+                val stroke = if (filled) Color.White.copy(alpha = 0.32f * chipIn) else tint.copy(alpha = 0.36f * chipIn)
                 val strokeWidth = s * 0.05f
                 when (shape) {
                     TickShape.Circle -> {
@@ -156,15 +171,17 @@ internal fun AnimatedTick(
 
                 val width = (s * 0.13f * (0.72f + 0.28f * pop)).coerceAtLeast(1f)
                 // Soft glow under the stroke, then the crisp tint gradient check.
-                drawPath(
-                    path = segment,
-                    color = tint.copy(alpha = 0.30f * draw),
-                    style = Stroke(width = width * 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round),
-                )
+                if (fillStyle != PillIconFill.Filled) {
+                    drawPath(
+                        path = segment,
+                        color = glyphTint.copy(alpha = 0.30f * draw),
+                        style = Stroke(width = width * 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
                 drawPath(
                     path = segment,
                     brush = Brush.linearGradient(
-                        colors = listOf(tint.lighten(0.42f), tint),
+                        colors = listOf(glyphTint.lighten(0.42f), glyphTint),
                         start = Offset(left, top),
                         end = Offset(left + box, top + box),
                     ),
@@ -186,7 +203,7 @@ internal fun AnimatedTick(
                 Icon(
                     imageVector = tickGlyphVector(glyph),
                     contentDescription = null,
-                    tint = tint.lighten(0.12f),
+                    tint = if (fillStyle == PillIconFill.Filled) Color(0xFF0B0D12) else tint.lighten(0.12f),
                     modifier = Modifier
                         .fillMaxSize(fraction)
                         .graphicsLayer {
@@ -198,4 +215,12 @@ internal fun AnimatedTick(
             }
         }
     }
+}
+
+private fun TickShape.toChipShape(): androidx.compose.ui.graphics.Shape = when (this) {
+    TickShape.Circle -> androidx.compose.foundation.shape.CircleShape
+    TickShape.RoundedSquare -> androidx.compose.foundation.shape.RoundedCornerShape(percent = 30)
+    TickShape.Square -> androidx.compose.foundation.shape.RoundedCornerShape(percent = 14)
+    TickShape.Diamond -> androidx.compose.foundation.shape.CircleShape
+    TickShape.None -> androidx.compose.foundation.shape.CircleShape
 }

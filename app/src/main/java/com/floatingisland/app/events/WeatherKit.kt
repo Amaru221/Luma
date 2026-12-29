@@ -22,6 +22,8 @@ data class WeatherReading(
     val uvLabel: String? = null,
     val sourcePackage: String = "",
     val sourceApp: String = "",
+    /** How the location was obtained for network readings: "IP" (approximate) or "GPS" (device). Empty for phone-app notifications. */
+    val locationSource: String = "",
 )
 
 /** Visual family used by the weather card (palette + glyph) and icon choice. */
@@ -178,7 +180,10 @@ object WeatherKit {
         windKmh = reading.windKmh,
         uvIndex = reading.uvIndex,
         uvLabel = reading.uvLabel ?: reading.uvIndex?.let(::uvLabel),
-        weatherSource = reading.sourceApp.ifBlank { reading.sourcePackage },
+        weatherSource = buildString {
+            append(reading.sourceApp.ifBlank { reading.sourcePackage })
+            if (reading.locationSource.isNotBlank()) append(" · ").append(reading.locationSource)
+        },
     )
 
     /** Maps a raw condition (English or Spanish) to its visual family. */

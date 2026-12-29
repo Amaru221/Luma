@@ -401,18 +401,53 @@ internal fun SlotIcon(
     modifier: Modifier = Modifier,
     off: Boolean = false,
     tintOverride: Color? = null,
+    /** Size of the chip when the left side selects a fill/shape/effect (bare glyph otherwise). */
+    bubbleSize: Dp = 22.dp,
+    iconSize: Dp = 13.dp,
+    /** Solid accent used by Filled/Simple when the designed treatment is a bare translucent glyph. */
+    defaultAccent: Color? = null,
 ) {
-    val settings = LocalIslandSettings.current
-    val custom = tintOverride ?: settings.iconColorOption(slot).argb?.let { Color(it) }
+    val leftStyle = LocalPillLeftStyle.current
+    val look = effectiveSlotLook(
+        slot = slot,
+        defaultTint = defaultTint,
+        defaultContainer = (defaultAccent ?: defaultTint).copy(alpha = 0.24f),
+        defaultGradient = null,
+        off = off,
+        allowColorOverride = tintOverride == null,
+        defaultAccent = defaultAccent,
+    )
+    // Designed pills such as Charging or Idle weather draw a bare glyph by default (goldens unchanged).
+    // As soon as the panel chooses Filled/Simple or a non-circle shape/effect, paint the same chip as the
+    // rest of the pills so those controls visibly work on them too.
+    if (tintOverride == null && leftStyleHasChip()) {
+        IconBubble(
+            icon = slotVectorFor(slot, look.optionId, off),
+            tint = look.tint,
+            container = look.container,
+            size = bubbleSize,
+            iconSize = iconSize,
+            gradient = look.gradient,
+            fillOverride = look.fill,
+            shapeOverride = look.shape,
+            effectOverride = look.effect,
+            animationOverride = look.animation,
+            animationSpeedOverride = look.animationSpeed,
+            variantOverride = look.variant,
+        )
+        return
+    }
     Icon(
-        imageVector = slotVectorFor(slot, settings.iconOptionId(slot), off),
+        imageVector = slotVectorFor(slot, look.optionId, off),
         contentDescription = null,
-        tint = when {
-            tintOverride != null -> tintOverride
-            custom != null -> if (off) custom.copy(alpha = 0.62f) else custom
-            else -> defaultTint
-        },
-        modifier = modifier,
+        tint = if (tintOverride != null) tintOverride else look.tint,
+        modifier = modifier
+            .then(if (leftStyle != null) Modifier.pillVariant(leftStyle.variant) else Modifier)
+            .then(
+                if (leftStyle != null && leftStyle.animation != com.floatingisland.app.data.PillContentAnimation.Static) {
+                    Modifier.pillContentAnimation(leftStyle.animation, leftStyle.animationSpeed)
+                } else Modifier
+            ),
     )
 }
 
@@ -434,20 +469,32 @@ internal fun SlotIconBubble(
     vector: ImageVector? = null,
     /** When false the colour override is ignored (e.g. brand-locked glyphs). */
     allowColorOverride: Boolean = true,
+    /** Solid accent used by Filled/Simple when the designed chip is translucent or gradient-based. */
+    defaultAccent: Color? = null,
 ) {
-    val settings = LocalIslandSettings.current
-    val custom = if (allowColorOverride) settings.iconColorOption(slot).argb?.let { Color(it) } else null
-    val glyph = vector ?: slotVectorFor(slot, settings.iconOptionId(slot), off)
+    val look = effectiveSlotLook(
+        slot = slot,
+        defaultTint = defaultTint,
+        defaultContainer = defaultContainer,
+        defaultGradient = defaultGradient,
+        off = off,
+        allowColorOverride = allowColorOverride,
+        defaultAccent = defaultAccent,
+    )
+    val glyph = vector ?: slotVectorFor(slot, look.optionId, off)
     IconBubble(
         icon = glyph,
-        tint = when {
-            custom != null -> if (off) custom.copy(alpha = 0.62f) else custom
-            else -> defaultTint
-        },
-        container = if (custom != null) custom.copy(alpha = if (off) 0.13f else 0.23f) else defaultContainer,
+        tint = look.tint,
+        container = look.container,
         size = size,
         iconSize = iconSize,
-        gradient = if (custom != null) null else defaultGradient,
+        gradient = look.gradient,
+        fillOverride = look.fill,
+        shapeOverride = look.shape,
+        effectOverride = look.effect,
+        animationOverride = look.animation,
+        animationSpeedOverride = look.animationSpeed,
+        variantOverride = look.variant,
     )
 }
 

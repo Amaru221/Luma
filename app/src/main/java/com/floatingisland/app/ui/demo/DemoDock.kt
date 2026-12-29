@@ -482,6 +482,7 @@ private fun LiveControls(
     val status by graph.status.collectAsState()
     val volumeState by graph.volume.collectAsState()
     val weatherReading by graph.weather.collectAsState()
+    val weatherOnline by graph.weatherOnline.collectAsState()
     val weather = weatherReading
     var lastWeatherTest by remember { mutableStateOf<String?>(null) }
     var mediaTestRunning by remember { mutableStateOf(MediaTest.isRunning && !MediaTest.isVideoRunning) }
@@ -639,15 +640,32 @@ private fun LiveControls(
             icon = Icons.Rounded.WbSunny,
             title = "Tiempo",
             subtitle = weather?.let { w ->
+                val method = w.locationSource.takeIf { it.isNotBlank() }
+                val source = when (method) {
+                    "IP" -> "vía ${w.sourceApp} · IP (aprox.)"
+                    "GPS" -> "vía ${w.sourceApp} · GPS"
+                    else -> "vía ${w.sourceApp}"
+                }
                 listOfNotNull(
                     "${w.temperatureC}° ${w.condition}",
                     w.location.takeIf { it.isNotBlank() },
-                    "vía ${w.sourceApp}",
+                    source,
                 ).joinToString(" · ")
-            } ?: "Esperando la notificación de la app del tiempo del teléfono",
+            } ?: when {
+                weatherOnline.loading -> "Buscando tiempo por Open-Meteo…"
+                weatherOnline.error -> "Sin conexión con Open-Meteo; reintentando…"
+                else -> "Esperando la app del tiempo o la consulta a Open-Meteo (IP/GPS)"
+            },
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (weather != null) {
+                    weather.locationSource.takeIf { it.isNotBlank() }?.let { method ->
+                        LivePill(
+                            text = if (method == "IP") "IP" else "GPS",
+                            content = if (method == "IP") IslandColors.Amber else Color(0xFF5BE38F),
+                            container = (if (method == "IP") IslandColors.Amber else Color(0xFF5BE38F)).copy(alpha = 0.16f),
+                        )
+                    }
                     LivePill("${weather.temperatureC}°", IslandColors.TextPrimary, Color.White.copy(alpha = 0.08f))
                 }
                 DockButton(

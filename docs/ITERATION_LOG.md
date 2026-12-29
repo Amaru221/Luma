@@ -1364,3 +1364,137 @@ Wi‑Fi on, avión off).
   1 solo `pulseLock locked=true` por bloqueo, `compact pill touchable=false`, tap ignorado, 1 solo `pulseLock
   locked=false` al desbloquear, `touchable=true` y tarjeta abriéndose de nuevo; bloquear con tarjeta abierta la colapsa.
 - **Sin release ni bump de versión**; cambios pendientes de commit.
+
+
+## Ronda 65 - Panel de personalización por píldora (rama `feature/pill-customization-panel`)
+
+- **Pedido:** panel de personalización por píldora inspirado en las capturas de referencia, con selector izquierda/derecha,
+  vista previa de cada píldora y controles de contenido, icono, color, estilo del icono (tono/relleno/simple), forma, efecto,
+  variante de contenido, animación, velocidad y botón de evento en vivo.
+- **Modelo y persistencia (`data/PillCustomization.kt`):** `PillSide`, `PillContentVariant` (Original/Compacto/Destacado),
+  `PillContentAnimation` (Fija/Pulso/Brillo), `PillIconFill`, `PillIconShape`, `PillIconEffect`, `PillSideStyle` y
+  `PillCustomization`; clave estable `pillCustomKey(slot, tickSlot)` y resolución por píldora (`IslandItem.pillCustomKey()`).
+  DataStore `pill_customizations` con codificación compacta por lados; el decodificador acepta entradas antiguas de 7 campos,
+  ignora valores corruptos y limpia entradas completamente por defecto. `resetIconCustomization()` también limpia el panel.
+- **Render (`PillCustomizationRender.kt`):** `PillCustomizationProvider` publica el estilo de cada lado; `effectiveSlotLook`
+  resuelve glifo, color, relleno, forma, efecto, variante y animación del icono/tic; `effectiveTickLook` fusiona el tic guardado
+  con el lado derecho. Integrado en `IslandStage`, `IslandOverlaySession` (calibración), `LiquidGlass`, `AnimatedTick`,
+  `IconStyle`, `IslandPillContent` y `IslandHolePill`; los valores por defecto reproducen el look diseñado bit a bit.
+- **Panel (`PillCustomizationPanel.kt`):** cabecera con cierre y restablecer todo; héroe de vista previa en vivo sobre cápsula
+  negra con botones Izq./Der. a ambos lados, indicador de lado editado, restablecer lado, tira de aviso de ejemplo cuando la fila
+  tiene píldora + tic, y botón **Mostrar evento** que reproduce el aviso con la animación del tic. Pestañas:
+  - **Contenido:** variante, animación y velocidad (0,5×–2×) con estado deshabilitado en Fija.
+  - **Icono:** chips de glifo del slot izquierdo o del tic derecho; avisos informativos si el lado no tiene icono/tic.
+  - **Color:** 16 opciones (Automático + 15 colores), tarjeta de color actual y sincronización con `iconColors`/`tickStyles`.
+  - **Estilo:** relleno, forma y efecto con muestras visuales; el lado derecho sin tic explica que solo muestra un valor.
+  `IconSlotEditorDialog` delega en el panel para que Inicio, estados y ticks abran el mismo editor.
+- **i18n:** 76 claves nuevas (incluidas Variante de contenido, animación, velocidad, relleno/forma/efecto, hints y avisos de
+  ejemplo) en ES/EN/FR/PT; catálogos con 1196 claves.
+- **Tests y goldens:** `PillCustomizationTest` (9 tests: defaults, edición por lado, round-trip, compatibilidad heredada,
+  reset, claves de ítems/avisos y preview de todos los destinos de Inicio) → **219 unitarios OK** (70 core + 149 app). 4 goldens
+  nuevos (`hole_pill_charging_custom_panel`, `pill_charging_custom_panel`, `hole_alert_charging_custom_panel`,
+  `alert_charging_custom_panel`) → **91 goldens OK** en `emulator-5554`; el helper de goldens ahora envuelve las píldoras y avisos
+  con `PillCustomizationProvider`.
+- **Builds:** `assembleDebug` y `assembleRelease` OK (release R8 1 818 683 B). Sin bump de versión ni release.
+- **Verificación:** emulador API 34 en inglés (panel de Carga, cambio a lado derecho, Estilo → Relleno en el tic, Color) y
+  Nothing A065 en español (Destacado + Pulso + 1,5× + Mostrar evento; el aviso de ejemplo grande y la tira secundaria se
+  ocultan durante el evento para no duplicarse). Sin acciones reales de mensajería/llamadas. Rama local
+  `feature/pill-customization-panel`; pendiente de revisión del usuario antes de commit/merge.
+
+
+## Ronda 66 - Vista previa fiel y botón Listo visible en Nothing (revisión del usuario)
+
+- **Hallazgos:** la vista previa del panel dibujaba un contenido sin hueco dentro de una cápsula fija de 214×40 dp,
+  así que no coincidía con la píldora real de la app (con hueco de cámara, 90 dp y anillo de carga); el aviso de ejemplo
+  se mostraba estrecho y con el tic pegado al texto en vez de en el ala derecha; el fondo oscuro reducía el contraste.
+  En Nothing A065 (gesto, Android 16) el botón «Listo» de Ajustes de isla quedaba cortado por la barra de gestos porque
+  `navigationBarsPadding()` dentro del diálogo no reservaba el espacio físico.
+- **Vista previa real (`PillCustomizationPanel.kt`):**
+  - `previewPillGeometry()` usa las mismas funciones que el overlay: `pillWidthFor`, `pillHeightFor`, `alertWidthWithHole`
+    y `alertWidth`, con el hueco/ancho/alto calibrados y el tamaño manual de píldora.
+  - `RealPillPreview` dibuja la cápsula a tamaño real (con `IslandHolePillContent`/`IslandHoleAlertPillContent` si el hueco
+    está activo), acabado normal o Liquid Glass, `ChargingRing` cuando la píldora es Carga y un corte oscuro central que
+    representa la cámara física. Solo se escala si la cápsula real excede el ancho disponible.
+  - El aviso de ejemplo tiene tarjeta propia a todo el ancho (el título largo «Cargando · 82%» ocupa ~289 dp con hueco 22)
+    y se muestra con la misma alineación que en la app: icono en el ala izquierda, título + tic en el ala derecha.
+    En filas solo-aviso el panel ocupa todo el ancho y los botones Izq./Der. quedan justo debajo.
+  - Fondo de ambas tarjetas de vista previa: degradado azul claro `#F2F6FD → #C4D3EA` con borde claro; la cápsula negra y
+    el hueco contrastan claramente. «Mostrar evento» repliega el pop y reinicia el tic del aviso; Pulso/Brillo se animan
+    de verdad (comprobado en Nothing con dos capturas separadas 350 ms: 2 437 píxeles cambiados en icono/tic).
+- **Ajustes de isla (`IslandSettingsSheet.kt`):** se quita `navigationBarsPadding()` del scroll y se añade padding inferior
+  de contenido `maxOf(64f, 18f + inset físico de navegación/sistemaGestos)` calculado con `WindowManager.currentWindowMetrics`.
+  En Nothing A065 el botón «Listo» y su borde redondeado quedan completamente visibles por encima de la píldora de gestos;
+  en emulador sigue funcionando.
+- **Tests y builds:** nuevo test `live preview uses the exact overlay geometry for hole mode, flat mode and custom sizes`
+  → **220 unitarios OK** (70 core + 150 app); **91 goldens OK** en `emulator-5554`; `assembleDebug` y `assembleRelease`
+  OK (release R8 1 835 067 B). Sin release ni bump de versión; APK debug actualizado instalado en emulador y Nothing.
+
+
+## Ronda 67 - Relleno, forma y efecto en todas las píldoras
+
+- **Causa:** varios renderers no pasaban por `SlotIconBubble`/`effectiveSlotLook`: Carga y el clima de Idle usaban `SlotIcon`
+  (glifo desnudo, ignoraba relleno/forma/efecto), Mensajes/Notificaciones pintaban siempre logo de marca o avatar, Tailscale
+  leía solo el glifo/color heredados y no el estilo del lado izquierdo, y Filled/Simple con color Automático heredaban
+  contenedores translúcidos o tints oscuros poco legibles. Los avisos genéricos sin slot (Info/Navegación) tampoco ajustaban
+  el relleno.
+- **Correcciones:**
+  - `PillCustomizationRender.kt`: `effectiveSlotLook` calcula un acento sólido de reserva para Filled/Simple cuando no hay
+    color explícito (contenedor opaco diseñado, o tint brillante, o acento indicado por el llamador); Simple usa el color
+    legible en vez de un tint oscuro invisible. `leftStyleHasChip`, `leftSlotOverridesBrand`, `leftSlotColorOverride`,
+    `leftSlotOptionId` y `TailscaleSlotIcon` centralizan la resolución.
+  - `IconStyle.kt`: `SlotIcon` (Carga, clima de Idle) cambia a chip (`IconBubble`, 22/17/16 dp con tamaños de icono propios)
+    en cuanto hay Filled/Simple o forma/efecto distintos de círculo/ninguno; con el estilo por defecto sigue siendo el glifo
+    desnudo (goldens intactos). `SlotIconBubble` acepta `defaultAccent` (Volume desbloqueado usa Sky).
+  - `IslandPillContent.kt` / `IslandHolePill.kt`: Mensajes/Notificaciones usan `SlotIconBubble(Message)` cuando el lado
+    izquierdo está personalizado (glifo, color, relleno, forma o efecto) y mantienen logo WhatsApp/Telegram o avatar inicial
+    con el estilo por defecto; Tailscale usa `TailscaleSlotIcon` (padlock animado o glifo estático con chip cuando se pide);
+    el aviso genérico Info/Navegación aplica color/relleno/forma/efecto/animación; el texto Tailscale On/Off acepta color y
+    movimiento del lado derecho.
+  - `PillCustomizationPanel.kt`: aviso en Icono/Estilo del clima de Idle cuando el widget está en Reloj o sin Tiempo activo,
+    explicando que el icono solo aparece con Tiempo / Reloj + tiempo y lectura real; 2 claves i18n nuevas ES/EN/FR/PT.
+- **Pruebas y verificación:** 220 unitarios OK (70 core + 150 app); 91 goldens OK tras regrabar solo
+  `hole_pill_charging_custom_panel` y `pill_charging_custom_panel` (el resto, incluidos defaults y estilos heredados,
+  siguen pasando sin cambios). Emulador API 34: Carga → Filled muestra chip verde con rayo oscuro en píldora y aviso;
+  Rombo + Resplandor se aplican en ambos; Mensajes de WhatsApp → Filled sustituye el logo por el chip de burbuja verde en
+  píldora y aviso, y con estilo por defecto vuelve el logo. Release R8 1 835 383 B. Nothing A065 desconectado durante la
+  verificación final de esta ronda (se verificó allí la ronda 66).
+
+
+## Ronda 68 - Respaldo Open-Meteo y avisos IP/GPS (probado en Nothing Phone 2 / A065)
+
+- **Motivo:** en el Nothing Phone 2 la app del tiempo de Nothing (`com.nothing.weather` 3.6.2) no publica una notificación
+  con el tiempo actual (solo alertas de cambio/precipitación sin temperatura) y su proveedor de datos está protegido por firma.
+  La lectura por notificación de Luma sí funcionó con la notificación de prueba y con una notificación real de Google
+  (`com.google.android.googlequicksearchbox`: «10° Parcialmente nublado · Loja»), pero no debe depender de que exista.
+- **Respaldo (`events/WeatherOnline.kt`):** Open-Meteo público sin cuenta/clave ni app aparte. Ubicación:
+  - **GPS/red** si Luma tiene `ACCESS_FINE_LOCATION` o `ACCESS_COARSE_LOCATION` (última posición reciente o petición actual
+    con timeout de 4,5 s; geocodificación inversa para la ciudad).
+  - **IP (aprox.)** si no hay permiso o no hay fijación: `ipwho.is` → `ipapi.co` → `ipinfo.io` como alternativas.
+  - Previsión: temperatura, sensación, máx/mín, humedad, viento km/h, UV y condición WMO; `sourceApp = "Open-Meteo"`,
+    `locationSource = "IP" | "GPS"`.
+- **Prioridad y refresco:** `WeatherSource` marca la frescura de la notificación (30 min) y `publishOnline()` no la pisa salvo
+  `force = true` (botón Actualizar o concesión de GPS). `AppGraph` expone `weatherOnline`, refresca al arrancar y cada 30 min
+  (5 min si falla). La tarjeta de clima muestra «vía Open-Meteo · IP/GPS» mediante `WeatherReading.locationSource` →
+  `IslandItem.weatherSource`.
+- **Avisos visibles:** `WeatherSourceNotice` en Inicio bajo el interruptor «Tiempo» (solo si está activo): título
+  «Tiempo real · Open-Meteo» o «Tiempo · app del teléfono», resumen, insignia **Ubicación por IP (aprox.)** / **Ubicación por GPS**
+  / **Notificación del teléfono**, texto explícito de aviso IP (aproximada, puede fallar con VPN/datos compartidos, no usa GPS)
+  o GPS (ubicación del dispositivo para Open-Meteo), y botones **Actualizar** / **Permitir GPS** (o Usar GPS). Live muestra
+  la fuente/método y una insignia IP/GPS. i18n ES/EN/FR/PT (24 claves nuevas; 1220 claves por catálogo).
+- **Verificación en Nothing A065:** instalada la build debug actual (misma firma, datos conservados). Con la app del tiempo
+  de Nothing restaurada a su estado original:
+  - Respaldo IP: `IslandWeather: Weather updated from Open-Meteo (IP): 12° Despejado · Loja`; la tarjeta de Inicio muestra
+    «Tiempo real · Open-Meteo», «12° Despejado · Loja», insignia «Ubicación por IP (aprox.)», «Aviso IP…» y «Permitir GPS».
+  - Notificación real: al conectar el listener, Luma leyó la notificación activa de Google (`10° Parcialmente nublado · Loja`)
+    y la tarjeta mostró «Tiempo · app del teléfono» + «Notificación del teléfono».
+  - GPS: pulsado «Permitir GPS» → diálogo de Android → «Precisa» → «Mientras se usa la aplicación» →
+    `IslandWeather: Weather updated from Open-Meteo (GPS): 12° Despejado · Loja`; la tarjeta muestra insignia
+    «Ubicación por GPS», «Aviso GPS…» y solo «Actualizar».
+  - Permisos concedidos en el teléfono para la prueba: acceso a notificaciones y `POST_NOTIFICATIONS` de Luma, y ubicación
+    precisa de Luma. `com.nothing.weather` quedó con su permiso de notificaciones revocado y su interruptor de notificaciones
+    desactivado como al inicio.
+- **Emulador API 34:** `Open-Meteo (IP): 13° Despejado · Loja` y `Open-Meteo (GPS): 10° Nublado · Mountain View` (geo fix
+  -3.5986/37.1773, permiso concedido por adb); tarjeta de Inicio con insignia IP y aviso visibles.
+- **Tests/builds:** `WeatherOnlineTest` (6 tests: URL, códigos WMO, parseo de previsión, rechazo de JSON inválido, IP de
+  ipwho.is/ipapi.co/ipinfo.io, etiqueta «Open-Meteo · IP/GPS» en la tarjeta) → **226 unitarios OK** (70 core + 156 app);
+  **91 goldens OK**; `assembleDebug` y `assembleRelease` OK (release R8 1 837 939 B). Sin release ni bump de versión.

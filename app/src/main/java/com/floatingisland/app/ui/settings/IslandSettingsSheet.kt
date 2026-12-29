@@ -1,6 +1,7 @@
 package com.floatingisland.app.ui.settings
 
 import android.os.Build
+import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -114,6 +114,13 @@ fun IslandSettingsSheet(
     val liveHolePreviewAvailable = accessibilityConnected || systemOverlayRunning
     var showResetDialog by remember { mutableStateOf(false) }
     var showOtherIcons by remember { mutableStateOf(false) }
+    // navigationBarsPadding() reported 0 inside this fullscreen Dialog on Android 16 phones in gesture
+    // navigation, cutting the last "Listo" button behind the gesture bar. Read the real physical inset
+    // from WindowMetrics and reserve it as scrollable content padding so the last button always clears it.
+    val dialogBottomInsetDp = remember(context) { windowBottomInsetDp(context) }
+    // Even when the window API reports 0 (gesture navigation on some OEM skins), always leave a
+    // comfortable bottom band so the last "Listo" button can scroll fully above the gesture pill.
+    val sheetBottomPaddingDp = maxOf(64f, 18f + dialogBottomInsetDp)
     val iconCustomCount = IconSlot.entries.count { settings.isSlotCustomized(it) } +
         settings.tickStyles.size + (if (settings.isTickCustomized()) 1 else 0)
 
@@ -172,12 +179,11 @@ fun IslandSettingsSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .navigationBarsPadding()
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 20.dp)
                             // Reserve the band of the live camera-hole preview pill pinned at the top of
                             // the screen so the title and close button are never covered by it.
-                            .padding(top = 28.dp, bottom = 18.dp),
+                            .padding(top = 28.dp, bottom = sheetBottomPaddingDp.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -686,6 +692,17 @@ private fun CameraHoleLiveStatus(available: Boolean, onEnable: () -> Unit) {
             }
         }
     }
+}
+
+/** Physical bottom system/navigation inset in dp (0 on API < 30 or if unavailable). */
+private fun windowBottomInsetDp(context: android.content.Context): Float {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 0f
+    return runCatching {
+        val wm = context.getSystemService(WindowManager::class.java) ?: return 0f
+        val insets = wm.currentWindowMetrics.windowInsets
+            .getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars() or WindowInsets.Type.systemGestures())
+        insets.bottom / context.resources.displayMetrics.density
+    }.getOrDefault(0f).coerceAtLeast(0f)
 }
 
 private fun snapHalfDp(value: Float): Float = (value * 2f).roundToInt() / 2f

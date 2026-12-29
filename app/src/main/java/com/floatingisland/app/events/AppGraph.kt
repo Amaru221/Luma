@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Process-wide graph of the real event sources. Owned by [com.floatingisland.app.FloatingIslandApp].
@@ -64,8 +65,13 @@ class AppGraph(private val context: Context) {
     val volume: StateFlow<VolumeItem> = _volume.asStateFlow()
 
     private val _weather = MutableStateFlow<WeatherReading?>(null)
-    /** Latest weather reading from the phone's weather app (or the weather test notification). */
+    /** Latest weather reading from the phone's weather app, the weather test, or the Open-Meteo fallback. */
     val weather: StateFlow<WeatherReading?> = _weather.asStateFlow()
+
+    private val _weatherOnline = MutableStateFlow(WeatherOnlineStatus())
+    /** Loading/error/last method of the Open-Meteo fallback, for the IP/GPS notices in Home and Live. */
+    val weatherOnline: StateFlow<WeatherOnlineStatus> = _weatherOnline.asStateFlow()
+    private var weatherRefreshJob: Job? = null
 
     val settingsRepository = SettingsRepository(context, scope)
     val settings: StateFlow<IslandSettings> = settingsRepository.settings
@@ -156,9 +162,16 @@ class AppGraph(private val context: Context) {
                         weatherCondition = reading.condition,
                         weatherLocation = reading.location,
                         weatherSourceApp = reading.sourceApp,
+                        weatherLocationSource = reading.locationSource,
                     )
                     emit(IslandEvent.WeatherChanged(reading))
                 }
+            }
+        }
+        scope.launch {
+            while (isActive) {
+                fetchWeatherOnline(force = false)
+                delay(if (_weatherOnline.value.error) 5 * 60_000L else 30 * 60_000L)
             }
         }
         initCallSource()
@@ -691,6 +704,39 @@ class AppGraph(private val context: Context) {
     fun refreshAccess() {
         _status.value = _status.value.copy(notificationAccess = isListenerEnabled())
     }
+
+    /**
+     * Refreshes the Open-Meteo fallback. Uses device location (GPS/network) when Luma holds fine or
+     * coarse location permission, otherwise a coarse IP lookup. [force] overrides a recent phone-app
+     * notification (explicit user refresh / GPS opt-in) and also covers the Luma weather test.
+     */
+    fun refreshWeatherOnline(force: Boolean = true) {
+        if (!::weatherSource.isInitialized) return
+        weatherRefreshJob?.cancel()
+        weatherRefreshJob = scope.launch { fetchWeatherOnline(force) }
+    }
+
+    private suspend fun fetchWeatherOnline(force: Boolean) {
+        if (!::weatherSource.isInitialized) return
+        _weatherOnline.value = _weatherOnline.value.copy(loading = true, error = false)
+        val reading = withContext(Dispatchers.IO) {
+            runCatching { WeatherOnline.fetch(context) }.getOrNull()
+        }
+        if (reading != null) {
+            weatherSource.publishOnline(reading, force = force)
+            _weatherOnline.value = WeatherOnlineStatus(
+                loading = false,
+                error = false,
+                locationSource = reading.locationSource,
+                updatedAtMs = System.currentTimeMillis(),
+            )
+        } else {
+            _weatherOnline.value = _weatherOnline.value.copy(loading = false, error = true)
+        }
+    }
+
+    /** True when Luma may use device location (GPS/network) instead of the coarse IP lookup. */
+    fun hasLocationPermission(): Boolean = WeatherOnline.hasLocationPermission(context)
 
     /** Opens the phone's weather app (last weather-notification source first); false if none installed. */
     fun openWeatherApp(): Boolean {

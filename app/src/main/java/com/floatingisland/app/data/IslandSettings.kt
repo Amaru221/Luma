@@ -143,6 +143,11 @@ data class IslandSettings(
     val iconColors: Map<IconSlot, IconColorOption> = emptyMap(),
     /** Independent right-hand tick overrides per pill/row ([com.floatingisland.core.model.TickSlot]). */
     val tickStyles: Map<com.floatingisland.core.model.TickSlot, TickStyle> = emptyMap(),
+    /**
+     * Per-pill left/right customization opened from the Home customization panel, keyed by
+     * [pillCustomKey] (icon slot + tick owner). Default values reproduce the designed look exactly.
+     */
+    val pillCustomizations: Map<String, PillCustomization> = emptyMap(),
 ) {
     val autoCollapseMs: Long get() = autoCollapseSeconds.coerceIn(AUTO_COLLAPSE_MIN_SECONDS, AUTO_COLLAPSE_MAX_SECONDS) * 1_000L
     val normalizedTopOffsetDp: Float get() = islandTopOffsetDp.coerceIn(TOP_OFFSET_MIN_DP, TOP_OFFSET_MAX_DP)

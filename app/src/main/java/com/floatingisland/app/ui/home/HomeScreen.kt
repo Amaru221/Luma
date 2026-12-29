@@ -1,8 +1,12 @@
 package com.floatingisland.app.ui.home
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,6 +84,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.floatingisland.app.FloatingIslandApp
@@ -135,12 +140,28 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
     var showAppearance by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var iconEditTarget by remember { mutableStateOf<IconEditTarget?>(null) }
+    val weather by graph.weather.collectAsState()
+    val weatherOnline by graph.weatherOnline.collectAsState()
+    var locationGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val locationRule = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        locationGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        // After the answer (allowed or denied) refresh: allowed uses GPS, denied keeps the IP notice.
+        graph.refreshWeatherOnline(force = true)
+    }
 
     LaunchedEffect(Unit) { graph.refreshAccess() }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 graph.refreshAccess()
+                locationGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 if (awaitingOverlayPermission) {
                     awaitingOverlayPermission = false
                     if (Settings.canDrawOverlays(context)) OverlayState.start(context)
@@ -543,10 +564,34 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                 FeatureSwitchRow(
                     icon = Icons.Rounded.WbSunny,
                     title = "Tiempo",
-                    subtitle = "Sincroniza la tarjeta con la app del tiempo del teléfono",
+                    subtitle = "App del tiempo del teléfono o respaldo Open-Meteo (aviso IP/GPS abajo)",
                     checked = settings.pillWeatherEnabled,
-                    onCheckedChange = { value -> update { it.copy(pillWeatherEnabled = value) } },
+                    onCheckedChange = { value ->
+                        update { it.copy(pillWeatherEnabled = value) }
+                        if (value) graph.refreshWeatherOnline(force = false)
+                    },
                 )
+                if (settings.pillWeatherEnabled) {
+                    WeatherSourceNotice(
+                        reading = weather,
+                        online = weatherOnline,
+                        locationGranted = locationGranted,
+                        onRefresh = { graph.refreshWeatherOnline(force = true) },
+                        onUseGps = {
+                            if (locationGranted) {
+                                graph.refreshWeatherOnline(force = true)
+                            } else {
+                                locationRule.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                                    )
+                                )
+                            }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 10.dp),
+                    )
+                }
             }
 
             PillGroup(

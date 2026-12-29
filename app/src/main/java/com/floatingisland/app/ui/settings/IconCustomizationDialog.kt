@@ -95,107 +95,15 @@ fun IconSlotEditorDialog(
     onUpdate: ((IslandSettings) -> IslandSettings) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    if (!target.isValid) return
-    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.88f).dp
-    val slot = target.slot
-    val tickSlot = target.tickSlot
-    val title = slot?.label ?: "Tic derecho"
-    val subtitle = when {
-        slot != null && tickSlot != null -> "${slot.hint} · y el tic derecho de ${tickSlot.label}"
-        slot != null -> slot.hint
-        tickSlot != null -> "Tic derecho solo para ${tickSlot.label}."
-        else -> "El tic que aparece a la derecha de los avisos."
-    }
-    val canReset = (slot != null && settings.isSlotCustomized(slot)) ||
-        (tickSlot != null && settings.isTickCustomized(tickSlot))
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 16.dp)
-                .height(maxHeight),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 2.dp,
-        ) {
-            Column(Modifier.padding(top = 14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 21.sp),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Cerrar editor de icono", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 18.dp)
-                        .padding(top = 8.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (slot != null) {
-                        SlotEditorSection(slot = slot, settings = settings, onUpdate = onUpdate)
-                    }
-                    if (slot != null && tickSlot != null) {
-                        Spacer(Modifier.height(4.dp))
-                    }
-                    if (tickSlot != null) {
-                        TickEditorSection(tickSlot = tickSlot, settings = settings, onUpdate = onUpdate)
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            onUpdate {
-                                var next = it
-                                if (slot != null) next = next.resetSlot(slot)
-                                if (tickSlot != null) next = next.resetTick(tickSlot)
-                                next
-                            }
-                        },
-                        enabled = canReset,
-                        modifier = Modifier.weight(1f).height(46.dp),
-                        shape = RoundedCornerShape(50),
-                    ) {
-                        Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Restablecer", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, maxLines = 1)
-                    }
-                    Button(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(0.7f).height(46.dp),
-                        shape = RoundedCornerShape(50),
-                    ) {
-                        Text("Listo", fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
-    }
+    // The old stacked icon/tick editor is replaced by the per-pill customization panel (live preview,
+    // left/right selector, content/icon/color/style tabs). Kept here so every Home entry point opens it
+    // without duplicating wiring.
+    PillCustomizationPanel(
+        target = target,
+        settings = settings,
+        onUpdate = onUpdate,
+        onDismiss = onDismiss,
+    )
 }
 
 /** Glyph options and colour swatches for one [slot], with a live preview chip of the resolved look. */

@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.withTimeoutOrNull
 import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.data.cameraHoleActive
+import com.floatingisland.app.data.pillCustomKey
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandPalette
 import com.floatingisland.core.machine.DismissTarget
@@ -570,16 +571,22 @@ fun IslandStage(
                                 // animated padlock always plays its closing / opening motion, even when the
                                 // same "Locked" / "Unlocked" pulse is emitted twice in a row.
                                 key(alert.contentKey) {
-                                    if (holeEnabled) {
-                                        IslandHoleAlertPillContent(alert = alert, holeWidthDp = holeWidthDp)
-                                    } else {
-                                        IslandAlertPillContent(alert = alert)
+                                    PillCustomizationProvider(key = alertPillCustomKey(alert, settings)) {
+                                        if (holeEnabled) {
+                                            IslandHoleAlertPillContent(alert = alert, holeWidthDp = holeWidthDp)
+                                        } else {
+                                            IslandAlertPillContent(alert = alert)
+                                        }
                                     }
                                 }
-                            } else if (holeEnabled) {
-                                IslandHolePillContent(item = pillItem, holeWidthDp = holeWidthDp)
                             } else {
-                                IslandPillContent(item = pillItem)
+                                PillCustomizationProvider(key = pillItem.pillCustomKey()) {
+                                    if (holeEnabled) {
+                                        IslandHolePillContent(item = pillItem, holeWidthDp = holeWidthDp)
+                                    } else {
+                                        IslandPillContent(item = pillItem)
+                                    }
+                                }
                             }
                         }
                     }

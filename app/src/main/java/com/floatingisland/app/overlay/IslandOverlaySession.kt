@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.floatingisland.app.data.IslandSettings
 import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.data.cameraHoleActive
+import com.floatingisland.app.data.pillCustomKey
 import com.floatingisland.app.events.AppGraph
 import com.floatingisland.app.events.BatteryAlert
 import com.floatingisland.app.events.BatteryAlertTracker
@@ -1424,10 +1425,12 @@ class IslandOverlaySession(
                                     drawRect(IslandColors.CapsulePill)
                                 }
                             }
-                            if (holeEnabled) {
-                                IslandHolePillContent(item = item, holeWidthDp = holeWidthDp)
-                            } else {
-                                IslandPillContent(item = item)
+                            com.floatingisland.app.ui.island.PillCustomizationProvider(key = item.pillCustomKey()) {
+                                if (holeEnabled) {
+                                    IslandHolePillContent(item = item, holeWidthDp = holeWidthDp)
+                                } else {
+                                    IslandPillContent(item = item)
+                                }
                             }
                             if (holeEnabled) {
                                 // Hole guide: red fill + crisp white ring (plus soft halo) showing exactly

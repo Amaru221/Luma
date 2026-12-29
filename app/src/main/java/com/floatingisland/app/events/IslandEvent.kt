@@ -110,6 +110,8 @@ data class LiveStatus(
     val weatherCondition: String? = null,
     val weatherLocation: String? = null,
     val weatherSourceApp: String? = null,
+    /** "IP" or "GPS" for Open-Meteo readings; null when the phone weather app supplied the reading. */
+    val weatherLocationSource: String? = null,
     /** Phone call source (TelephonyCallback) status. */
     val callPermissionGranted: Boolean = false,
     val callRinging: Boolean = false,

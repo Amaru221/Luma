@@ -21,6 +21,44 @@ class WeatherSource(private val context: Context) {
     val weather: StateFlow<WeatherReading?> = _weather.asStateFlow()
 
     private var lastSignature: String? = null
+    private var lastNotificationAtMs: Long = 0L
+
+    /** True while a notification reading is recent enough to take precedence over the online fallback. */
+    val hasFreshNotificationReading: Boolean
+        get() = lastNotificationAtMs > 0L && System.currentTimeMillis() - lastNotificationAtMs < NOTIFICATION_FRESH_MS
+
+    /**
+     * Publishes a network fallback reading (Open-Meteo). Skipped while a recent phone-weather-app
+     * notification exists (unless [force] is set by an explicit user refresh), so the phone app stays
+     * the preferred source whenever it actually posts a readable notification.
+     */
+    fun publishOnline(reading: WeatherReading, force: Boolean = false): Boolean {
+        if (!force && hasFreshNotificationReading) return false
+        val signature = signatureOf(reading)
+        if (signature == lastSignature) return false
+        lastSignature = signature
+        Log.i(
+            LOG_TAG,
+            "Weather updated from ${reading.sourceApp} (${reading.locationSource.ifBlank { "app" }}): " +
+                "${reading.temperatureC}° ${reading.condition} · ${reading.location}",
+        )
+        _weather.value = reading
+        return true
+    }
+
+    private fun signatureOf(reading: WeatherReading): String = listOf(
+        reading.temperatureC,
+        reading.condition,
+        reading.location,
+        reading.feelsLikeC,
+        reading.highC,
+        reading.lowC,
+        reading.humidityPercent,
+        reading.windKmh,
+        reading.uvIndex,
+        reading.sourceApp,
+        reading.locationSource,
+    ).joinToString("|")
 
     /** Feeds one raw notification (including ongoing/group-summary weather notifications). */
     fun onNotification(
@@ -43,17 +81,8 @@ class WeatherSource(private val context: Context) {
             appLabel = appLabel,
             postTimeMs = postTimeMs,
         ) ?: return
-        val signature = listOf(
-            reading.temperatureC,
-            reading.condition,
-            reading.location,
-            reading.feelsLikeC,
-            reading.highC,
-            reading.lowC,
-            reading.humidityPercent,
-            reading.windKmh,
-            reading.uvIndex,
-        ).joinToString("|")
+        lastNotificationAtMs = System.currentTimeMillis()
+        val signature = signatureOf(reading)
         if (signature == lastSignature) return
         lastSignature = signature
         Log.i(LOG_TAG, "Weather updated from ${reading.sourcePackage}: ${reading.temperatureC}° ${reading.condition} · ${reading.location}")
@@ -64,6 +93,9 @@ class WeatherSource(private val context: Context) {
 
     companion object {
         private const val LOG_TAG = "IslandWeather"
+
+        /** How long a phone-weather-app notification is preferred before a network refresh may replace it. */
+        const val NOTIFICATION_FRESH_MS = 30 * 60 * 1000L
 
         /** Known weather app packages, tried in this order when opening the phone's weather app. */
         private val KNOWN_WEATHER_PACKAGES = listOf(

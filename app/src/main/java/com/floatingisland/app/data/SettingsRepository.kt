@@ -72,6 +72,7 @@ class SettingsRepository(
         val tickGlyph = stringPreferencesKey("tick_glyph")
         val tickShape = stringPreferencesKey("tick_shape")
         val tickColor = stringPreferencesKey("tick_color")
+        val pillCustomizations = stringPreferencesKey("pill_customizations")
         fun iconChoice(slot: IconSlot) = stringPreferencesKey("icon_choice_${slot.name}")
         fun iconColor(slot: IconSlot) = stringPreferencesKey("icon_color_${slot.name}")
         fun tickGlyph(slot: com.floatingisland.core.model.TickSlot) = stringPreferencesKey("tick_glyph_${slot.name}")
@@ -151,6 +152,7 @@ class SettingsRepository(
                             )
                             if (style == TickStyle()) null else slot to style
                         }.toMap(),
+                        pillCustomizations = decodePillCustomizations(prefs[Keys.pillCustomizations].orEmpty()),
                     )
                 }
         }
@@ -220,6 +222,7 @@ class SettingsRepository(
                     prefs[Keys.tickGlyph] = next.tickGlyph.name
                     prefs[Keys.tickShape] = next.tickShape.name
                     prefs[Keys.tickColor] = next.tickColor.name
+                    prefs[Keys.pillCustomizations] = encodePillCustomizations(next.pillCustomizations)
                     IconSlot.entries.forEach { slot ->
                         prefs[Keys.iconChoice(slot)] = next.iconOptionId(slot)
                         prefs[Keys.iconColor(slot)] = next.iconColorOption(slot).name

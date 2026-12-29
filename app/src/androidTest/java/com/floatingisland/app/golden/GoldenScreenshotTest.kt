@@ -36,10 +36,17 @@ import com.floatingisland.app.data.IconColorOption
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.app.data.PillContentVariant
+import com.floatingisland.app.data.PillCustomization
+import com.floatingisland.app.data.PillIconEffect
+import com.floatingisland.app.data.PillIconFill
+import com.floatingisland.app.data.PillIconShape
+import com.floatingisland.app.data.PillSideStyle
 import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.data.TickGlyph
 import com.floatingisland.app.data.TickStyle
 import com.floatingisland.app.data.TickShape
+import com.floatingisland.app.data.pillCustomKey
 import com.floatingisland.app.ui.island.ChargingRing
 import com.floatingisland.app.ui.island.drawLiquidGlassBase
 import com.floatingisland.app.ui.island.drawLiquidGlassOverlay
@@ -49,6 +56,8 @@ import com.floatingisland.app.ui.island.IslandCardContent
 import com.floatingisland.app.ui.island.IslandHoleAlertPillContent
 import com.floatingisland.app.ui.island.IslandHolePillContent
 import com.floatingisland.app.ui.island.IslandPillContent
+import com.floatingisland.app.ui.island.PillCustomizationProvider
+import com.floatingisland.app.ui.island.alertPillCustomKey
 import com.floatingisland.app.ui.theme.IslandPalette
 import com.floatingisland.app.ui.theme.LocalIslandPalette
 import com.floatingisland.app.i18n.LocalAppLanguage
@@ -139,6 +148,30 @@ class GoldenScreenshotTest {
         unreadCount = 1,
     )
     private val defaultSettings = IslandSettings(dynamicColor = false, autoCollapseEnabled = false)
+
+    /** Per-pill customization panel look: left filled diamond + right filled tick, static for determinism. */
+    private val panelCustomSettings = defaultSettings.copy(
+        pillCustomizations = mapOf(
+            pillCustomKey(IconSlot.Charging, TickSlot.Charging) to PillCustomization(
+                left = PillSideStyle(
+                    glyph = "station",
+                    color = IconColorOption.Amber,
+                    fill = PillIconFill.Filled,
+                    shape = PillIconShape.Diamond,
+                    effect = PillIconEffect.Shadow,
+                    variant = PillContentVariant.Bold,
+                ),
+                right = PillSideStyle(
+                    glyph = TickGlyph.Star.name,
+                    color = IconColorOption.Pink,
+                    fill = PillIconFill.Filled,
+                    shape = PillIconShape.RoundedSquare,
+                    effect = PillIconEffect.Halo,
+                    variant = PillContentVariant.Bold,
+                ),
+            ),
+        ),
+    )
     private val idle = IdleItem()
     private val idleWeather = IdleItem(
         temperatureC = 16,
@@ -242,7 +275,11 @@ class GoldenScreenshotTest {
             roundedDp = IslandDimens.COMPACT_RADIUS,
             settings = settings,
             background = Color.Black,
-            content = { IslandPillContent(item = item) },
+            content = {
+                PillCustomizationProvider(key = item.pillCustomKey()) {
+                    IslandPillContent(item = item)
+                }
+            },
         )
 
     /**
@@ -263,7 +300,9 @@ class GoldenScreenshotTest {
         settings = settings,
         background = Color.Black,
         content = {
-            IslandHolePillContent(item = item, holeWidthDp = holeDp)
+            PillCustomizationProvider(key = item.pillCustomKey()) {
+                IslandHolePillContent(item = item, holeWidthDp = holeDp)
+            }
         },
     )
 
@@ -300,7 +339,11 @@ class GoldenScreenshotTest {
         roundedDp = IslandDimens.COMPACT_RADIUS,
         settings = settings,
         background = Color.Black,
-        content = { IslandHoleAlertPillContent(alert = alert, holeWidthDp = holeDp) },
+        content = {
+            PillCustomizationProvider(key = alertPillCustomKey(alert)) {
+                IslandHoleAlertPillContent(alert = alert, holeWidthDp = holeDp)
+            }
+        },
     )
 
     /** Plain alert pulse (no hole): padlock ends in its closed / open end state. */
@@ -311,7 +354,11 @@ class GoldenScreenshotTest {
         roundedDp = IslandDimens.COMPACT_RADIUS,
         settings = settings,
         background = Color.Black,
-        content = { IslandAlertPillContent(alert = alert) },
+        content = {
+            PillCustomizationProvider(key = alertPillCustomKey(alert)) {
+                IslandAlertPillContent(alert = alert)
+            }
+        },
     )
 
     // Status pulses: no text — icon glyph on the left, animated tick on the right.
@@ -458,6 +505,11 @@ class GoldenScreenshotTest {
                 iconColors = mapOf(IconSlot.Charging to IconColorOption.Amber),
             ),
         ),
+        // Per-pill customization panel: both sides reach the real pill and alert tick.
+        holePill("hole_pill_charging_custom_panel", charging, settings = panelCustomSettings),
+        pill("pill_charging_custom_panel", charging, settings = panelCustomSettings),
+        holeAlert("hole_alert_charging_custom_panel", chargerAlert, settings = panelCustomSettings),
+        alertPill("alert_charging_custom_panel", chargerAlert, settings = panelCustomSettings),
         holePill(
             "hole_pill_flashlight_custom_lightbulb",
             FlashlightItem(brightness = 0.8f, isOn = true),

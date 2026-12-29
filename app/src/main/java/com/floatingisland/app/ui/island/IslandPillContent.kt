@@ -83,8 +83,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.floatingisland.app.data.IconColorOption
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
+import com.floatingisland.app.data.PillContentAnimation
 import com.floatingisland.app.data.hasWeatherFor
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
@@ -163,15 +165,19 @@ fun IslandAlertPillContent(alert: IslandAlert, modifier: Modifier = Modifier) {
             Spacer(Modifier.weight(1f))
         }
         // New alert content → fresh tick animation (pop + trim) even when replacing another pulse. The
-        // glyph, chip shape and colour follow the user's icon customization.
-        val tickSettings = LocalIslandSettings.current
-        val tickStyle = tickSettings.tickStyleFor(tickSlotFor(alert))
+        // glyph, chip shape, colour, fill, effect and motion follow the pill's right-side customization.
+        val tickLook = effectiveTickLook(tickSlotFor(alert))
         key(alert.contentKey) {
             AnimatedTick(
                 tint = alertTickTint(alert),
                 modifier = Modifier.size(IslandDimens.ALERT_TICK_SIZE.dp),
-                glyph = tickStyle.glyph,
-                shape = tickStyle.shape,
+                glyph = tickLook.glyph,
+                shape = tickLook.shape,
+                fillStyle = tickLook.fill,
+                effect = tickLook.effect,
+                animation = tickLook.animation,
+                animationSpeed = tickLook.animationSpeed,
+                variant = tickLook.variant,
             )
         }
     }
@@ -184,25 +190,38 @@ fun IslandAlertPillContent(alert: IslandAlert, modifier: Modifier = Modifier) {
 @Composable
 internal fun AlertGlyph(alert: IslandAlert, modifier: Modifier = Modifier, size: Dp = 22.dp) {
     val settings = LocalIslandSettings.current
+    val left = LocalPillLeftStyle.current
     val slot = alertSlot(alert.icon)
     val off = alertIconOff(alert.icon)
     val dim = alert.status && !alert.active
     val brand = alert.brand
+    fun sideOption(slot: IconSlot): String =
+        left?.glyph?.takeIf { id -> slot.options.any { it.id == id } } ?: settings.iconOptionId(slot)
+    fun sideCustom(slot: IconSlot): Color? =
+        left?.color?.takeIf { it != IconColorOption.Auto }?.argb?.let { Color(it) }
+            ?: settings.iconColorOption(slot).argb?.let { Color(it) }
+    val sideUsesIcon = left != null && (
+        left.glyph != null || left.color != IconColorOption.Auto ||
+            left.fill != com.floatingisland.app.data.PillIconFill.Toned || left.shape != com.floatingisland.app.data.PillIconShape.Circle ||
+            left.effect != com.floatingisland.app.data.PillIconEffect.None
+        )
     when {
         // Charging bolt: bare glyph, green by default; a custom colour tints the bolt itself.
-        alert.icon == AlertIcon.Bolt -> {
-            val custom = settings.iconColorOption(IconSlot.Charging).argb?.let { Color(it) }
+        alert.icon == AlertIcon.Bolt && !sideUsesIcon -> {
+            val custom = if (left == null) settings.iconColorOption(IconSlot.Charging).argb?.let { Color(it) } else sideCustom(IconSlot.Charging)
             Icon(
                 imageVector = slotVectorFor(IconSlot.Charging, settings.iconOptionId(IconSlot.Charging)),
                 contentDescription = null,
                 tint = custom ?: Color(0xFF5BE38F),
-                modifier = modifier.size(size - 3.dp),
+                modifier = modifier
+                    .size(size - 3.dp)
+                    .then(if (left != null) Modifier.pillVariant(left.variant) else Modifier),
             )
         }
         // Lock / unlock: animated padlock by default; other glyph options (classic lock, shield, keys) are static.
-        alert.icon == AlertIcon.Lock || alert.icon == AlertIcon.Unlock -> {
+        (alert.icon == AlertIcon.Lock || alert.icon == AlertIcon.Unlock) && !sideUsesIcon -> {
             val option = settings.iconOptionId(IconSlot.LockPulse)
-            val custom = settings.iconColorOption(IconSlot.LockPulse).argb?.let { Color(it) }
+            val custom = if (left == null) settings.iconColorOption(IconSlot.LockPulse).argb?.let { Color(it) } else sideCustom(IconSlot.LockPulse)
             if (option == "padlock_anim") {
                 Box(
                     modifier = modifier
@@ -232,41 +251,68 @@ internal fun AlertGlyph(alert: IslandAlert, modifier: Modifier = Modifier, size:
         }
         // WhatsApp / Telegram message pulses: the brand logo by default (the user can still swap the
         // Message glyph in the inline icon editor; a custom Message colour tints the logo).
-        alert.icon == AlertIcon.Message && brand != null &&
-            settings.iconOptionId(IconSlot.Message) == IconSlot.Message.defaultOption -> {
-            val custom = settings.iconColorOption(IconSlot.Message).argb?.let { Color(it) }
+        alert.icon == AlertIcon.Message && brand != null && slot != null &&
+            !sideUsesIcon && settings.iconOptionId(IconSlot.Message) == IconSlot.Message.defaultOption -> {
+            val custom = sideCustom(IconSlot.Message)
             val base = custom ?: brandTint(brand)
             BrandGlyphBubble(
                 brand = brand,
                 tint = if (dim) base.copy(alpha = 0.58f) else base,
                 container = base.copy(alpha = if (dim) 0.14f else 0.26f),
+                modifier = if (left != null) Modifier.pillVariant(left.variant) else Modifier,
                 size = size,
             )
         }
         // Every semantic slot (battery, volume, timer, message, call, Wi‑Fi, Bluetooth, DND, location…).
         slot != null -> {
-            val custom = settings.iconColorOption(slot).argb?.let { Color(it) }
+            val look = effectiveSlotLook(
+                slot = slot,
+                defaultTint = alert.color().lighten(if (dim) 0.05f else 0.14f),
+                defaultContainer = alert.color().copy(alpha = if (dim) 0.16f else 0.26f),
+                defaultGradient = null,
+                off = off,
+                dimmed = dim,
+            )
             IconBubble(
-                icon = slotVectorFor(slot, settings.iconOptionId(slot), off),
-                tint = when {
-                    custom != null -> if (dim) custom.copy(alpha = 0.58f) else custom
-                    else -> alert.color().lighten(if (dim) 0.05f else 0.14f)
-                },
-                container = when {
-                    custom != null -> custom.copy(alpha = if (dim) 0.14f else 0.24f)
-                    else -> alert.color().copy(alpha = if (dim) 0.16f else 0.26f)
-                },
+                icon = slotVectorFor(slot, look.optionId, off),
+                tint = look.tint,
+                container = look.container,
                 size = size,
                 iconSize = size * 0.60f,
+                fillOverride = look.fill,
+                shapeOverride = look.shape,
+                effectOverride = look.effect,
+                animationOverride = look.animation,
+                animationSpeedOverride = look.animationSpeed,
+                variantOverride = look.variant,
             )
         }
-        else -> IconBubble(
-            icon = alert.icon.vector(),
-            tint = alert.color().lighten(if (dim) 0.05f else 0.14f),
-            container = alert.color().copy(alpha = if (dim) 0.16f else 0.26f),
-            size = size,
-            iconSize = size * 0.60f,
-        )
+        else -> {
+            // Generic glyphs without an IconSlot (navigation/browser Info, plain Check): still honour the
+            // panel's colour, fill, shape, effect and motion through the shared bubble.
+            val leftFill = left?.fill ?: com.floatingisland.app.data.PillIconFill.Toned
+            val custom = left?.color?.takeIf { it != IconColorOption.Auto }?.argb?.let { Color(it) }
+            val base = custom ?: alert.color().lighten(if (dim) 0.05f else 0.14f)
+            val tint = when (leftFill) {
+                com.floatingisland.app.data.PillIconFill.Filled -> Color(0xFF0B0D12)
+                com.floatingisland.app.data.PillIconFill.Simple -> base
+                com.floatingisland.app.data.PillIconFill.Toned -> base
+            }
+            val container = when (leftFill) {
+                com.floatingisland.app.data.PillIconFill.Filled -> custom ?: alert.color()
+                com.floatingisland.app.data.PillIconFill.Simple -> Color.Transparent
+                com.floatingisland.app.data.PillIconFill.Toned -> custom?.copy(alpha = if (dim) 0.14f else 0.24f)
+                    ?: alert.color().copy(alpha = if (dim) 0.16f else 0.26f)
+            }
+            IconBubble(
+                icon = alert.icon.vector(),
+                tint = tint,
+                container = container,
+                size = size,
+                iconSize = size * 0.60f,
+                fillOverride = leftFill,
+            )
+        }
     }
 }
 
@@ -278,8 +324,7 @@ internal fun AlertGlyph(alert: IslandAlert, modifier: Modifier = Modifier, size:
 @Composable
 internal fun alertTickTint(alert: IslandAlert): Color {
     val palette = LocalIslandPalette.current
-    val settings = LocalIslandSettings.current
-    val base = settings.tickStyleFor(tickSlotFor(alert)).color.argb?.let { Color(it) } ?: palette.primary
+    val base = effectiveTickLook(tickSlotFor(alert)).color.argb?.let { Color(it) } ?: palette.primary
     return if (alert.status && !alert.active) base.copy(alpha = 0.50f) else base
 }
 
@@ -344,31 +389,30 @@ private fun CallPill(item: CallItem, modifier: Modifier) {
 
 @Composable
 private fun TailscalePill(item: TailscaleItem, modifier: Modifier) {
-    val settings = LocalIslandSettings.current
-    val option = settings.iconOptionId(IconSlot.Tailscale)
-    val custom = settings.iconColorOption(IconSlot.Tailscale).argb?.let { Color(it) }
+    val custom = leftSlotColorOverride(IconSlot.Tailscale)
     val tint = custom?.let { if (item.connected) it else it.copy(alpha = 0.62f) }
         ?: if (item.connected) Color(0xFF5BE38F) else Color.White.copy(alpha = 0.62f)
+    val right = LocalPillRightStyle.current
+    val rightColor = right?.color?.takeIf { it != IconColorOption.Auto }?.argb?.let { Color(it) }
     PillRow(modifier, horizontalPadding = 9.dp) {
-        if (option == "padlock_anim") {
-            AnimatedPadlock(
-                locked = item.connected,
-                modifier = Modifier.size(17.dp),
-                lockedTint = custom ?: Color(0xFF5BE38F),
-                unlockedTint = custom?.copy(alpha = 0.62f) ?: Color.White.copy(alpha = 0.62f),
-            )
-        } else {
-            Icon(
-                imageVector = slotVectorFor(IconSlot.Tailscale, option, off = !item.connected),
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(17.dp),
-            )
-        }
+        TailscaleSlotIcon(
+            connected = item.connected,
+            bareSize = 17.dp,
+            bubbleSize = 22.dp,
+            iconSize = 13.dp,
+            unlockedAlpha = 0.62f,
+        )
         Spacer(Modifier.width(5.dp))
         Text(
             text = if (item.connected) "Tailscale On" else "Tailscale Off",
-            style = TextStyle(color = tint, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+            modifier = Modifier
+                .then(if (right != null) Modifier.pillVariant(right.variant) else Modifier)
+                .then(
+                    if (right != null && right.animation != PillContentAnimation.Static) {
+                        Modifier.pillContentAnimation(right.animation, right.animationSpeed)
+                    } else Modifier
+                ),
+            style = TextStyle(color = rightColor ?: tint, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
             maxLines = 1,
         )
     }
@@ -404,6 +448,8 @@ private fun ChargingPill(item: ChargingItem, modifier: Modifier) {
             slot = IconSlot.Charging,
             defaultTint = Color(0xFF5BE38F),
             modifier = Modifier.size(18.dp),
+            bubbleSize = 22.dp,
+            iconSize = 13.dp,
         )
         Spacer(Modifier.width(5.dp))
         Text(
@@ -466,7 +512,18 @@ private fun FlashlightPill(item: FlashlightItem, modifier: Modifier) {
 private fun NotificationPill(item: NotificationItem, modifier: Modifier) {
     val brand = item.brand
     PillRow(modifier, horizontalPadding = 8.dp) {
-        if (brand != null) {
+        if (leftSlotOverridesBrand(IconSlot.Message)) {
+            // Panel customization (glyph, colour, fill, shape, effect) replaces the brand logo/initial
+            // with the same semantic icon chip used by alerts and the rest of the pills.
+            SlotIconBubble(
+                slot = IconSlot.Message,
+                defaultTint = if (brand != null) Color(0xFF0B0D12) else Color.White,
+                defaultContainer = if (brand != null) brandTint(brand) else Color(item.accent),
+                defaultGradient = null,
+                size = 22.dp,
+                iconSize = 13.dp,
+            )
+        } else if (brand != null) {
             BrandAvatarBubble(brand = brand, size = 22.dp)
         } else {
             AvatarBubble(text = item.avatarText, accent = Color(item.accent), size = 22.dp, fontSize = 11.sp)
@@ -636,6 +693,7 @@ private fun VolumePill(item: VolumeItem, modifier: Modifier) {
             iconSize = 13.dp,
             vector = if (muted) Icons.Rounded.VolumeOff else null,
             off = muted,
+            defaultAccent = IslandColors.Sky,
         )
         Spacer(Modifier.width(6.dp))
         Text(
@@ -813,6 +871,9 @@ private fun IdlePill(item: IdleItem, modifier: Modifier) {
                     slot = IconSlot.IdleWeather,
                     defaultTint = IslandColors.Amber,
                     modifier = Modifier.size(15.dp),
+                    bubbleSize = 17.dp,
+                    iconSize = 10.dp,
+                    defaultAccent = IslandColors.Amber,
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
@@ -844,6 +905,9 @@ private fun IdlePill(item: IdleItem, modifier: Modifier) {
                     slot = IconSlot.IdleWeather,
                     defaultTint = IslandColors.Amber,
                     modifier = Modifier.size(15.dp),
+                    bubbleSize = 17.dp,
+                    iconSize = 10.dp,
+                    defaultAccent = IslandColors.Amber,
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
@@ -897,14 +961,36 @@ internal fun IconBubble(
     size: Dp = 22.dp,
     iconSize: Dp = 13.dp,
     gradient: Brush? = null,
+    fillOverride: com.floatingisland.app.data.PillIconFill? = null,
+    shapeOverride: com.floatingisland.app.data.PillIconShape? = null,
+    effectOverride: com.floatingisland.app.data.PillIconEffect? = null,
+    animationOverride: com.floatingisland.app.data.PillContentAnimation? = null,
+    animationSpeedOverride: Float? = null,
+    variantOverride: com.floatingisland.app.data.PillContentVariant? = null,
 ) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .then(if (gradient != null) Modifier.background(gradient) else Modifier.background(container)),
-        contentAlignment = Alignment.Center,
-    ) {
+    // Every bubble resolves its chip look from the left-side panel style by itself, so alerts, cards
+    // and brand/pill call sites all react to the customization without extra plumbing.
+    val leftStyle = LocalPillLeftStyle.current
+    val fill = fillOverride ?: leftStyle?.fill ?: com.floatingisland.app.data.PillIconFill.Toned
+    val shape = (shapeOverride ?: leftStyle?.shape ?: com.floatingisland.app.data.PillIconShape.Circle).toShape()
+    val shapeEffect = effectOverride ?: leftStyle?.effect ?: com.floatingisland.app.data.PillIconEffect.None
+    val anim = animationOverride ?: leftStyle?.animation ?: com.floatingisland.app.data.PillContentAnimation.Static
+    val speed = animationSpeedOverride ?: leftStyle?.animationSpeed ?: 1f
+    val variant = variantOverride ?: leftStyle?.variant ?: com.floatingisland.app.data.PillContentVariant.Original
+    val effectiveContainer = if (fill == com.floatingisland.app.data.PillIconFill.Simple) Color.Transparent else container
+    val effectiveGradient = if (fill == com.floatingisland.app.data.PillIconFill.Toned) gradient else null
+    val mod = Modifier
+        .size(size)
+        .then(Modifier.pillVariant(variant))
+        .then(if (anim != com.floatingisland.app.data.PillContentAnimation.Static) Modifier.pillContentAnimation(anim, speed) else Modifier)
+        .then(
+            if (fill != com.floatingisland.app.data.PillIconFill.Simple) {
+                Modifier.pillIconEffectModifier(shapeEffect, container, shape)
+            } else Modifier,
+        )
+        .clip(shape)
+        .then(if (effectiveGradient != null) Modifier.background(effectiveGradient) else Modifier.background(effectiveContainer))
+    Box(modifier = mod, contentAlignment = Alignment.Center) {
         Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
     }
 }

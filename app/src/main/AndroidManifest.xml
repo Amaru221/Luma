@@ -18,6 +18,10 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <!-- Optional device location (GPS/network) for the Open-Meteo weather fallback.
+         Without it Luma uses a coarse IP lookup and shows an "IP" notice. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <!-- Weather integration: find/open the phone's weather app (launcher query + known packages). -->
     <queries>
