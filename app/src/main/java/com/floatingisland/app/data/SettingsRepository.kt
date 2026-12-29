@@ -65,6 +65,8 @@ class SettingsRepository(
         val disabledStatusPulses = stringSetPreferencesKey("disabled_status_pulses")
         val entranceEffect = stringPreferencesKey("entrance_effect")
         val pillStyle = stringPreferencesKey("pill_style")
+        val pillWidth = floatPreferencesKey("pill_width_dp")
+        val pillHeight = floatPreferencesKey("pill_height_dp")
         val islandOffsetX = floatPreferencesKey("island_offset_x_dp")
         val islandOffsetY = floatPreferencesKey("island_offset_y_dp")
         val tickGlyph = stringPreferencesKey("tick_glyph")
@@ -121,6 +123,8 @@ class SettingsRepository(
                         disabledStatusPulses = prefs[Keys.disabledStatusPulses] ?: IslandSettings.DEFAULTS.disabledStatusPulses,
                         entranceEffect = prefs[Keys.entranceEffect].toEnum(EntranceEffect.None),
                         pillStyle = prefs[Keys.pillStyle].toEnum(PillStyle.Solid),
+                        pillWidthDp = prefs[Keys.pillWidth]?.takeIf { it > 0f },
+                        pillHeightDp = prefs[Keys.pillHeight]?.takeIf { it > 0f },
                         islandOffsetXDp = prefs[Keys.islandOffsetX] ?: 0f,
                         islandOffsetYDp = prefs[Keys.islandOffsetY] ?: 0f,
                         tickGlyph = prefs[Keys.tickGlyph].toEnum(TickGlyph.Check),
@@ -166,6 +170,8 @@ class SettingsRepository(
                 cameraHoleHeightDp = it.normalizedCameraHoleHeightDp,
                 islandOffsetXDp = it.normalizedIslandOffsetXDp,
                 islandOffsetYDp = it.normalizedIslandOffsetYDp,
+                pillWidthDp = it.normalizedPillWidthDp,
+                pillHeightDp = it.normalizedPillHeightDp,
             )
         }
         _settings.value = next
@@ -207,6 +213,8 @@ class SettingsRepository(
                     prefs[Keys.disabledStatusPulses] = next.disabledStatusPulses
                     prefs[Keys.entranceEffect] = next.entranceEffect.name
                     prefs[Keys.pillStyle] = next.pillStyle.name
+                    prefs[Keys.pillWidth] = next.normalizedPillWidthDp ?: -1f
+                    prefs[Keys.pillHeight] = next.normalizedPillHeightDp ?: -1f
                     prefs[Keys.islandOffsetX] = next.normalizedIslandOffsetXDp
                     prefs[Keys.islandOffsetY] = next.normalizedIslandOffsetYDp
                     prefs[Keys.tickGlyph] = next.tickGlyph.name

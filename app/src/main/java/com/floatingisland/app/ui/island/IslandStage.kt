@@ -165,13 +165,19 @@ fun IslandStage(
     // Free displacement from the top-centre position (movement arrows); compact window already positioned.
     val stageOffsetXDp = if (ignoreAnchors) 0f else settings.normalizedIslandOffsetXDp
     val stageOffsetYDp = if (ignoreAnchors) 0f else settings.normalizedIslandOffsetYDp
-    // Choosing a taller hole makes the compact capsule taller too (34 dp → up to 38 dp for a 30 dp hole).
-    val compactHeightDp = if (holeEnabled) IslandDimens.compactHeightWithHole(holeHeightDp) else IslandDimens.COMPACT_HEIGHT
-    val compactRadiusDp = compactHeightDp / 2f
+    // Compact capsule size: Auto = content/hole-aware; custom width/height (clamped to safe minimums).
+    val compactHeightDp = IslandDimens.pillHeightFor(holeEnabled, holeHeightDp, settings.normalizedPillHeightDp)
+    val compactRadiusDp = IslandDimens.pillRadiusFor(compactHeightDp)
     // Expanded card content clears the hole: base card padding + this inset starts below the hole bottom.
-    val cardTopInsetDp = if (holeEnabled) IslandDimens.cardHoleTopInset(holeHeightDp) else 0f
+    val cardTopInsetDp = if (holeEnabled) IslandDimens.cardHoleTopInset(holeHeightDp, compactHeightDp) else 0f
     val compactWidthFor: (IslandItem) -> Float = { item ->
-        if (holeEnabled) IslandDimens.compactWidthWithHole(item, holeWidthDp) else IslandDimens.compactWidth(item)
+        IslandDimens.pillWidthFor(
+            item = item,
+            holeEnabled = holeEnabled,
+            holeWidthDp = holeWidthDp,
+            customWidthDp = settings.normalizedPillWidthDp,
+            screenWidthDp = screenWidthDp,
+        )
     }
     val alertWidthFor: (String) -> Float = { title ->
         // Keep 8 dp of air on each side: long titles ellipsize inside the wings instead of overflowing.
@@ -254,7 +260,7 @@ fun IslandStage(
 
     // Orchestrates the motion channels for every state change. Content payload updates (same visualKey) do not
     // restart it, so ticking timers or seek updates never interrupt an animation.
-    LaunchedEffect(visualKey, scrubbing, holeEnabled, holeWidthDp, holeHeightDp, drivesMotion) {
+    LaunchedEffect(visualKey, scrubbing, holeEnabled, holeWidthDp, holeHeightDp, settings.pillWidthDp, settings.pillHeightDp, drivesMotion) {
         if (scrubbing || !drivesMotion) return@LaunchedEffect
         when (val s = state) {
             IslandState.Hidden -> controller.animateAppear(0f, IslandMotionTokens.Disappear)

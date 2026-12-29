@@ -2,6 +2,7 @@ package com.floatingisland.app.ui.island
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -26,6 +27,7 @@ import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.IslandPalette
 import com.floatingisland.app.ui.theme.LocalIslandPalette
+import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.motion.IslandDimens
 
@@ -353,16 +355,30 @@ internal fun DrawScope.drawLiquidGlassOverlay(
 @Composable
 internal fun PillStylePreview(style: PillStyle, modifier: Modifier = Modifier) {
     val palette = LocalIslandPalette.current
+    val settings = LocalIslandSettings.current
     val previewItem = IdleItem(time = "9:41", batteryPercent = 76)
-    val holeDp = 22f
-    val pillWidthDp = IslandDimens.compactWidthWithHole(previewItem, holeDp)
-    Box(
+    val holeDp = settings.normalizedCameraHoleWidthDp
+    val holeEnabled = settings.cameraHoleEnabled
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(104.dp)
             .clip(RoundedCornerShape(22.dp)),
         contentAlignment = Alignment.Center,
     ) {
+        // Keep the preview pill inside the available width (never clipped on narrow screens).
+        val pillWidthDp = IslandDimens.pillWidthFor(
+            item = previewItem,
+            holeEnabled = holeEnabled,
+            holeWidthDp = holeDp,
+            customWidthDp = settings.normalizedPillWidthDp,
+            screenWidthDp = maxWidth.value + 16f,
+        )
+        val pillHeightDp = IslandDimens.pillHeightFor(
+            holeEnabled = holeEnabled,
+            holeHeightDp = settings.normalizedCameraHoleHeightDp,
+            customHeightDp = settings.normalizedPillHeightDp,
+        )
         Canvas(Modifier.matchParentSize()) {
             // Colourful wallpaper-like backdrop behind the capsule.
             drawRect(
@@ -377,11 +393,11 @@ internal fun PillStylePreview(style: PillStyle, modifier: Modifier = Modifier) {
             drawCircle(Color(0xFFFF93BE).copy(alpha = 0.42f), radius = size.height * 0.40f, center = Offset(size.width * 0.52f, size.height * 1.04f))
             drawCircle(Color.White.copy(alpha = 0.16f), radius = size.height * 0.30f, center = Offset(size.width * 0.68f, size.height * 0.16f))
         }
-        val pillRadiusDp = IslandDimens.COMPACT_RADIUS
+        val pillRadiusDp = IslandDimens.pillRadiusFor(pillHeightDp)
         Canvas(
             Modifier
                 .align(Alignment.Center)
-                .size(pillWidthDp.dp, IslandDimens.COMPACT_HEIGHT.dp)
+                .size(pillWidthDp.dp, pillHeightDp.dp)
                 .clip(RoundedCornerShape(pillRadiusDp.dp))
         ) {
             val rect = Rect(0f, 0f, size.width, size.height)
@@ -395,9 +411,14 @@ internal fun PillStylePreview(style: PillStyle, modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .size(pillWidthDp.dp, IslandDimens.COMPACT_HEIGHT.dp)
+                .size(pillWidthDp.dp, pillHeightDp.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            IslandHolePillContent(item = previewItem, holeWidthDp = holeDp)
+            if (holeEnabled) {
+                IslandHolePillContent(item = previewItem, holeWidthDp = holeDp)
+            } else {
+                IslandPillContent(item = previewItem)
+            }
         }
     }
 }

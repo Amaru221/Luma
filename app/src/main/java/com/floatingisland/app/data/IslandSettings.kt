@@ -1,5 +1,7 @@
 package com.floatingisland.app.data
 
+import com.floatingisland.core.motion.IslandDimens
+
 /** Accent palette used when Material You dynamic color is unavailable or disabled. */
 enum class AccentPalette(val label: String) {
     Default("Predeterminado"),
@@ -117,6 +119,12 @@ data class IslandSettings(
     /** Normal mirror-black capsule or the Liquid Glass finish (user selectable). */
     val pillStyle: PillStyle = PillStyle.Solid,
     /**
+     * Optional custom compact pill size in dp; null = Automático (content/hole-aware width and 34 dp /
+     * hole-aware height). Values are clamped to safe minimums/maximums so pills never become unreadable.
+     */
+    val pillWidthDp: Float? = null,
+    val pillHeightDp: Float? = null,
+    /**
      * Free displacement (dp) from the default top-centre position, driven by the movement arrows under
      * the camera hole sliders (left/right/up/down). 0,0 = default top-centre (and camera hole active).
      */
@@ -147,6 +155,16 @@ data class IslandSettings(
         get() = islandOffsetXDp.coerceIn(POSITION_OFFSET_X_MIN, POSITION_OFFSET_X_MAX)
     val normalizedIslandOffsetYDp: Float
         get() = islandOffsetYDp.coerceIn(POSITION_OFFSET_Y_MIN, POSITION_OFFSET_Y_MAX)
+    val normalizedPillWidthDp: Float?
+        get() = pillWidthDp?.coerceIn(
+            IslandDimens.pillMinWidth(cameraHoleEnabled, normalizedCameraHoleWidthDp),
+            IslandDimens.pillMaxWidth(),
+        )
+    val normalizedPillHeightDp: Float?
+        get() {
+            val minH = IslandDimens.pillMinHeight(cameraHoleEnabled, normalizedCameraHoleHeightDp)
+            return pillHeightDp?.coerceIn(minH, maxOf(minH, IslandDimens.PILL_HEIGHT_MAX_DP))
+        }
 
     companion object {
         const val TOP_OFFSET_MIN_DP = 8f
@@ -207,3 +225,10 @@ fun animationSpeedLabel(speed: Float): String = when {
     speed > 1.1f -> "Rápida · ${speed}×"
     else -> "Normal · 1×"
 }
+
+/** True when a custom compact pill width or height is active. */
+val IslandSettings.isPillSizeCustomized: Boolean
+    get() = pillWidthDp != null || pillHeightDp != null
+
+/** Restores the compact pill to Automático (content/hole-aware size). */
+fun IslandSettings.resetPillSize(): IslandSettings = copy(pillWidthDp = null, pillHeightDp = null)

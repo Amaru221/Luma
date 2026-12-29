@@ -1,8 +1,10 @@
 package com.floatingisland.app.data
 
 import com.floatingisland.app.events.SystemStatus
+import com.floatingisland.core.motion.IslandDimens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,6 +50,12 @@ class IslandSettingsTest {
         assertEquals(EntranceEffect.None, d.entranceEffect)
         // R44: the original mirror-black capsule is the default; Liquid Glass is opt-in.
         assertEquals(PillStyle.Solid, d.pillStyle)
+        // R53: compact pill size is Automático by default (content/hole-aware, goldens unchanged).
+        assertNull(d.pillWidthDp)
+        assertNull(d.pillHeightDp)
+        assertNull(d.normalizedPillWidthDp)
+        assertNull(d.normalizedPillHeightDp)
+        assertFalse(d.isPillSizeCustomized)
         assertEquals(listOf("Normal", "Liquid Glass"), PillStyle.entries.map { it.label })
         assertTrue(PillStyle.entries.all { it.description.isNotBlank() })
         assertEquals(PillStyle.LiquidGlass, d.copy(pillStyle = PillStyle.LiquidGlass).pillStyle)
@@ -180,5 +188,33 @@ class IslandSettingsTest {
         val none = d.copy(disabledStatusPulses = SystemStatus.entries.map { it.name }.toSet())
         assertEquals(13, none.disabledStatusPulses.size)
         assertTrue(none.copy(disabledStatusPulses = emptySet()).disabledStatusPulses.isEmpty())
+    }
+
+    @Test
+    fun `custom pill size is normalized and can be reset to automatic`() {
+        val custom = IslandSettings.DEFAULTS.copy(pillWidthDp = 200f, pillHeightDp = 44f)
+        assertEquals(200f, custom.normalizedPillWidthDp!!, 0f)
+        assertEquals(44f, custom.normalizedPillHeightDp!!, 0f)
+        assertTrue(custom.isPillSizeCustomized)
+        // Clamps: width below the hole minimum -> minimum; above max -> max; height below 34/hole -> min, above 56 -> 56.
+        val tiny = IslandSettings.DEFAULTS.copy(pillWidthDp = 10f, pillHeightDp = 10f)
+        assertEquals(100f, tiny.normalizedPillWidthDp!!, 0f)
+        assertEquals(34f, tiny.normalizedPillHeightDp!!, 0f)
+        val huge = IslandSettings.DEFAULTS.copy(pillWidthDp = 999f, pillHeightDp = 999f)
+        assertEquals(IslandDimens.PILL_WIDTH_MAX_DP, huge.normalizedPillWidthDp!!, 0f)
+        assertEquals(IslandDimens.PILL_HEIGHT_MAX_DP, huge.normalizedPillHeightDp!!, 0f)
+        // Hole disabled uses the widest natural pill as minimum (118 dp) and 34 dp height.
+        val noHole = IslandSettings.DEFAULTS.copy(cameraHoleEnabled = false, pillWidthDp = 90f, pillHeightDp = 30f)
+        assertEquals(118f, noHole.normalizedPillWidthDp!!, 0f)
+        assertEquals(34f, noHole.normalizedPillHeightDp!!, 0f)
+        // Tall hole raises the minimum height (38 dp for a 30 dp hole).
+        val tallHole = IslandSettings.DEFAULTS.copy(cameraHoleHeightDp = 30f, pillHeightDp = 35f)
+        assertEquals(38f, tallHole.normalizedPillHeightDp!!, 0f)
+        // Reset returns both to Automático without touching other settings.
+        val reset = custom.copy(accentPalette = AccentPalette.Violet).resetPillSize()
+        assertNull(reset.pillWidthDp)
+        assertNull(reset.pillHeightDp)
+        assertFalse(reset.isPillSizeCustomized)
+        assertEquals(AccentPalette.Violet, reset.accentPalette)
     }
 }

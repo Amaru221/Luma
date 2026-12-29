@@ -54,7 +54,7 @@ internal fun BrandGlyph(
                 painter = painterResource(R.drawable.ic_brand_whatsapp),
                 contentDescription = contentDescription ?: "WhatsApp",
                 tint = Color.White,
-                modifier = Modifier.size(size * 0.76f),
+                modifier = Modifier.size(size * 0.80f),
             )
         }
     } else {

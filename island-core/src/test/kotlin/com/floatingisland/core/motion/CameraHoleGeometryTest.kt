@@ -229,4 +229,49 @@ class CameraHoleGeometryTest {
         }
         assertEquals(0f, IslandDimens.stackExtraHeight(0), 0f)
     }
+
+    @Test
+    fun `custom compact pill size is clamped to readable minimums and maximums`() {
+        val idle = IdleItem(time = "9:41", batteryPercent = 76)
+        // Auto (null) keeps the historical content/hole-aware width and height.
+        assertEquals(IslandDimens.compactWidthWithHole(idle, 22f), IslandDimens.pillWidthFor(idle, true, 22f, null), 0f)
+        assertEquals(34f, IslandDimens.pillHeightFor(true, 22f, null), 0f)
+        assertEquals(90f, IslandDimens.compactWidth(idle), 0f)
+        assertEquals(90f, IslandDimens.pillWidthFor(idle, false, 22f, null), 0f)
+        // Global minimum covers the widest hole pill (two-digit idle clock = hole + 78) and the widest
+        // natural non-hole pill (notification = 118), so a custom width never clips content.
+        assertEquals(100f, IslandDimens.pillMinWidth(true, 22f), 0f)
+        assertEquals(126f, IslandDimens.pillMinWidth(true, 48f), 0f)
+        assertEquals(118f, IslandDimens.pillMinWidth(false, 22f), 0f)
+        assertTrue(IslandDimens.pillMinWidth(true, 10f) >= IslandDimens.PILL_WIDTH_MIN_DP)
+        // Values below the minimum clamp up, above the maximum clamp down.
+        assertEquals(100f, IslandDimens.pillWidthFor(idle, true, 22f, 10f), 0f)
+        assertEquals(IslandDimens.PILL_WIDTH_MAX_DP, IslandDimens.pillWidthFor(idle, true, 22f, 999f), 0f)
+        assertEquals(220f, IslandDimens.pillWidthFor(idle, true, 22f, 220f), 0f)
+        // Every compact pill shares the same custom width (uniform look, no clipped notification/clock).
+        for (item in allItems) {
+            assertEquals(220f, IslandDimens.pillWidthFor(item, true, 22f, 220f), 0f)
+        }
+        assertEquals(118f, IslandDimens.pillWidthFor(idle, false, 22f, 40f), 0f)
+        assertEquals(200f, IslandDimens.pillWidthFor(idle, false, 22f, 200f), 0f)
+        // Custom width never exceeds the available screen width (screen - 16 dp) nor its hard maximum.
+        assertTrue(IslandDimens.pillWidthFor(idle, true, 22f, 340f, 300f) <= 284f)
+        assertEquals(284f, IslandDimens.pillWidthFor(idle, true, 22f, 340f, 300f), 0f)
+        assertTrue(IslandDimens.pillMaxWidth() == IslandDimens.PILL_WIDTH_MAX_DP)
+
+        // Height: Auto is 34 dp / hole-aware; custom clamps to [pillMinHeight, 56].
+        assertEquals(34f, IslandDimens.pillHeightFor(false, 10f, 10f), 0f)
+        assertEquals(IslandDimens.PILL_HEIGHT_MAX_DP, IslandDimens.pillHeightFor(false, 10f, 999f), 0f)
+        assertEquals(48f, IslandDimens.pillHeightFor(true, 22f, 48f), 0f)
+        // A tall hole raises the minimum height even with a smaller custom height.
+        assertEquals(38f, IslandDimens.pillMinHeight(true, 30f), 0f)
+        assertEquals(38f, IslandDimens.pillHeightFor(true, 30f, 20f), 0f)
+        assertEquals(56f, IslandDimens.pillHeightFor(true, 30f, 70f), 0f)
+        // Capsule radius is always half the height.
+        assertEquals(17f, IslandDimens.pillRadiusFor(34f), 0f)
+        assertEquals(28f, IslandDimens.pillRadiusFor(56f), 0f)
+        // Expanded card content inset follows the custom pill height (hole stays centred on the cutout).
+        assertEquals(24f, IslandDimens.cardHoleTopInset(22f, 40f), 0f)
+        assertEquals(28f, IslandDimens.cardHoleTopInset(22f, 48f), 0f)
+    }
 }

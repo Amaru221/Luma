@@ -1121,11 +1121,11 @@ class IslandOverlaySession(
                 val centerY = rect.exactCenterY()
                 val settings = graph.settings.value
                 // The capsule grows with a tall hole and stays centred on the cutout.
-                val compactHeightDp = if (settings.cameraHoleEnabled) {
-                    IslandDimens.compactHeightWithHole(settings.normalizedCameraHoleHeightDp)
-                } else {
-                    IslandDimens.COMPACT_HEIGHT
-                }
+                val compactHeightDp = IslandDimens.pillHeightFor(
+                    holeEnabled = settings.cameraHoleEnabled,
+                    holeHeightDp = settings.normalizedCameraHoleHeightDp,
+                    customHeightDp = settings.normalizedPillHeightDp,
+                )
                 return (centerY / dm.density - compactHeightDp / 2f).coerceAtLeast(2f)
             }
         }
@@ -1270,17 +1270,19 @@ class IslandOverlaySession(
                     val holeHeightDp = settings.normalizedCameraHoleHeightDp
                     val offsetXDp = settings.normalizedIslandOffsetXDp
                     val offsetYDp = settings.normalizedIslandOffsetYDp
-                    val capsuleWidthDp = if (holeEnabled) {
-                        IslandDimens.compactWidthWithHole(item, holeWidthDp)
-                    } else {
-                        IslandDimens.compactWidth(item)
-                    }
-                    val capsuleHeightDp = if (holeEnabled) {
-                        IslandDimens.compactHeightWithHole(holeHeightDp)
-                    } else {
-                        IslandDimens.COMPACT_HEIGHT
-                    }
-                    val capsuleRadiusDp = capsuleHeightDp / 2f
+                    val capsuleWidthDp = IslandDimens.pillWidthFor(
+                        item = item,
+                        holeEnabled = holeEnabled,
+                        holeWidthDp = holeWidthDp,
+                        customWidthDp = settings.normalizedPillWidthDp,
+                        screenWidthDp = config.screenWidthDp,
+                    )
+                    val capsuleHeightDp = IslandDimens.pillHeightFor(
+                        holeEnabled = holeEnabled,
+                        holeHeightDp = holeHeightDp,
+                        customHeightDp = settings.normalizedPillHeightDp,
+                    )
+                    val capsuleRadiusDp = IslandDimens.pillRadiusFor(capsuleHeightDp)
                     val glass = settings.pillStyle == PillStyle.LiquidGlass
                     val baseTopDp = if (settings.cameraHoleEnabled) {
                         config.topOffsetDp
@@ -1427,17 +1429,19 @@ class IslandOverlaySession(
         val settings = graph.settings.value
         val holeEnabled = settings.cameraHoleActive
         val holeWidthDp = settings.normalizedCameraHoleWidthDp
-        val heightDp = if (holeEnabled) {
-            IslandDimens.compactHeightWithHole(settings.normalizedCameraHoleHeightDp)
-        } else {
-            IslandDimens.COMPACT_HEIGHT
-        }
+        val heightDp = IslandDimens.pillHeightFor(
+            holeEnabled = holeEnabled,
+            holeHeightDp = settings.normalizedCameraHoleHeightDp,
+            customHeightDp = settings.normalizedPillHeightDp,
+        )
         val widthDp = when (state) {
-            is IslandState.Compact -> if (holeEnabled) {
-                IslandDimens.compactWidthWithHole(state.active, holeWidthDp)
-            } else {
-                IslandDimens.compactWidth(state.active)
-            }
+            is IslandState.Compact -> IslandDimens.pillWidthFor(
+                item = state.active,
+                holeEnabled = holeEnabled,
+                holeWidthDp = holeWidthDp,
+                customWidthDp = settings.normalizedPillWidthDp,
+                screenWidthDp = screenW / density,
+            )
             is IslandState.Alert -> if (holeEnabled) {
                 IslandDimens.alertWidthWithHole(state.alert.title, holeWidthDp, (screenW / density - 16f).coerceAtLeast(90f))
             } else {
@@ -1685,26 +1689,30 @@ class IslandOverlaySession(
         val fullscreen = mode == WindowMode.Fullscreen || mode == WindowMode.AlwaysFullscreen
         val settings = graph.settings.value
         val holeEnabled = settings.cameraHoleActive
-        val compactHeightDp = if (holeEnabled) {
-            IslandDimens.compactHeightWithHole(settings.normalizedCameraHoleHeightDp)
-        } else {
-            IslandDimens.COMPACT_HEIGHT
-        }
-        // Tight window wraps the widest compact capsule (idle clock with two-digit hour) plus a small
-        // margin; the fit only changes when the user calibrates the hole or moves the island.
-        val capsuleWidthDp = if (holeEnabled) {
-            maxOf(
-                100f,
-                IslandDimens.compactWidthWithHole(IdleItem(time = "10:05"), settings.normalizedCameraHoleWidthDp),
-            )
-        } else {
-            maxOf(100f, IslandDimens.compactWidth(IdleItem()))
-        }
+        val compactHeightDp = IslandDimens.pillHeightFor(
+            holeEnabled = holeEnabled,
+            holeHeightDp = settings.normalizedCameraHoleHeightDp,
+            customHeightDp = settings.normalizedPillHeightDp,
+        )
+        val screenW = context.resources.displayMetrics.widthPixels
+        val screenWDp = screenW / density
+        // Tight window wraps the widest compact capsule (idle clock with two-digit hour, or the custom
+        // width/height) plus a small margin; the fit only changes when the user calibrates the hole,
+        // chooses a custom pill size or moves the island.
+        val probe = IdleItem(time = "10:05")
+        val capsuleWidthDp = maxOf(
+            100f,
+            IslandDimens.pillWidthFor(
+                item = probe,
+                holeEnabled = holeEnabled,
+                holeWidthDp = settings.normalizedCameraHoleWidthDp,
+                customWidthDp = settings.normalizedPillWidthDp,
+                screenWidthDp = screenWDp,
+            ),
+        )
         val extraDp = IslandDimens.CAPSULE_WINDOW_EXTRA
         val tightWidthDp = capsuleWidthDp + 2f * extraDp
         val tightHeightDp = compactHeightDp + 2f * extraDp
-        val screenW = context.resources.displayMetrics.widthPixels
-        val screenWDp = screenW / density
         // Target top-left of the actual compact capsule on screen: top-centre + arrow displacement.
         val shellLeftDp = ((screenWDp - capsuleWidthDp) / 2f).coerceAtLeast(0f) + settings.normalizedIslandOffsetXDp
         val shellTopDp = topOffsetDp() + settings.normalizedIslandOffsetYDp

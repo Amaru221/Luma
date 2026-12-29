@@ -79,10 +79,12 @@ import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.data.animationSpeedLabel
 import com.floatingisland.app.data.cameraHoleActive
 import com.floatingisland.app.data.isDefaultPosition
+import com.floatingisland.app.data.isPillSizeCustomized
 import com.floatingisland.app.data.isSlotCustomized
 import com.floatingisland.app.data.isTickCustomized
 import com.floatingisland.app.data.nudgeIslandPosition
 import com.floatingisland.app.data.resetIslandPosition
+import com.floatingisland.app.data.resetPillSize
 import com.floatingisland.app.overlay.OverlayState
 import com.floatingisland.app.ui.island.PillStylePreview
 import com.floatingisland.core.model.IdleItem
@@ -283,6 +285,90 @@ fun IslandSettingsSheet(
                         },
                     ) {
                         Text("Restablecer hueco")
+                    }
+                }
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 8.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+
+            SettingsSection("Tamaño de la píldora")
+            run {
+                val holeW = settings.normalizedCameraHoleWidthDp
+                val holeH = settings.normalizedCameraHoleHeightDp
+                val holeOn = settings.cameraHoleEnabled
+                val minW = IslandDimens.pillMinWidth(holeOn, holeW)
+                val maxW = IslandDimens.pillMaxWidth()
+                val minH = IslandDimens.pillMinHeight(holeOn, holeH)
+                val maxH = maxOf(minH, IslandDimens.PILL_HEIGHT_MAX_DP)
+                val probe = IdleItem(time = "9:41", batteryPercent = 76)
+                val autoW = IslandDimens.pillWidthFor(probe, holeOn, holeW, null)
+                val autoH = IslandDimens.pillHeightFor(holeOn, holeH, null)
+                val customW = settings.normalizedPillWidthDp
+                val customH = settings.normalizedPillHeightDp
+                SettingsLabel(
+                    "Ancho y alto de la cápsula",
+                    "Automático se adapta al hueco y al contenido. En manual, el mínimo (${formatHoleDp(minW)} × ${formatHoleDp(minH)}) evita que se corten los textos y el máximo es ${formatHoleDp(maxW)} × ${formatHoleDp(maxH)}. Solo afecta a la píldora compacta; las tarjetas no cambian.",
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Ancho de la píldora",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = if (customW == null) "Automático · ${formatHoleDp(autoW)}" else "Manual · ${formatHoleDp(customW)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (customW == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    TextButton(
+                        onClick = { onUpdate { it.copy(pillWidthDp = null) } },
+                        enabled = customW != null,
+                    ) { Text("Automático", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) }
+                }
+                Slider(
+                    value = (customW ?: autoW.coerceIn(minW, maxW)).coerceIn(minW, maxW),
+                    onValueChange = { value -> onUpdate { it.copy(pillWidthDp = snapHalfDp(value)) } },
+                    valueRange = minW..maxW,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Alto de la píldora",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = if (customH == null) "Automático · ${formatHoleDp(autoH)}" else "Manual · ${formatHoleDp(customH)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (customH == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    TextButton(
+                        onClick = { onUpdate { it.copy(pillHeightDp = null) } },
+                        enabled = customH != null,
+                    ) { Text("Automático", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) }
+                }
+                Slider(
+                    value = (customH ?: autoH.coerceIn(minH, maxH)).coerceIn(minH, maxH),
+                    onValueChange = { value -> onUpdate { it.copy(pillHeightDp = snapHalfDp(value)) } },
+                    valueRange = minH..maxH,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (settings.isPillSizeCustomized) {
+                    TextButton(onClick = { onUpdate { it.resetPillSize() } }) {
+                        Text("Restablecer tamaño de la píldora")
                     }
                 }
             }

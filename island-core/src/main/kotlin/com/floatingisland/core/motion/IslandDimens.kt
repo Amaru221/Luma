@@ -191,6 +191,73 @@ object IslandDimens {
     /** Vertical distance from the hole-aware capsule top to the hole centre (capsule centred on the cutout). */
     fun holeCenterInCapsule(holeHeightDp: Float): Float = compactHeightWithHole(holeHeightDp) / 2f
 
+    // ------------------------------------------------------------------------------------------------
+    // Custom compact pill size (R53): Auto by default; the user can pick a uniform width/height inside
+    // safe bounds so every pill remains readable (minimums cover the widest/tallest content and the hole).
+    // ------------------------------------------------------------------------------------------------
+
+    /** Absolute minimum width for a custom compact pill (widened further by the hole / widest content). */
+    const val PILL_WIDTH_MIN_DP = 80f
+
+    /** Largest width the user can pick for the compact pill (also clamped to the screen width minus margins). */
+    const val PILL_WIDTH_MAX_DP = 340f
+
+    /** Largest height the user can pick for the compact capsule. */
+    const val PILL_HEIGHT_MAX_DP = 56f
+
+    /**
+     * Global minimum width for a custom pill: with the camera hole, the widest hole capsule (two-digit idle
+     * clock needs 10 dp extra); without it, the widest natural compact pill (notification = 118 dp) so every
+     * pill type shares the chosen width without clipping its text.
+     */
+    fun pillMinWidth(holeEnabled: Boolean, holeWidthDp: Float): Float =
+        if (holeEnabled) {
+            max(PILL_WIDTH_MIN_DP, compactWidthWithHole(IdleItem(time = "10:05"), holeWidthDp))
+        } else {
+            max(PILL_WIDTH_MIN_DP, 118f)
+        }
+
+    /** Maximum width for a custom pill on a display of [screenWidthDp] (never wider than the screen minus 8 dp/side). */
+    fun pillMaxWidth(screenWidthDp: Float = Float.MAX_VALUE): Float =
+        if (screenWidthDp == Float.MAX_VALUE) PILL_WIDTH_MAX_DP
+        else max(PILL_WIDTH_MIN_DP, min(PILL_WIDTH_MAX_DP, screenWidthDp - 16f))
+
+    /**
+     * Width of a compact pill. Auto ([customWidthDp] == null) keeps the existing content/hole-aware width;
+     * a custom width is clamped between [pillMinWidth] (and the item's own natural width, so text never
+     * clips) and [pillMaxWidth], giving all compact pills the same chosen size.
+     */
+    fun pillWidthFor(
+        item: IslandItem,
+        holeEnabled: Boolean,
+        holeWidthDp: Float,
+        customWidthDp: Float?,
+        screenWidthDp: Float = Float.MAX_VALUE,
+    ): Float {
+        val auto = if (holeEnabled) compactWidthWithHole(item, holeWidthDp) else compactWidth(item)
+        if (customWidthDp == null) return auto
+        val minWidth = max(pillMinWidth(holeEnabled, holeWidthDp), auto)
+        val maxWidth = max(minWidth, pillMaxWidth(screenWidthDp))
+        return customWidthDp.coerceIn(minWidth, maxWidth)
+    }
+
+    /** Minimum height of a compact pill: the default 34 dp / hole-aware height. */
+    fun pillMinHeight(holeEnabled: Boolean, holeHeightDp: Float): Float =
+        if (holeEnabled) compactHeightWithHole(holeHeightDp) else COMPACT_HEIGHT
+
+    /**
+     * Height of a compact pill. Auto ([customHeightDp] == null) keeps the existing 34 dp / hole-aware height;
+     * a custom height is clamped between [pillMinHeight] and [PILL_HEIGHT_MAX_DP] so content never clips.
+     */
+    fun pillHeightFor(holeEnabled: Boolean, holeHeightDp: Float, customHeightDp: Float?): Float {
+        val minHeight = pillMinHeight(holeEnabled, holeHeightDp)
+        if (customHeightDp == null) return minHeight
+        return customHeightDp.coerceIn(minHeight, max(minHeight, PILL_HEIGHT_MAX_DP))
+    }
+
+    /** Corner radius of the compact capsule: always half its height (perfect stadium/circle ends). */
+    fun pillRadiusFor(heightDp: Float): Float = heightDp / 2f
+
     /**
      * Width of the compact capsule wrapping the hole: wings + clearance + hole + clearance + wings.
      * Every item gets the same compact capsule (hole + 68 dp = 90 dp with a 22 dp hole), except the idle
@@ -230,8 +297,11 @@ object IslandDimens {
      * reaches the shell top and only its content is pushed down by this inset. 21 dp at the default
      * 22 dp hole (hole bottom 28 dp + 6 dp gap − 13 dp base card padding).
      */
-    fun cardHoleTopInset(holeHeightDp: Float): Float =
-        (holeCenterInCapsule(holeHeightDp) + clampHoleHeight(holeHeightDp) / 2f +
+    fun cardHoleTopInset(
+        holeHeightDp: Float,
+        pillHeightDp: Float = compactHeightWithHole(holeHeightDp),
+    ): Float =
+        (pillHeightDp / 2f + clampHoleHeight(holeHeightDp) / 2f +
             CAMERA_HOLE_CARD_GAP - CAMERA_HOLE_CARD_BASE_PAD)
             .coerceAtLeast(0f)
 

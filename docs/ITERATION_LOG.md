@@ -1315,3 +1315,31 @@ Wi‑Fi on, avión off).
   `glass_alert_message_whatsapp`, `pill_call_whatsapp_ringing`, `hole_pill_call_whatsapp_ringing`); 82 goldens OK.
 - **Verificación visual:** captura `C:\Users\null221\Desktop\luma_whatsapp_icon_final.png` abierta en el PC y aprobada
   por el usuario. 195 tests unitarios OK. **Sin release ni bump de versión** (a petición del usuario hasta nuevo aviso).
+- **R52b (icono definitivo):** el vector anterior con `evenOdd` se pintaba deforme en Android; sustituido
+  `ic_brand_whatsapp.xml` por un vector simple (burbuja blanca con teléfono, viewport 448×512, sin `evenOdd`) y glifo
+  al 80 % dentro del círculo verde. 7 goldens de marca WhatsApp regenerados desde emulador; 82 goldens OK y tarjeta de
+  prueba visible en el launcher.
+
+## Ronda 57 - Ronda 53: tamaño de píldora customizable (ancho y alto) con mínimos legibles (sin publicar release)
+
+- **Geometría pura (`IslandDimens`):** nuevas constantes y helpers `PILL_WIDTH_MIN_DP 80`, `PILL_WIDTH_MAX_DP 340`,
+  `PILL_HEIGHT_MAX_DP 56`, `pillMinWidth`, `pillMaxWidth(screenWidthDp)`, `pillWidthFor`, `pillMinHeight`,
+  `pillHeightFor`, `pillRadiusFor`; `cardHoleTopInset` acepta el alto real de la píldora. En Automático (`null`) el
+  resultado es idéntico al cálculo histórico (goldens existentes sin cambios). En manual el ancho es uniforme para
+  todas las píldoras compactas y se acota a `max(mínimo, ancho natural del ítem)..min(340, pantalla−16)`; el mínimo con
+  hueco activo es `anchoHueco + 68 + 10` (cubre `10:05`; 100 dp con hueco 22) y sin hueco 118 dp (notificación); el alto
+  mínimo es 34 dp o el que exija el hueco (38 dp con hueco de 30) y el máximo 56 dp; radio siempre alto/2.
+- **Datos:** `IslandSettings.pillWidthDp/pillHeightDp` (null = Automático) + `normalizedPillWidthDp`,
+  `normalizedPillHeightDp`, `isPillSizeCustomized`, `resetPillSize()`; DataStore `pill_width_dp`/`pill_height_dp`
+  (`-1` = Automático).
+- **UI (`IslandSettingsSheet`):** sección «Tamaño de la píldora» en Hueco de cámara con explicación de mínimos/máximos,
+  dos sliders (Ancho/Alto) con etiqueta `Automático · X dp` / `Manual · X dp`, botón «Automático» por slider y
+  «Restablecer tamaño de la píldora».
+- **Integración:** `IslandStage` (alto/radio/ancho, inset de tarjetas, key del `LaunchedEffect`), `IslandOverlaySession`
+  (`buildLayoutParams` ventana Tight con sonda `10:05`, `computeTouchableRect`, preview de la hoja, `computeTopOffsetDp`),
+  `LiquidGlass` `PillStylePreview` con `BoxWithConstraints` para no salirse del ancho disponible.
+- **Tests/goldens:** 68 core + 129 app = **197 unitarios OK** (clamps, mínimos/máximos, ancho uniforme, alto con hueco,
+  normalización y reseteo); **84 goldens OK** (nuevos `hole_pill_idle_custom_min` y `hole_pill_music_custom_max`).
+- **Demo en emulador API 34:** mínimo `Manual · 100 dp` / `Manual · 34 dp` y máximo `Manual · 340 dp` / `Manual · 56 dp`
+  (persistidos en DataStore); overlay en launcher mostrando la píldora Idle a ambos tamaños.
+- **Sin release ni bump de versión** (a petición del usuario).

@@ -70,6 +70,7 @@
 | R50 | **Hotfix crítico 1.3.5:** retirado el blur nativo de ventana que bloqueaba la pantalla de bloqueo en Nothing A065; protección `KeyguardManager.isLocked` → ventana fullscreen siempre NOT_TOUCHABLE con el móvil bloqueado; release 1.3.4 eliminada de GitHub y sustituida por 1.3.5 instalada en el móvil | **Hecho** (ronda 50; verificado en Nothing A065) |
 | R51 | **Hoja Ajustes a pantalla completa** (ventana MATCH_PARENT, status/nav inset, scroll alcanza Restablecer/Listo); **«Apariencia, cámara y overlay» arriba** bajo «Isla flotante activa»; **animación de entrada sin duplicar** (solo Inicio); **eliminado «Ajuste vertical (arriba)»** inútil | **Hecho** (ronda 51; 195 tests, 82 goldens; release 1.3.6) |
 | R52 | **Icono de WhatsApp circular real** (círculo verde sólido + glifo blanco) en mensajería, llamadas, píldoras, tarjetas, pulsos y filas de Inicio; 7 goldens actualizados; captura abierta en PC y aprobada | **Hecho** (ronda 52; 195 tests, 82 goldens; commit/push sin publicar release) |
+| R53 | **Tamaño de píldora customizable** (Ancho/Alto Automático o manual por slider en Ajustes → Hueco de cámara → Tamaño de la píldora), con mínimos legibles (100 dp con hueco 22 / 118 dp sin hueco; alto 34 dp o el del hueco), máximos 340 × 56 dp, radio = alto/2, tarjetas sin cambios y alertas con ancho por título; persistido (`pill_width_dp`/`pill_height_dp`), reset y preview/overlay/touch usan el nuevo tamaño | **Hecho** (ronda 53; 197 tests, 84 goldens; demo mínimo 100×34 y máximo 340×56 verificada en emulador; commit/push sin publicar release) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2871,3 +2872,32 @@ opciones de iconos para la mayoría que sea posible.»
 - [x] Animación de entrada sin duplicar (solo Inicio).
 - [x] Ajuste vertical inútil eliminado; flechas/Restablecer como control real.
 - [x] Tests, builds, release 1.3.6 y docs.
+
+## Ronda 53: tamaño de píldora customizable (ancho y alto) con mínimos legibles (cerrado, sin release)
+
+### Pedido del usuario
+> «¿Hay opción de elegir el ancho y alto total de la píldora? … Podríamos hacer que sea customizable ese ancho y alto?
+> Siempre teniendo un mínimo de ambos para que no rompa los textos o ajustando los mismos al tamaño de la píldora…»
+> «Implementémoslo cuidando al detalle que todo se vea bien… No subas nada hasta que lo probemos. Cuando lo tengas
+> vamos a hacer una demo guiada en el emulador para ver cómo se vería el mínimo y el máximo en los casos.»
+
+### Evidencia
+- `IslandDimens`: helpers `pillMinWidth/pillMaxWidth/pillWidthFor/pillMinHeight/pillHeightFor/pillRadiusFor`; en
+  Automático el resultado es idéntico al histórico; en manual el ancho es uniforme y se acota a los mínimos legibles
+  (100 dp con hueco 22 / 118 dp sin hueco) y máximos (340 dp y `pantalla − 16 dp`); alto 34 dp o el del hueco hasta 56 dp;
+  radio alto/2; `cardHoleTopInset` usa el alto real.
+- `IslandSettings` + `SettingsRepository`: `pillWidthDp`/`pillHeightDp` (DataStore `pill_width_dp`/`pill_height_dp`,
+  `-1` = Automático), normalización, `isPillSizeCustomized`, `resetPillSize()`.
+- UI en Ajustes → Hueco de cámara → «Tamaño de la píldora»: explicación de mínimos/máximos, sliders de Ancho y Alto con
+  botón «Automático» y «Restablecer tamaño de la píldora».
+- Integración en `IslandStage`, `IslandOverlaySession` (ventana Tight, zona táctil, preview, offset) y `PillStylePreview`.
+- 197 tests unitarios OK (68 core + 129 app), 84 goldens OK (2 nuevos de mínimo y máximo); `assembleDebug` OK.
+- Demo en emulador: mínimo `Manual · 100 dp` × `Manual · 34 dp`, máximo `Manual · 340 dp` × `Manual · 56 dp`, con overlay
+  visible en el launcher y claves persistidas en DataStore.
+- **Sin release ni bump de versión**; commit y push solo del código/tests/docs a petición del usuario.
+
+### Definición de Done (R53) — todas las casillas cumplidas
+- [x] Ancho y alto de la píldora configurables (Automático por defecto) con mínimos que no rompen textos.
+- [x] Persistencia, reset, preview y overlay coherentes.
+- [x] Tests unitarios y goldens; demo de mínimo y máximo verificada en emulador.
+- [x] Docs actualizadas; sin release.

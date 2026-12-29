@@ -247,9 +247,9 @@ class GoldenScreenshotTest {
         holeHeightDp: Float = 22f,
     ) = GoldenCase(
         name = name,
-        widthDp = IslandDimens.compactWidthWithHole(item, holeDp),
-        heightDp = IslandDimens.compactHeightWithHole(holeHeightDp),
-        roundedDp = IslandDimens.compactRadiusWithHole(holeHeightDp),
+        widthDp = IslandDimens.pillWidthFor(item, true, holeDp, settings.pillWidthDp, 360f),
+        heightDp = IslandDimens.pillHeightFor(true, holeHeightDp, settings.pillHeightDp),
+        roundedDp = IslandDimens.pillRadiusFor(IslandDimens.pillHeightFor(true, holeHeightDp, settings.pillHeightDp)),
         settings = settings,
         background = Color.Black,
         content = {
@@ -514,6 +514,23 @@ class GoldenScreenshotTest {
         // R45: a 30 dp hole makes the compact capsule taller (38 dp) for the idle and music pills.
         holePill("hole_pill_idle_tall_hole_30dp", IdleItem(time = "9:41", batteryPercent = 76), holeHeightDp = 30f),
         holePill("hole_pill_music_tall_hole_30dp", musicPaused, holeHeightDp = 30f),
+        // R53: custom compact pill size (R53) — readable minimum and maximum size.
+        holePill(
+            "hole_pill_idle_custom_min",
+            IdleItem(time = "9:41", batteryPercent = 76),
+            settings = defaultSettings.copy(
+                pillWidthDp = IslandDimens.pillMinWidth(true, 22f),
+                pillHeightDp = IslandDimens.pillMinHeight(true, 22f),
+            ),
+        ),
+        holePill(
+            "hole_pill_music_custom_max",
+            musicPaused,
+            settings = defaultSettings.copy(
+                pillWidthDp = IslandDimens.PILL_WIDTH_MAX_DP,
+                pillHeightDp = IslandDimens.PILL_HEIGHT_MAX_DP,
+            ),
+        ),
         // R49: Liquid Glass applied to expanded cards (translucent card artwork + glass rim over backdrop).
         // TEMP disabled glass cards
     )
