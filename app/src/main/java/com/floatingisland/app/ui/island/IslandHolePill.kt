@@ -54,6 +54,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatingisland.app.data.IconSlot
+import com.floatingisland.app.data.IdleWidgetStyle
+import com.floatingisland.app.data.hasWeatherFor
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.data.tickSlotFor
@@ -389,11 +391,26 @@ private fun HoleLeftWing(item: IslandItem) {
             iconSize = 13.dp,
         )
 
-        is IdleItem -> WingValue(
-            text = item.time,
-            color = IslandColors.TextPrimary,
-            fontSize = 12.5f,
-        )
+        is IdleItem -> {
+            val settings = LocalIslandSettings.current
+            val hasWeather = item.hasWeatherFor(settings)
+            // Weather style shows temperature on the left wing (with the battery on the right wing);
+            // without real weather data it falls back to the clock.
+            if (hasWeather && settings.idleWidget == IdleWidgetStyle.Weather) {
+                WingValue(
+                    text = "${item.temperatureC}°",
+                    color = IslandColors.TextPrimary,
+                    fontSize = 12.5f,
+                    weight = FontWeight.SemiBold,
+                )
+            } else {
+                WingValue(
+                    text = item.time,
+                    color = IslandColors.TextPrimary,
+                    fontSize = 12.5f,
+                )
+            }
+        }
     }
 }
 
@@ -518,17 +535,29 @@ private fun HoleRightWing(item: IslandItem) {
         )
 
         is IdleItem -> {
+            val settings = LocalIslandSettings.current
+            val hasWeather = item.hasWeatherFor(settings)
+            val style = settings.idleWidget
+            val weatherOnly = hasWeather && style == IdleWidgetStyle.Weather
             val battery = item.batteryPercent
-            if (battery != null) {
-                val low = battery <= 20
-                WingValue(
-                    text = "$battery%",
-                    color = if (low) IslandColors.Amber else Color.White.copy(alpha = 0.82f),
-                    fontSize = 11.5f,
-                    weight = FontWeight.SemiBold,
+            when {
+                battery != null -> {
+                    val low = battery <= 20
+                    WingValue(
+                        text = "$battery%",
+                        color = if (low) IslandColors.Amber else Color.White.copy(alpha = 0.82f),
+                        fontSize = 11.5f,
+                        weight = FontWeight.SemiBold,
+                    )
+                }
+                // Weather-only style with no battery: small condition glyph on the right wing.
+                weatherOnly -> SlotIcon(
+                    slot = IconSlot.IdleWeather,
+                    defaultTint = IslandColors.Amber,
+                    modifier = Modifier.size(14.dp),
                 )
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // Both style without battery: weather glyph + temperature as before (only with real data).
+                hasWeather && style == IdleWidgetStyle.Both -> Row(verticalAlignment = Alignment.CenterVertically) {
                     SlotIcon(
                         slot = IconSlot.IdleWeather,
                         defaultTint = IslandColors.Amber,
@@ -542,6 +571,7 @@ private fun HoleRightWing(item: IslandItem) {
                         weight = FontWeight.Medium,
                     )
                 }
+                else -> Unit
             }
         }
     }

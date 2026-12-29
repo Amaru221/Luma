@@ -105,6 +105,8 @@ import androidx.compose.ui.unit.sp
 import com.floatingisland.app.events.WeatherKit
 import com.floatingisland.app.events.WeatherTone
 import com.floatingisland.app.data.IconSlot
+import com.floatingisland.app.data.IdleWidgetStyle
+import com.floatingisland.app.data.hasWeatherFor
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.data.PillStyle
@@ -1967,11 +1969,18 @@ private fun TransferCard(item: TransferItem, callbacks: IslandCallbacks, modifie
 @Composable
 private fun IdleCard(item: IdleItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
     val glassBgAlpha = LocalCardGlassAlpha.current
-    val style = com.floatingisland.app.ui.theme.LocalIslandSettings.current.idleWidget
-    val showClock = style != com.floatingisland.app.data.IdleWidgetStyle.Weather
-    val showWeather = style != com.floatingisland.app.data.IdleWidgetStyle.Clock
-    val tone = WeatherKit.toneFor(item.condition)
-    val palette = idlePalette(tone)
+    val settings = com.floatingisland.app.ui.theme.LocalIslandSettings.current
+    val style = settings.idleWidget
+    val hasWeather = item.hasWeatherFor(settings)
+    val showWeather = hasWeather && style != IdleWidgetStyle.Clock
+    // A Weather-only card without real weather gracefully falls back to the clock.
+    val showClock = style != IdleWidgetStyle.Weather || !hasWeather
+    val tone = if (hasWeather) WeatherKit.toneFor(item.condition) else WeatherTone.Cloudy
+    val palette = if (showWeather) {
+        idlePalette(tone)
+    } else {
+        idlePalette(WeatherTone.Cloudy).copy(cloudAlpha = 0f, halo = Color.Transparent)
+    }
 
     Box(
         modifier = modifier
@@ -1986,6 +1995,7 @@ private fun IdleCard(item: IdleItem, callbacks: IslandCallbacks, modifier: Modif
                         end = Offset(w, h),
                     )
                 )
+                if (showWeather) {
                 val haloCenter = Offset(w * 0.83f, h * 0.30f)
                 if (tone == WeatherTone.Sunny || tone == WeatherTone.PartlyCloudy) {
                     // warm sun halo + disc placed below the top pills
@@ -2062,6 +2072,7 @@ private fun IdleCard(item: IdleItem, callbacks: IslandCallbacks, modifier: Modif
                         }
                     }
                     else -> Unit
+                }
                 }
                 // distant ridge silhouettes
                 val step = 2.dp.toPx()

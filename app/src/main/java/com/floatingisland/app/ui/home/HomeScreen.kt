@@ -244,7 +244,11 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                                 ),
                             )
                             Text(
-                                text = "Motor ${settings.overlayEngine.label} · se muestra sobre otras apps",
+                                text = if (overlayActive) {
+                                    "Motor ${settings.overlayEngine.label} · oculta mientras Luma está en primer plano"
+                                } else {
+                                    "Motor ${settings.overlayEngine.label} · se muestra sobre otras apps"
+                                },
                                 style = TextStyle(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 11.5.sp,
@@ -311,12 +315,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
 
             SectionTitle("Píldoras y avisos")
             Text(
-                text = "Activa solo lo que quieras ver, agrupado por su naturaleza. " +
-                    "Toca el icono redondo de cada fila para cambiar su dibujo, su color y el tic derecho " +
-                    "(dibujo, cuadro y color) de los avisos. " +
-                    "Prioridad: Llamada › Carga › Linterna › Música › Volumen › Mensajes. " +
-                    "La llamada, la carga, la linterna y la música son principales y permanecen; " +
-                    "el volumen y los mensajes son pasajeros y devuelven el turno.",
+                text = "Activa solo lo que quieras ver, agrupado por su naturaleza. Toca el icono redondo de cada fila para cambiar su dibujo, su color y el tic derecho (dibujo, cuadro y color) de los avisos. Prioridad: Llamada › Tailscale conectado › Carga › Linterna › Volumen › Música › Notificaciones › Idle. La llamada, la carga, la linterna, la música y Tailscale conectado son principales y permanecen; el volumen y las notificaciones toman el frente un momento y devuelven el turno.",
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
                 style = TextStyle(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -481,7 +480,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                 FeatureSwitchRow(
                     icon = Icons.Rounded.TurnRight,
                     title = "Navegación",
-                    subtitle = "Avisos de Google Maps, Waze y GPS con acceso directo",
+                    subtitle = "Notificaciones de Google Maps, Waze y GPS con sus acciones",
                     checked = settings.pillNavigationEnabled,
                     onCheckedChange = { value -> update { it.copy(pillNavigationEnabled = value) } },
                     settings = settings,

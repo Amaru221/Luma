@@ -5,8 +5,11 @@ import com.floatingisland.core.model.ChargingItem
 import com.floatingisland.core.model.FlashlightItem
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.MusicItem
+import com.floatingisland.core.model.NavigationItem
 import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.RecordingItem
 import com.floatingisland.core.model.TailscaleItem
+import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.VolumeItem
 import com.floatingisland.core.model.priority
 
@@ -83,6 +86,24 @@ object PresencePolicy {
         firstQueued != null -> firstQueued
         idlePillEnabled -> com.floatingisland.core.model.IdleItem()
         else -> null
+    }
+
+    /**
+     * True when [item] must take the front briefly over the active principal [active] using
+     * `FocusKeeping` (the principal stays queued and returns after the transient hold):
+     *  - the volume HUD is always shown on top of anything except an active call/navigation;
+     *  - notifications briefly replace charging/music/flashlight/connected Tailscale (and the demo
+     *    recording/timer) so the message pill is readable, while calls/navigation keep priority;
+     *  - the flashlight still takes the front over charging so its control is immediately visible.
+     */
+    fun takesFrontOverPrincipal(item: IslandItem, active: IslandItem): Boolean = when {
+        active is CallItem || active is NavigationItem -> false
+        item is VolumeItem -> true
+        item is NotificationItem -> active is ChargingItem || active is MusicItem ||
+            active is FlashlightItem || active is TailscaleItem ||
+            active is RecordingItem || active is TimerItem
+        item is FlashlightItem -> active is ChargingItem
+        else -> false
     }
 
     /** True when a [state]'s active notification equals [key] and the user is reading it expanded. */

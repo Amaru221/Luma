@@ -138,7 +138,18 @@ class GoldenScreenshotTest {
         avatarText = "C",
         unreadCount = 1,
     )
+    private val defaultSettings = IslandSettings(dynamicColor = false, autoCollapseEnabled = false)
     private val idle = IdleItem()
+    private val idleWeather = IdleItem(
+        temperatureC = 16,
+        condition = "Nublado",
+        weatherLocation = "Loja",
+        weatherSource = "Weather",
+    )
+    private val idleWeatherSettings = defaultSettings.copy(
+        pillWeatherEnabled = true,
+        idleWidget = IdleWidgetStyle.Weather,
+    )
     private val whatsappNotification = NotificationItem(
         appLabel = "WhatsApp",
         sender = "Lucía",
@@ -222,8 +233,6 @@ class GoldenScreenshotTest {
             settings = settings,
             content = { IslandCardContent(item = item, callbacks = IslandCallbacks()) },
         )
-
-    private val defaultSettings = IslandSettings(dynamicColor = false, autoCollapseEnabled = false)
 
     private fun pill(name: String, item: IslandItem, settings: IslandSettings = defaultSettings) =
         GoldenCase(
@@ -344,9 +353,13 @@ class GoldenScreenshotTest {
         card("card_navigation", NavigationItem(progress = 0.70f)),
         card(
             "card_idle_weather",
-            idle,
-            IslandSettings(dynamicColor = false, autoCollapseEnabled = false, idleWidget = IdleWidgetStyle.Weather),
+            idleWeather,
+            IslandSettings(dynamicColor = false, autoCollapseEnabled = false, idleWidget = IdleWidgetStyle.Weather, pillWeatherEnabled = true),
         ),
+        // E5: no real weather data (Weather switch off / no reading) -> honest clock-only card, neutral look.
+        card("card_idle_no_weather", idle),
+        pill("pill_idle_weather", idleWeather, idleWeatherSettings),
+        holePill("hole_pill_idle_weather_style", idleWeather, settings = idleWeatherSettings),
         holePill("hole_pill_music", musicPaused),
         holePill("hole_pill_charging", charging),
         holePill("hole_pill_notification", notification),

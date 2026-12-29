@@ -83,7 +83,7 @@ class DemoState(private val scope: CoroutineScope) {
     var notes by mutableStateOf(NotesItem())
     var navigation by mutableStateOf(NavigationItem())
     var appSearch by mutableStateOf(AppSearchItem())
-    var idle by mutableStateOf(IdleItem(batteryPercent = 76))
+    var idle by mutableStateOf(IdleItem(batteryPercent = 76, weatherSource = "Demo"))
 
     /** Demo | Lab */
     var tab by mutableStateOf(0)

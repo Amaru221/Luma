@@ -175,7 +175,9 @@ fun IslandSettingsSheet(
                             .navigationBarsPadding()
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 20.dp)
-                            .padding(bottom = 18.dp),
+                            // Reserve the band of the live camera-hole preview pill pinned at the top of
+                            // the screen so the title and close button are never covered by it.
+                            .padding(top = 28.dp, bottom = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -464,11 +466,6 @@ fun IslandSettingsSheet(
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
 
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 8.dp),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-
             SettingsSection("Comportamiento")
             SettingsSwitchRow(
                 title = "Plegar tarjetas automáticamente",
@@ -506,20 +503,8 @@ fun IslandSettingsSheet(
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
 
-            SettingsSection("Avisos")
-            SettingsSwitchRow(
-                title = "Avisos de estado del sistema",
-                subtitle = "Pulsos con icono + tic (sin texto) al cambiar Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, punto de acceso, NFC, ahorro de batería, timbre o datos móviles",
-                checked = settings.statusPulsesEnabled,
-                enabled = true,
-                onCheckedChange = { value -> onUpdate { it.copy(statusPulsesEnabled = value) } },
-            )
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 8.dp),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-
+            // System status alerts are configured in Home → Lock and screen (with the per-status switch
+            // list); not duplicated here.
             SettingsSection("Overlay (superposición)")
             SettingsLabel(
                 title = "Motor del overlay",

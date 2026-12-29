@@ -7,8 +7,11 @@ import com.floatingisland.core.model.ChargingItem
 import com.floatingisland.core.model.FlashlightItem
 import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.MusicItem
+import com.floatingisland.core.model.NavigationItem
 import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.RecordingItem
 import com.floatingisland.core.model.TailscaleItem
+import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.VolumeItem
 import com.floatingisland.core.model.priority
 import org.junit.Assert.assertEquals
@@ -126,5 +129,34 @@ class PresencePolicyTest {
 
         // Connected Tailscale is a normal principal: nothing to hand over.
         assertNull(PresencePolicy.tailscaleHandover(tailscaleOn, charging, idlePillEnabled = true, chosenByUser = false))
+    }
+
+    @Test
+    fun `notifications and the volume HUD take the front over principals but never over calls or navigation`() {
+        // R62 (E6): notifications briefly replace charging, music, flashlight and connected Tailscale.
+        assertTrue(PresencePolicy.takesFrontOverPrincipal(notification, charging))
+        assertTrue(PresencePolicy.takesFrontOverPrincipal(notification, music))
+        assertTrue(PresencePolicy.takesFrontOverPrincipal(notification, torch))
+        assertTrue(PresencePolicy.takesFrontOverPrincipal(notification, tailscaleOn))
+        assertTrue(PresencePolicy.takesFrontOverPrincipal(notification, RecordingItem(elapsedMs = 1_000)))
+        assertTrue(PresencePolicy.takesFrontOverPrincipal(notification, TimerItem(remainingMs = 1_000, totalMs = 2_000)))
+        assertFalse(PresencePolicy.takesFrontOverPrincipal(notification, call))
+        assertFalse(PresencePolicy.takesFrontOverPrincipal(notification, NavigationItem()))
+        // A notification never displaces another notification (Show keeps the newest-first rule).
+        assertFalse(PresencePolicy.takesFrontOverPrincipal(notification, notification.copy(sender = "Other")))
+
+        // The volume HUD is always visible except over calls / navigation (including over flashlight/timer).
+        assertTrue(PresencePolicy.takesFrontOverPrincipal(volume, charging))
+        assertTrue(PresencePolicy.takesFrontOverPrincipal(volume, music))
+        assertTrue(PresencePolicy.takesFrontOverPrincipal(volume, torch))
+        assertTrue(PresencePolicy.takesFrontOverPrincipal(volume, tailscaleOn))
+        assertTrue(PresencePolicy.takesFrontOverPrincipal(volume, RecordingItem(elapsedMs = 1_000)))
+        assertTrue(PresencePolicy.takesFrontOverPrincipal(volume, TimerItem(remainingMs = 1_000, totalMs = 2_000)))
+        assertFalse(PresencePolicy.takesFrontOverPrincipal(volume, call))
+        assertFalse(PresencePolicy.takesFrontOverPrincipal(volume, NavigationItem()))
+
+        // The flashlight still takes the front over charging, but not over a call.
+        assertTrue(PresencePolicy.takesFrontOverPrincipal(torch, charging))
+        assertFalse(PresencePolicy.takesFrontOverPrincipal(torch, call))
     }
 }

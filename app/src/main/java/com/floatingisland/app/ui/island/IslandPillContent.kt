@@ -78,11 +78,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatingisland.app.data.IconSlot
+import com.floatingisland.app.data.IdleWidgetStyle
+import com.floatingisland.app.data.hasWeatherFor
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.data.tickSlotFor
@@ -798,34 +801,89 @@ private fun AppSearchPill(item: AppSearchItem, modifier: Modifier) {
 
 @Composable
 private fun IdlePill(item: IdleItem, modifier: Modifier) {
+    val settings = LocalIslandSettings.current
+    val hasWeather = item.hasWeatherFor(settings)
+    val style = settings.idleWidget
+    val showWeather = hasWeather && style != IdleWidgetStyle.Clock
     PillRow(modifier, horizontalPadding = 8.dp) {
-        SlotIcon(
-            slot = IconSlot.IdleWeather,
-            defaultTint = IslandColors.Amber,
-            modifier = Modifier.size(15.dp),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = item.time,
-            style = TextStyle(
-                color = IslandColors.TextPrimary,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum",
-            ),
-            maxLines = 1,
-        )
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = "${item.temperatureC}°",
-            style = TextStyle(
-                color = Color.White.copy(alpha = 0.62f),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                fontFeatureSettings = "tnum",
-            ),
-            maxLines = 1,
-        )
+        when {
+            showWeather && style == IdleWidgetStyle.Weather -> {
+                // Weather style: weather icon + temperature + condition (never the clock).
+                SlotIcon(
+                    slot = IconSlot.IdleWeather,
+                    defaultTint = IslandColors.Amber,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "${item.temperatureC}°",
+                    style = TextStyle(
+                        color = IslandColors.TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = item.condition,
+                    style = TextStyle(
+                        color = Color.White.copy(alpha = 0.66f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            showWeather -> {
+                // Both style with real weather: clock + temperature.
+                SlotIcon(
+                    slot = IconSlot.IdleWeather,
+                    defaultTint = IslandColors.Amber,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = item.time,
+                    style = TextStyle(
+                        color = IslandColors.TextPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    maxLines = 1,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "${item.temperatureC}°",
+                    style = TextStyle(
+                        color = Color.White.copy(alpha = 0.62f),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    maxLines = 1,
+                )
+            }
+            else -> {
+                // Clock style, or no real weather data: just the time (honest, no demo weather).
+                Text(
+                    text = item.time,
+                    style = TextStyle(
+                        color = IslandColors.TextPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }
 

@@ -1111,19 +1111,21 @@ class IslandOverlaySession(
             coordinator.send(IslandIntent.Update(item))
             return
         }
-        // Appearance policy (see PresencePolicy): charging, music, flashlight and calls are principals;
-        // notifications are transient and never displace a principal — they are announced by their alert
-        // pulse and queued behind the principals, then auto-removed after NOTIFICATION_STAY_MS. Volume and
-        // flashlight hand the front to themselves even while charging (FocusKeeping keeps charging in the
-        // queue) so the HUD / torch control is immediately visible; volume returns to the principal after
-        // its hold, flashlight stays until it is turned off.
-        val chargingActive = when (state) {
-            is IslandState.Compact -> state.active is ChargingItem
-            is IslandState.Expanded -> state.active is ChargingItem
-            else -> false
+        // Appearance policy (see PresencePolicy): charging, music, flashlight, calls and connected
+        // Tailscale are principals. Notifications and the volume HUD take the front briefly over those
+        // principals (FocusKeeping keeps the principal queued so it returns after the hold); calls and
+        // navigation are never displaced. While a card is expanded only the flashlight/volume controls
+        // may swap over charging so an open card is not yanked by a notification.
+        val active = when (state) {
+            is IslandState.Compact -> state.active
+            is IslandState.Expanded -> state.active
+            else -> null
         }
-        val takesFrontOverCharging = item is VolumeItem || item is FlashlightItem
-        if (chargingActive && item !is ChargingItem && takesFrontOverCharging) {
+        val compactPreempt = state is IslandState.Compact && active != null && active.key != item.key &&
+            PresencePolicy.takesFrontOverPrincipal(item, active)
+        val expandedControlOverCharging = state is IslandState.Expanded && active is ChargingItem &&
+            (item is VolumeItem || item is FlashlightItem)
+        if (compactPreempt || expandedControlOverCharging) {
             coordinator.send(IslandIntent.FocusKeeping(item))
         } else {
             coordinator.send(IslandIntent.Show(item))

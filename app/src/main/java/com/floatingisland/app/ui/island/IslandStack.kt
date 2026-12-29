@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandPalette
+import com.floatingisland.app.data.hasWeatherFor
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.BarcodeItem
@@ -84,6 +85,7 @@ import kotlin.math.roundToInt
 
 private data class StackSummary(val icon: ImageVector, val accent: Color, val title: String, val subtitle: String)
 
+@Composable
 private fun stackSummary(item: IslandItem): StackSummary = when (item) {
     is TailscaleItem -> StackSummary(
         if (item.connected) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
@@ -147,7 +149,15 @@ private fun stackSummary(item: IslandItem): StackSummary = when (item) {
     is NavigationItem -> StackSummary(Icons.Rounded.TurnRight, IslandColors.Sky, "${item.distance} · ${item.maneuver}", item.road)
     is NotesItem -> StackSummary(Icons.Rounded.Checklist, IslandColors.Mint, item.title, "${item.doneCount}/${item.entries.size} done")
     is AppSearchItem -> StackSummary(Icons.Rounded.Search, IslandColors.Violet, "App search", "\u201C${item.query}\u201D")
-    is IdleItem -> StackSummary(Icons.Rounded.WbSunny, IslandColors.Amber, "En reposo · ${item.time}", "${item.temperatureC}° ${item.condition} · ${item.weatherLocation}")
+    is IdleItem -> {
+        val hasWeather = item.hasWeatherFor(LocalIslandSettings.current)
+        StackSummary(
+            Icons.Rounded.WbSunny,
+            IslandColors.Amber,
+            "En reposo · ${item.time}",
+            if (hasWeather) "${item.temperatureC}° ${item.condition} · ${item.weatherLocation}" else item.greeting,
+        )
+    }
 }
 
 /**
