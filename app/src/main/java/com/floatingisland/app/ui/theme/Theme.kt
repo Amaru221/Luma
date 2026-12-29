@@ -11,10 +11,13 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.floatingisland.app.FloatingIslandApp
 import com.floatingisland.app.data.AccentPalette
 import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.app.i18n.AppLanguages
+import com.floatingisland.app.i18n.LocalAppLanguage
 import kotlinx.coroutines.flow.flowOf
 
 /** Brand + island palette. Card-level colours live next to each card component. */
@@ -187,9 +190,12 @@ fun FloatingIslandTheme(content: @Composable () -> Unit) {
     val useDynamic = observed.dynamicColor && dynamicAvailable
     val scheme = if (useDynamic) dynamicDarkColorScheme(context) else buildDarkScheme(paletteFor(observed.accentPalette))
     val palette = if (useDynamic) paletteFromScheme(scheme) else paletteFor(observed.accentPalette)
+    val configuration = LocalConfiguration.current
+    val language = AppLanguages.resolve(configuration.locales[0].language)
     CompositionLocalProvider(
         LocalIslandPalette provides palette,
         LocalIslandSettings provides observed,
+        LocalAppLanguage provides language,
     ) {
         MaterialTheme(colorScheme = scheme, content = content)
     }

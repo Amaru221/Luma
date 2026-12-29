@@ -6,6 +6,7 @@ sealed interface ReleaseNoteBlock {
     data class Bullet(val text: String, val icon: String? = null, val indent: Int = 0) : ReleaseNoteBlock
     data class Numbered(val marker: String, val text: String, val icon: String? = null) : ReleaseNoteBlock
     data class Paragraph(val text: String, val icon: String? = null) : ReleaseNoteBlock
+    data class Code(val text: String) : ReleaseNoteBlock
     data object Divider : ReleaseNoteBlock
 }
 
@@ -27,9 +28,32 @@ object ReleaseNotesParser {
     fun parse(markdown: String): ReleaseNotesDocument {
         val blocks = ArrayList<ReleaseNoteBlock>()
         var inComment = false
+        var inCode = false
+        val codeLines = ArrayList<String>()
+
+        fun flushCode() {
+            if (codeLines.isNotEmpty()) {
+                blocks.add(ReleaseNoteBlock.Code(codeLines.joinToString("\n").trimEnd()))
+                codeLines.clear()
+            }
+        }
 
         for (rawLine in markdown.replace("\r\n", "\n").replace('\r', '\n').lines()) {
             val trimmed = rawLine.trim()
+            if (trimmed.startsWith("```")) {
+                if (inCode) {
+                    inCode = false
+                    flushCode()
+                } else {
+                    inCode = true
+                    codeLines.clear()
+                }
+                continue
+            }
+            if (inCode) {
+                codeLines.add(rawLine.trimEnd())
+                continue
+            }
             if (inComment) {
                 if (trimmed.contains("-->")) inComment = false
                 continue
@@ -73,6 +97,7 @@ object ReleaseNotesParser {
             val (icon, rest) = splitLeadingIcon(trimmed)
             blocks.add(ReleaseNoteBlock.Paragraph(rest, icon))
         }
+        if (inCode) flushCode()
         return ReleaseNotesDocument(blocks)
     }
 

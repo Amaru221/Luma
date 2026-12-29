@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Luma</string>
+    <string name="overlay_channel_name">Luma</string>
+    <string name="overlay_channel_description">Mantém o Luma (a ilha flutuante) ativo sobre outros aplicativos</string>
+    <string name="overlay_notification_title">O Luma está ativo</string>
+    <string name="overlay_notification_text">Toque para abrir o Luma</string>
+    <string name="accessibility_service_label">Luma (ilha flutuante)</string>
+    <string name="accessibility_service_description">Desenha a cápsula do Luma sobre outros aplicativos, incluindo a barra de status e a tela de bloqueio. O serviço não lê o conteúdo da tela; os toques fora da ilha passam para o aplicativo abaixo.</string>
+</resources>

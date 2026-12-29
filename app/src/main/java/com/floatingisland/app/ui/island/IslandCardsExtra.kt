@@ -38,7 +38,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TurnRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import com.floatingisland.app.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember

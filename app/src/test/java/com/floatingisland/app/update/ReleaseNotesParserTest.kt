@@ -43,6 +43,14 @@ class ReleaseNotesParserTest {
     }
 
     @Test
+    fun `fenced code blocks become a Code block without the fence markers`() {
+        val blocks = ReleaseNotesParser.parse("Before\n```powershell\n.\\gradlew.bat :app:assembleRelease\n```\nAfter").blocks
+        assertEquals(ReleaseNoteBlock.Paragraph("Before", null), blocks[0])
+        assertEquals(ReleaseNoteBlock.Code(".\\gradlew.bat :app:assembleRelease"), blocks[1])
+        assertEquals(ReleaseNoteBlock.Paragraph("After", null), blocks[2])
+    }
+
+    @Test
     fun `whats new gate only fires on a real upgrade and never on clean install`() {
         assertFalse(UpdateTracker.shouldShowWhatsNew(lastSeenVersionCode = 0, currentVersionCode = 14))
         assertFalse(UpdateTracker.shouldShowWhatsNew(lastSeenVersionCode = 14, currentVersionCode = 14))

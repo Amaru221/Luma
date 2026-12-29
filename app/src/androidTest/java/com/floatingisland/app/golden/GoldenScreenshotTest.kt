@@ -51,6 +51,7 @@ import com.floatingisland.app.ui.island.IslandHolePillContent
 import com.floatingisland.app.ui.island.IslandPillContent
 import com.floatingisland.app.ui.theme.IslandPalette
 import com.floatingisland.app.ui.theme.LocalIslandPalette
+import com.floatingisland.app.i18n.LocalAppLanguage
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AlertIcon
 import com.floatingisland.core.model.BarcodeItem
@@ -541,6 +542,7 @@ class GoldenScreenshotTest {
             LocalDensity provides Density(3f),
             LocalIslandSettings provides case.settings,
             LocalIslandPalette provides IslandPalette.Default,
+            LocalAppLanguage provides "es",
         ) {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 key(case.name) {

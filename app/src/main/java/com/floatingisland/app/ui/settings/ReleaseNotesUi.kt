@@ -25,7 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.floatingisland.app.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -71,6 +71,7 @@ fun ReleaseNotesView(
                 is ReleaseNoteBlock.Bullet -> NoteBullet(block, linkColor)
                 is ReleaseNoteBlock.Numbered -> NoteNumbered(block, linkColor)
                 is ReleaseNoteBlock.Paragraph -> NoteParagraph(block, linkColor)
+                is ReleaseNoteBlock.Code -> NoteCode(block)
                 ReleaseNoteBlock.Divider -> HorizontalDivider(
                     modifier = Modifier.padding(vertical = 4.dp),
                     color = MaterialTheme.colorScheme.outlineVariant,
@@ -200,6 +201,27 @@ private fun NoteParagraph(block: ReleaseNoteBlock.Paragraph, linkColor: Color) {
             style = MaterialTheme.typography.bodyMedium.copy(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 lineHeight = 20.sp,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun NoteCode(block: ReleaseNoteBlock.Code) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.06f))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+    ) {
+        Text(
+            text = block.text,
+            style = TextStyle(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.5.sp,
+                lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             ),
         )
     }
