@@ -4,13 +4,13 @@
   <h3>Un îlot dynamique, vivant et tactile pour tout Android.</h3>
 
   <p>
-    <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white">
+    <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC98?style=for-the-badge&logo=android&logoColor=white">
     <img alt="Kotlin 2.0" src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white">
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="204 tests unitaires" src="https://img.shields.io/badge/tests-204%20r%C3%A9ussis-2EA043?style=flat-square">
-    <img alt="84 goldens" src="https://img.shields.io/badge/goldens-84-2EA043?style=flat-square">
+    <img alt="236 tests unitaires" src="https://img.shields.io/badge/tests-236%20r%C3%A9ussis-2EA043?style=flat-square">
+    <img alt="98 goldens" src="https://img.shields.io/badge/goldens-98-2EA043?style=flat-square">
     <img alt="APK release 1,7 Mo" src="https://img.shields.io/badge/APK%20release-1%2C7%20Mo-7C5CFF?style=flat-square">
     <img alt="Consommation ≈ 0,10 %/h" src="https://img.shields.io/badge/consommation-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
   </p>
@@ -32,21 +32,21 @@ Développée en **Kotlin + Jetpack Compose**, avec un cœur pur (sans Android) p
 
 ---
 
-## 📥 Télécharger · Release 1.6.0
+## 📥 Télécharger · Release 1.7.0
 
 | Fichier | Ce que c'est |
 |---|---|
-| **[`releases/luma-1.6.0.apk`](releases/luma-1.6.0.apk)** | APK release **signé** (R8 + shrinkResources, 1 781 179 o ≈ 1,78 Mo), prêt pour Android 8.0+. Inclut un **Idle honnête** (météo réelle uniquement, styles de repos dans la pilule compacte, date localisée + horloge 24 h), les **correctifs de glissement/horloge Tailscale**, une **priorité notifications et volume** plus cohérente et des finitions Accueil/Réglages. |
+| **[`releases/luma-1.7.0.apk`](releases/luma-1.7.0.apk)** | APK release **signé** (R8 + shrinkResources, 1 857 527 o ~ 1,86 Mo), prêt pour Android 8.0+. Inclut un **panneau de personnalisation par pilule** avec aperçu fidèle, les messages/appels **Signal et Discord**, les pilules avec **nom/photo** du contact, le secours météo **Open-Meteo** avec avis IP/GPS et un **paysage nocturne** avec croissant de lune sur la carte météo. |
 | [`releases/RELEASE_NOTES.md`](releases/RELEASE_NOTES.md) | Notes de version en anglais, uniquement pour cette version (nouveautés, installation, permissions, signature et reproduction). C'est aussi le corps de la release GitHub. |
-| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 de l'APK et du mapping R8 compressé (`luma-1.6.0-mapping.txt.gz`). |
+| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 de l'APK et du mapping R8 compressé (`luma-1.7.0-mapping.txt.gz`). |
 | [`signing/`](signing/README.md) | Clé de distribution auto-signée (`luma-release.jks` + `keystore.properties`) pour régénérer la release avec la même signature. |
 
-SHA-256 de l'APK : `10fdfba81392d3f0b6fca703da582caea5af5c71fab64f692e88a11672e59fad`.
+SHA-256 de l'APK : `060d2d60008eedf21e16b4943d4d8833b8d2700f7468a9f0c8b358f7afc8c353`.
 
 **Mises à jour in-app :** dans Accueil → **À propos de la version**, Luma vérifie la dernière release sur [GitHub Releases](https://github.com/Amaru221/Luma/releases) et la télécharge et l'installe en un toucher (avec la permission « Installer des applis inconnues »). Pour publier une nouvelle version : incrémentez `versionCode`/`versionName`, compilez `.\gradlew.bat :app:assembleRelease`, copiez l'APK dans `releases/luma-X.Y.Z.apk` et créez la release GitHub avec le tag `vX.Y.Z` et cet APK (`gh release create vX.Y.Z releases/luma-X.Y.Z.apk --notes-file releases/RELEASE_NOTES.md`). Remplacez `RELEASE_NOTES.md` par les **notes en anglais de cette version uniquement** — ne recopiez pas les versions précédentes. Empreinte du certificat de signature (SHA-256) : `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`.
 
 ```powershell
-adb install -r releases\luma-1.6.0.apk
+adb install -r releases\luma-1.7.0.apk
 ```
 
 > **Vous venez d'un APK debug ?** La release est signée avec la clé de Luma, pas avec la clé debug : Android refuse de mettre à jour par-dessus une autre signature (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Désinstallez d'abord la version précédente (ses réglages sont perdus) et installez cet APK ; les releases suivantes avec la même clé s'installeront par-dessus.
@@ -219,7 +219,7 @@ flowchart TB
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# Tests JVM (68 du cœur + 136 de l'app = 204)
+# Tests JVM (70 du cœur + 166 de l'app = 236)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # APK debug
@@ -228,7 +228,7 @@ cd Luma
 
 # APK release minifié R8 et SIGNÉ (clé signing/luma-release.jks ; voir signing/README.md)
 ./gradlew :app:assembleRelease
-# → app/build/outputs/apk/release/app-release.apk  (~1,78 Mo, signé et installable)
+# → app/build/outputs/apk/release/app-release.apk  (~1,86 Mo, signé et installable)
 # (si signing/keystore.properties est absent, le build produit app-release-unsigned.apk non signé)
 
 # Build release-like non debuggable pour les mesures de performance
@@ -240,7 +240,7 @@ Sous Windows utilisez `.\gradlew.bat` avec les mêmes arguments. Installer et ou
 
 ```powershell
 # release empaquetée (signée) ou APK debug fraîchement compilé
-adb install -r releases\luma-1.6.0.apk
+adb install -r releases\luma-1.7.0.apk
 # adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
@@ -262,7 +262,7 @@ L'onglet **Live** permet de publier des notifications de test (réponse inline, 
 ### Tests, goldens et performance
 
 ```powershell
-# Vérifier les 84 goldens sur émulateur/appareil
+# Vérifier les 98 goldens sur émulateur/appareil
 $env:ANDROID_SERIAL = "emulator-5554"
 .\gradlew.bat :app:connectedDebugAndroidTest
 
@@ -285,13 +285,13 @@ python tools\perf_suite.py
 
 | Métrique | Résultat | Où |
 |---|---|---|
-| Tests unitaires | **204 réussis** (68 `island-core` + 136 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
-| Golden screenshots | **84** captures de référence Compose | `app/src/androidTest/assets/goldens/` |
+| Tests unitaires | **236 réussis** (70 `island-core` + 166 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Golden screenshots | **98** captures de référence Compose | `app/src/androidTest/assets/goldens/` |
 | Démarrage à froid · Nothing A065 (Android 16) | **273,7 ms** avec Baseline Profile vs 311,2 ms sans (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animation avec touchers réels · Nothing A065 | 1 153 images, **0,35 % janky**, 0 vsync manqué, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Démarrage et images · émulateur API 34 (sans GPU) | 1 354 ms de démarrage ; référence comparable entre tours | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
 | Consommation · Nothing A065 | **≈ 0,10 %/h** en moyenne (≈ 2,4 %/jour) : 0,15 %/h écran allumé, 0,04 %/h au repos ; CPU uniquement | `workflow_state.md` (R30) |
-| Taille APK | debug **~18–21 Mo** · release R8 signé **1,78 Mo** (`releases/luma-1.6.0.apk`) · benchmark **1,63 Mo** | `releases/` · `app/build/outputs/apk/` |
+| Taille APK | debug **~18–21 Mo** · release R8 signé **1,86 Mo** (`releases/luma-1.7.0.apk`) · benchmark **1,63 Mo** | `releases/` · `app/build/outputs/apk/` |
 
 Le **Baseline Profile** (93 règles de classe) est empaqueté dans `assets/dexopt/baseline.prof` avec `profileinstaller`. Le module `:benchmark` utilise le Macrobenchmark officiel (`StartupTimingMetric` et `FrameTimingMetric`). Lecture honnête des performances : avec des touchers réels l'app tient 90 Hz presque sans jank ; le scénario UiAutomator + Perfetto rapporte un overrun positif et ne tient pas 120 fps (le coût continu se concentre dans le fond d'écran animé plein écran et la waveform du Laboratoire, noté N18).
 

@@ -1558,3 +1558,22 @@ Wi‑Fi on, avión off).
   `applyToIdle`, lecturas sin flag) → **236 unitarios OK** (70 core + 166 app). **98 goldens OK** en `emulator-5554`:
   `card_idle_weather` (día) sin cambios y nuevo `card_idle_weather_night` con cielo estrellado, luna creciente, chip con
   luna y paisaje oscuro revisado visualmente. Builds debug y release OK (release R8 1 857 527 B). Sin release ni bump.
+
+
+## Ronda 71 - Release 1.7.0 (merge a main y publicación)
+
+- **Merge:** `feature/pill-customization-panel` (`dafc0e4`) integrada en `main` por fast-forward (la rama ya contenía
+  los commits de licencia de `origin/main`) y subida a `origin/main`.
+- **Versión:** `versionCode 17` / `versionName 1.7.0` en `app/build.gradle.kts`; 236 tests unitarios OK (70 core + 166
+  app), 98 goldens OK, `assembleRelease` firmado y zipaligned (certificado `78:F0:…:AE:25`).
+- **Artefactos:** `releases/luma-1.7.0.apk` (1 857 527 B, SHA-256
+  `060d2d60008eedf21e16b4943d4d8833b8d2700f7468a9f0c8b358f7afc8c353`), `releases/luma-1.7.0-mapping.txt.gz`
+  (2 656 913 B, SHA-256 `50d07c928441327d4ef5ad1436aa37a923d684fe1840a8c6b53ea62a3d697942`), `SHA256SUMS.txt` y
+  `RELEASE_NOTES.md` en inglés solo con las novedades de 1.7.0 (panel de personalización por píldora y vista previa fiel,
+  Signal/Discord mensajes y llamadas, iconos propios de marca, contacto Nombre/Foto, respaldo Open-Meteo con avisos
+  IP/GPS, tarjeta de clima nocturna con luna creciente, arreglos de Estilo y hoja de Ajustes, licencia MIT + Commons
+  Clause).
+- **READMEs:** ES/EN/FR/PT actualizados a 1.7.0 con tamaño 1,86 MB, SHA-256 nuevo, enlaces a `luma-1.7.0.apk` y
+  `luma-1.7.0-mapping.txt.gz`, contadores 236 tests / 98 goldens.
+- **Publicación:** commit de release en `main`, tag `v1.7.0` y release de GitHub `Luma 1.7.0` con el APK y el mapping
+  comprimido como assets (cuerpo = `releases/RELEASE_NOTES.md`).

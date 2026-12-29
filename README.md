@@ -4,13 +4,13 @@
   <h3>A dynamic, alive and touchable island for any Android device.</h3>
 
   <p>
-    <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white">
+    <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC98?style=for-the-badge&logo=android&logoColor=white">
     <img alt="Kotlin 2.0" src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white">
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="204 unit tests" src="https://img.shields.io/badge/tests-204%20passing-2EA043?style=flat-square">
-    <img alt="84 goldens" src="https://img.shields.io/badge/goldens-84-2EA043?style=flat-square">
+    <img alt="236 unit tests" src="https://img.shields.io/badge/tests-236%20passing-2EA043?style=flat-square">
+    <img alt="98 goldens" src="https://img.shields.io/badge/goldens-98-2EA043?style=flat-square">
     <img alt="Release APK 1.7 MB" src="https://img.shields.io/badge/release%20APK-1.7%20MB-7C5CFF?style=flat-square">
     <img alt="Consumption ≈ 0.10 %/h" src="https://img.shields.io/badge/consumption-≈%200.10%20%25%2Fh-7C5CFF?style=flat-square">
   </p>
@@ -32,21 +32,21 @@ Built with **Kotlin + Jetpack Compose**, with a pure core (no Android) for the s
 
 ---
 
-## 📥 Download · Release 1.6.0
+## 📥 Download · Release 1.7.0
 
 | File | What it is |
 |---|---|
-| **[`releases/luma-1.6.0.apk`](releases/luma-1.6.0.apk)** | **Signed** release APK (R8 + shrinkResources, 1,781,179 B ≈ 1.78 MB), ready to install on Android 8.0+. Includes an **honest Idle** (real weather only, resting styles in the compact pill, localized date + 24 h clock), **Tailscale swipe/clock fixes**, smarter **notification and volume priority**, and Home/Settings polish. |
+| **[`releases/luma-1.7.0.apk`](releases/luma-1.7.0.apk)** | **Signed** release APK (R8 + shrinkResources, 1,857,527 B ~ 1.86 MB), ready to install on Android 8.0+. Includes a **per-pill customization panel** with faithful live preview, **Signal and Discord** messages/calls, contact **name/photo** pills, **Open-Meteo** weather fallback with IP/GPS notices, and a **night weather landscape** with crescent moon. |
 | [`releases/RELEASE_NOTES.md`](releases/RELEASE_NOTES.md) | Release notes in English for this version only (highlights, install, permissions, signature and how to reproduce it). It is also the body of the GitHub release. |
-| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 of the APK and compressed R8 mapping (`luma-1.6.0-mapping.txt.gz`). |
+| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 of the APK and compressed R8 mapping (`luma-1.7.0-mapping.txt.gz`). |
 | [`signing/`](signing/README.md) | Self-signed distribution key (`luma-release.jks` + `keystore.properties`) to rebuild the release with the same signature. |
 
-APK SHA-256: `10fdfba81392d3f0b6fca703da582caea5af5c71fab64f692e88a11672e59fad`.
+APK SHA-256: `060d2d60008eedf21e16b4943d4d8833b8d2700f7468a9f0c8b358f7afc8c353`.
 
 **In-app updates:** in Home → **About version**, Luma checks the latest release on [GitHub Releases](https://github.com/Amaru221/Luma/releases) and downloads and installs it in one tap (with the “Install unknown apps” permission). To publish a new version: bump `versionCode`/`versionName`, build `.\gradlew.bat :app:assembleRelease`, copy the APK to `releases/luma-X.Y.Z.apk` and create the GitHub release with tag `vX.Y.Z` and that APK as asset (`gh release create vX.Y.Z releases/luma-X.Y.Z.apk --notes-file releases/RELEASE_NOTES.md`). Replace `RELEASE_NOTES.md` with **English notes for that version only** — do not carry over previous versions. Signing certificate (SHA-256): `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`.
 
 ```powershell
-adb install -r releases\luma-1.6.0.apk
+adb install -r releases\luma-1.7.0.apk
 ```
 
 > **Coming from a debug APK?** The release is signed with Luma's key, not the debug key: Android will not update over a different signature (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Uninstall the previous version first (its settings are lost) and install this APK; future releases with the same key will install on top.
@@ -219,7 +219,7 @@ flowchart TB
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# JVM tests (68 core + 136 app = 204)
+# JVM tests (70 core + 166 app = 236)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # Debug APK
@@ -228,7 +228,7 @@ cd Luma
 
 # R8-minified and SIGNED release APK (key in signing/luma-release.jks; see signing/README.md)
 ./gradlew :app:assembleRelease
-# → app/build/outputs/apk/release/app-release.apk  (~1.78 MB, signed and installable)
+# → app/build/outputs/apk/release/app-release.apk  (~1.86 MB, signed and installable)
 # (if signing/keystore.properties is missing, the build produces an unsigned app-release-unsigned.apk)
 
 # Non-debuggable release-like build for performance measurements
@@ -240,7 +240,7 @@ On Windows use `.\gradlew.bat` with the same arguments. Install and open:
 
 ```powershell
 # packaged (signed) release or freshly built debug APK
-adb install -r releases\luma-1.6.0.apk
+adb install -r releases\luma-1.7.0.apk
 # adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
@@ -262,7 +262,7 @@ The **Live** tab lets you post test notifications (inline reply, WhatsApp, Teleg
 ### Tests, goldens and performance
 
 ```powershell
-# Verify the 84 goldens on an emulator/device
+# Verify the 98 goldens on an emulator/device
 $env:ANDROID_SERIAL = "emulator-5554"
 .\gradlew.bat :app:connectedDebugAndroidTest
 
@@ -285,13 +285,13 @@ python tools\perf_suite.py
 
 | Metric | Result | Where |
 |---|---|---|
-| Unit tests | **204 passing** (68 `island-core` + 136 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
-| Golden screenshots | **84** Compose reference captures | `app/src/androidTest/assets/goldens/` |
+| Unit tests | **236 passing** (70 `island-core` + 166 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Golden screenshots | **98** Compose reference captures | `app/src/androidTest/assets/goldens/` |
 | Cold start · Nothing A065 (Android 16) | **273.7 ms** with Baseline Profile vs 311.2 ms without (**−12.1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animation with real touches · Nothing A065 | 1,153 frames, **0.35 % janky**, 0 missed vsyncs, **89.8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Startup and frames · API 34 emulator (no GPU) | 1,354 ms startup; comparable baseline across rounds | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
 | Consumption · Nothing A065 | **≈ 0.10 %/h** average (≈ 2.4 %/day): 0.15 %/h screen on, 0.04 %/h idle; CPU only | `workflow_state.md` (R30) |
-| APK size | debug **~18–21 MB** · signed R8 release **1.78 MB** (`releases/luma-1.6.0.apk`) · benchmark **1.63 MB** | `releases/` · `app/build/outputs/apk/` |
+| APK size | debug **~18–21 MB** · signed R8 release **1.86 MB** (`releases/luma-1.7.0.apk`) · benchmark **1.63 MB** | `releases/` · `app/build/outputs/apk/` |
 
 The **Baseline Profile** (93 class rules) is packaged in `assets/dexopt/baseline.prof` with `profileinstaller`. The `:benchmark` module uses official Macrobenchmark (`StartupTimingMetric` and `FrameTimingMetric`). Honest performance reading: with real touches the app holds 90 Hz with almost no jank; the UiAutomator + Perfetto scenario reports positive overrun and does not sustain 120 fps (the continuous cost is concentrated in the fullscreen animated wallpaper and the Lab waveform, tracked as N18).
 
