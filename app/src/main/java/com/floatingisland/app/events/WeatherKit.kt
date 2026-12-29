@@ -24,6 +24,8 @@ data class WeatherReading(
     val sourceApp: String = "",
     /** How the location was obtained for network readings: "IP" (approximate) or "GPS" (device). Empty for phone-app notifications. */
     val locationSource: String = "",
+    /** Provider day/night flag (Open-Meteo `is_day`), null when unknown. */
+    val isDay: Boolean? = null,
 )
 
 /** Visual family used by the weather card (palette + glyph) and icon choice. */
@@ -184,7 +186,23 @@ object WeatherKit {
             append(reading.sourceApp.ifBlank { reading.sourcePackage })
             if (reading.locationSource.isNotBlank()) append(" · ").append(reading.locationSource)
         },
+        isDay = reading.isDay,
     )
+
+    /**
+     * True when the Idle weather card should use its night landscape. Uses the provider's [isDay]
+     * flag when available (Open-Meteo knows the real sunrise/sunset at that location); otherwise
+     * derives it from the 24 h [timeLabel] shown by the pill: night from 19:00 to 05:59, day otherwise.
+     */
+    fun isNight(timeLabel: String, isDay: Boolean?): Boolean {
+        if (isDay != null) return !isDay
+        val parts = timeLabel.trim().split(':')
+        val hour = parts.getOrNull(0)?.toIntOrNull() ?: return false
+        val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        if (hour !in 0..23) return false
+        val minutes = hour * 60 + minute.coerceIn(0, 59)
+        return minutes < 6 * 60 || minutes >= 19 * 60
+    }
 
     /** Maps a raw condition (English or Spanish) to its visual family. */
     fun toneFor(raw: String): WeatherTone {

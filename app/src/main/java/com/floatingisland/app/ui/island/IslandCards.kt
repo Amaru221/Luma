@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
@@ -92,7 +93,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1995,10 +1998,13 @@ private fun IdleCard(item: IdleItem, callbacks: IslandCallbacks, modifier: Modif
     // A Weather-only card without real weather gracefully falls back to the clock.
     val showClock = style != IdleWidgetStyle.Weather || !hasWeather
     val tone = if (hasWeather) WeatherKit.toneFor(item.condition) else WeatherTone.Cloudy
+    // Night uses the provider's is_day flag when present (Open-Meteo) or the real 24 h clock shown by
+    // the pill; the daytime landscape and palette stay exactly as before.
+    val night = showWeather && WeatherKit.isNight(item.time, item.isDay)
     val palette = if (showWeather) {
-        idlePalette(tone)
+        idlePalette(tone, night)
     } else {
-        idlePalette(WeatherTone.Cloudy).copy(cloudAlpha = 0f, halo = Color.Transparent)
+        idlePalette(WeatherTone.Cloudy, false).copy(cloudAlpha = 0f, halo = Color.Transparent)
     }
 
     Box(
@@ -2016,7 +2022,63 @@ private fun IdleCard(item: IdleItem, callbacks: IslandCallbacks, modifier: Modif
                 )
                 if (showWeather) {
                 val haloCenter = Offset(w * 0.83f, h * 0.30f)
-                if (tone == WeatherTone.Sunny || tone == WeatherTone.PartlyCloudy) {
+                if (night) {
+                    // Nocturnal landscape: moon glow, crescent moon, horizon mist and a quiet star field.
+                    val moonCenter = Offset(w * 0.82f, h * 0.29f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                palette.halo.copy(alpha = 0.44f),
+                                palette.halo.copy(alpha = 0.10f),
+                                Color.Transparent,
+                            ),
+                            center = moonCenter,
+                            radius = w * 0.46f,
+                        ),
+                        radius = w * 0.46f,
+                        center = moonCenter,
+                    )
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, palette.halo.copy(alpha = 0.10f), Color.Transparent),
+                            startY = h * 0.46f,
+                            endY = h * 0.86f,
+                        ),
+                        topLeft = Offset(0f, h * 0.46f),
+                        size = Size(w, h * 0.40f),
+                    )
+                    // Deterministic stars (no per-frame randomness; goldens stay stable).
+                    for (i in 0 until 30) {
+                        val sx = w * (((i * 37 + 13) % 97) / 100f)
+                        val sy = h * (0.06f + ((i * 53 + 7) % 61) / 100f * 0.66f)
+                        val dx = sx - moonCenter.x
+                        val dy = sy - moonCenter.y
+                        if (dx * dx + dy * dy < (w * 0.17f) * (w * 0.17f)) continue
+                        val radius = (0.55f + (i % 4) * 0.28f).dp.toPx()
+                        val alpha = 0.24f + (i % 5) * 0.10f
+                        val starColor = if (i % 6 == 0) palette.halo.copy(alpha = alpha) else Color.White.copy(alpha = alpha)
+                        drawCircle(starColor, radius = radius, center = Offset(sx, sy))
+                        if (i % 9 == 0) {
+                            val arm = radius * 3.2f
+                            val glint = starColor.copy(alpha = alpha * 0.7f)
+                            drawLine(glint, Offset(sx - arm, sy), Offset(sx + arm, sy), 0.8.dp.toPx(), StrokeCap.Round)
+                            drawLine(glint, Offset(sx, sy - arm), Offset(sx, sy + arm), 0.8.dp.toPx(), StrokeCap.Round)
+                        }
+                    }
+                    // Crescent moon: outer disc minus an offset disc.
+                    val moonR = 18.dp.toPx()
+                    val outer = Path().apply {
+                        addOval(Rect(moonCenter.x - moonR, moonCenter.y - moonR, moonCenter.x + moonR, moonCenter.y + moonR))
+                    }
+                    val biteCx = moonCenter.x - 8.dp.toPx()
+                    val biteCy = moonCenter.y - 5.dp.toPx()
+                    val biteR = 16.dp.toPx()
+                    val bite = Path().apply {
+                        addOval(Rect(biteCx - biteR, biteCy - biteR, biteCx + biteR, biteCy + biteR))
+                    }
+                    val crescent = Path().apply { op(outer, bite, PathOperation.Difference) }
+                    drawPath(crescent, color = palette.halo.copy(alpha = 0.96f))
+                } else if (tone == WeatherTone.Sunny || tone == WeatherTone.PartlyCloudy) {
                     // warm sun halo + disc placed below the top pills
                     drawCircle(
                         brush = Brush.radialGradient(
@@ -2111,11 +2173,11 @@ private fun IdleCard(item: IdleItem, callbacks: IslandCallbacks, modifier: Modif
                 }
                 drawPath(
                     path = ridge(h * 0.80f, 14.dp.toPx(), w * 0.36f, 0.8f),
-                    color = Color(0xFF0D1233).copy(alpha = 0.50f),
+                    color = if (night) Color(0xFF050A1C).copy(alpha = 0.80f) else Color(0xFF0D1233).copy(alpha = 0.50f),
                 )
                 drawPath(
                     path = ridge(h * 0.91f, 10.dp.toPx(), w * 0.26f, 2.1f),
-                    color = Color(0xFF080B24).copy(alpha = 0.72f),
+                    color = if (night) Color(0xFF02050E).copy(alpha = 0.94f) else Color(0xFF080B24).copy(alpha = 0.72f),
                 )
             }
             .padding(start = 20.dp, end = 20.dp, top = 18.dp + LocalCardTopInset.current, bottom = 18.dp)
@@ -2127,7 +2189,7 @@ private fun IdleCard(item: IdleItem, callbacks: IslandCallbacks, modifier: Modif
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 if (showWeather) {
-                    WeatherChip(item = item, tone = tone, showOpenHint = showClock, onClick = callbacks.onOpenWeather)
+                    WeatherChip(item = item, tone = tone, night = night, showOpenHint = showClock, onClick = callbacks.onOpenWeather)
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
@@ -2236,8 +2298,8 @@ private fun IdleCard(item: IdleItem, callbacks: IslandCallbacks, modifier: Modif
 }
 
 @Composable
-private fun WeatherChip(item: IdleItem, tone: WeatherTone, showOpenHint: Boolean, onClick: () -> Unit) {
-    val palette = idlePalette(tone)
+private fun WeatherChip(item: IdleItem, tone: WeatherTone, night: Boolean, showOpenHint: Boolean, onClick: () -> Unit) {
+    val palette = idlePalette(tone, night)
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -2251,7 +2313,7 @@ private fun WeatherChip(item: IdleItem, tone: WeatherTone, showOpenHint: Boolean
         // picking any option in the "Clima en reposo" slot forces that glyph everywhere.
         if (LocalIslandSettings.current.iconChoices[IconSlot.IdleWeather] == null) {
             Icon(
-                imageVector = weatherIcon(tone),
+                imageVector = weatherIcon(tone, night),
                 contentDescription = null,
                 tint = palette.glyphTint,
                 modifier = Modifier.size(14.dp),
@@ -2335,7 +2397,55 @@ private data class IdlePalette(
     val cloudAlpha: Float,
 )
 
-private fun idlePalette(tone: WeatherTone): IdlePalette = when (tone) {
+private fun idlePalette(tone: WeatherTone, night: Boolean = false): IdlePalette {
+    if (night) {
+        // Deep-blue night sky, pale moonlight halo and cooler, darker atmospheric tones per condition.
+        return when (tone) {
+            WeatherTone.Sunny -> IdlePalette(
+                gradient = listOf(Color(0xFF050817), Color(0xFF0B1430), Color(0xFF14274D), Color(0xFF243C66)),
+                halo = Color(0xFFE9EFFF),
+                glyphTint = Color(0xFFDCE6FF),
+                cloudAlpha = 0f,
+            )
+            WeatherTone.PartlyCloudy -> IdlePalette(
+                gradient = listOf(Color(0xFF060A1C), Color(0xFF0E1834), Color(0xFF192B52), Color(0xFF31496F)),
+                halo = Color(0xFFDCE7FF),
+                glyphTint = Color(0xFFD3DFFF),
+                cloudAlpha = 0.10f,
+            )
+            WeatherTone.Cloudy -> IdlePalette(
+                gradient = listOf(Color(0xFF080D1B), Color(0xFF121D31), Color(0xFF1E2D47), Color(0xFF32445D)),
+                halo = Color(0xFFBFD1EC),
+                glyphTint = Color(0xFFC9D8F0),
+                cloudAlpha = 0.14f,
+            )
+            WeatherTone.Rain -> IdlePalette(
+                gradient = listOf(Color(0xFF040812), Color(0xFF0A1526), Color(0xFF12263B), Color(0xFF1E3A53)),
+                halo = Color(0xFF8FB8E2),
+                glyphTint = Color(0xFFA7D2FF),
+                cloudAlpha = 0.16f,
+            )
+            WeatherTone.Storm -> IdlePalette(
+                gradient = listOf(Color(0xFF080515), Color(0xFF160F2A), Color(0xFF261B44), Color(0xFF3A2B5C)),
+                halo = Color(0xFFB8A7FF),
+                glyphTint = Color(0xFFC7B8FF),
+                cloudAlpha = 0.14f,
+            )
+            WeatherTone.Snow -> IdlePalette(
+                gradient = listOf(Color(0xFF07101F), Color(0xFF132642), Color(0xFF254062), Color(0xFF426285)),
+                halo = Color(0xFFE2EDFF),
+                glyphTint = Color(0xFFE8F2FF),
+                cloudAlpha = 0.16f,
+            )
+            WeatherTone.Fog -> IdlePalette(
+                gradient = listOf(Color(0xFF0B1019), Color(0xFF182231), Color(0xFF283444), Color(0xFF415064)),
+                halo = Color(0xFFC2D0E2),
+                glyphTint = Color(0xFFD3DFEE),
+                cloudAlpha = 0.10f,
+            )
+        }
+    }
+    return when (tone) {
     WeatherTone.Sunny -> IdlePalette(
         gradient = listOf(Color(0xFF1B2566), Color(0xFF3A3185), Color(0xFF7C4A80), Color(0xFFD27A6D)),
         halo = Color(0xFFFFE7C2),
@@ -2378,9 +2488,21 @@ private fun idlePalette(tone: WeatherTone): IdlePalette = when (tone) {
         glyphTint = Color(0xFFDCE4EE),
         cloudAlpha = 0.16f,
     )
+    }
 }
 
-private fun weatherIcon(tone: WeatherTone): ImageVector = when (tone) {
+private fun weatherIcon(tone: WeatherTone, night: Boolean = false): ImageVector = if (night) {
+    // Night: the sun becomes a crescent moon; partly cloudy shows the moon with a cloud.
+    when (tone) {
+        WeatherTone.Sunny -> Icons.Rounded.DarkMode
+        WeatherTone.PartlyCloudy -> Icons.Rounded.NightsStay
+        WeatherTone.Cloudy -> Icons.Rounded.Cloud
+        WeatherTone.Rain -> Icons.Rounded.Grain
+        WeatherTone.Storm -> Icons.Rounded.Thunderstorm
+        WeatherTone.Snow -> Icons.Rounded.AcUnit
+        WeatherTone.Fog -> Icons.Rounded.Dehaze
+    }
+} else when (tone) {
     WeatherTone.Sunny -> Icons.Rounded.WbSunny
     WeatherTone.PartlyCloudy, WeatherTone.Cloudy -> Icons.Rounded.Cloud
     WeatherTone.Rain -> Icons.Rounded.Grain

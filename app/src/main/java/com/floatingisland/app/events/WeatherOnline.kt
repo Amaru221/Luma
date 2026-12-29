@@ -67,7 +67,7 @@ object WeatherOnline {
         val lat = String.format(Locale.US, "%.4f", latitude)
         val lon = String.format(Locale.US, "%.4f", longitude)
         return "$FORECAST_URL?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m" +
+            "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,uv_index_max" +
             "&timezone=auto&forecast_days=1&wind_speed_unit=kmh&temperature_unit=celsius"
     }
@@ -121,6 +121,12 @@ object WeatherOnline {
             return array.optDouble(0, Double.NaN).takeIf { !it.isNaN() }
         }
         val code = current.optInt("weather_code", 0)
+        val isDayRaw = current.optInt("is_day", -1)
+        val isDay = when (isDayRaw) {
+            1 -> true
+            0 -> false
+            else -> null
+        }
         val feels = current.optDouble("apparent_temperature", Double.NaN).takeIf { !it.isNaN() }?.roundToInt()
         val humidity = current.optDouble("relative_humidity_2m", Double.NaN)
             .takeIf { !it.isNaN() }?.roundToInt()?.coerceIn(0, 100)
@@ -141,6 +147,7 @@ object WeatherOnline {
             sourcePackage = SOURCE_PACKAGE,
             sourceApp = APP_NAME,
             locationSource = method,
+            isDay = isDay,
         )
     }
 

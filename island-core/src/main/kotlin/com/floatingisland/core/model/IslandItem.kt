@@ -234,6 +234,11 @@ data class IdleItem(
     val uvLabel: String? = "Moderado",
     /** App label that supplied the weather (e.g. "Weather"), null = built-in demo data. */
     val weatherSource: String? = null,
+    /**
+     * Day/night flag from the weather provider (Open-Meteo `is_day`). Null when the source does not
+     * report it (phone weather notifications, Demo); the card then derives night from [time].
+     */
+    val isDay: Boolean? = null,
 ) : IslandItem {
     override val kind: IslandKind get() = IslandKind.Idle
 }

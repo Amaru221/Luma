@@ -58,6 +58,7 @@ class WeatherSource(private val context: Context) {
         reading.uvIndex,
         reading.sourceApp,
         reading.locationSource,
+        reading.isDay,
     ).joinToString("|")
 
     /** Feeds one raw notification (including ongoing/group-summary weather notifications). */

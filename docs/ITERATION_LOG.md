@@ -1537,3 +1537,24 @@ Wi‑Fi on, avión off).
   «Signal» en la fila de Signal; Live publicó «Prueba de mensaje de Discord» y «Prueba de llamada de Signal» y mostró
   «Publicado: Alex» y «Llamada entrante de voz · Emma». También quedaron notificaciones de prueba en la sombra del
   teléfono (se pueden descartar). Release R8 1 857 527 B. Sin release ni bump de versión.
+
+
+## Ronda 70 - Tarjeta del clima: paisaje nocturno, luna y hora correcta
+
+- **Día/noche fiable:** `WeatherReading` e `IdleItem` llevan `isDay: Boolean?`. Open-Meteo añade `is_day` a `current` y se
+  parsea (0/1) en `WeatherOnline.parseForecast`; `WeatherKit.applyToIdle` lo copia a la tarjeta y `WeatherSource` lo
+  incluye en la firma para que un cambio día→noche actualice la tarjeta aunque la temperatura no cambie. Las notificaciones
+  de la app del tiempo no traen el flag: `WeatherKit.isNight(timeLabel, isDay)` usa el flag del proveedor si existe
+  (amanecer/atardecer reales de Open-Meteo) o, si no, la hora 24 h de la píldora: noche de 19:00 a 05:59, día de 6:00 a
+  18:59; etiquetas inválidas caen a día sin romper nada.
+- **Diseño nocturno (`IslandCards.IdleCard`):** paletas nocturnas propias por condición (azul profundo/índigo, halos de luna
+  pálidos, nubes tenues), halo de luna, **luna creciente** (diferencia de dos óvalos), bruma de horizonte, 30 estrellas
+  deterministas con algunos destellos en cruz y cordilleras más oscuras. El sendero diurno (sol, halo cálido, nubes, lluvia,
+  nieve, niebla, cordilleras y paletas) queda exactamente igual: todos los goldens diurnos siguen pasando sin cambios.
+- **Chip de acceso a la app del tiempo:** de noche el icono de condición cambia a **luna** (`DarkMode`) para despejado y
+  `NightsStay` (luna + nube) para parcialmente nublado; nublado/lluvia/tormenta/nieve/niebla conservan su glifo con el tinte
+  nocturno. Si el usuario eligió un icono personalizado para «Clima en reposo», se respeta.
+- **Pruebas:** `IdleDayNightTest` (límites 19:00/05:59/6:00/18:59, prioridad de `is_day`, URL con `is_day`, parseo 0/1,
+  `applyToIdle`, lecturas sin flag) → **236 unitarios OK** (70 core + 166 app). **98 goldens OK** en `emulator-5554`:
+  `card_idle_weather` (día) sin cambios y nuevo `card_idle_weather_night` con cielo estrellado, luna creciente, chip con
+  luna y paisaje oscuro revisado visualmente. Builds debug y release OK (release R8 1 857 527 B). Sin release ni bump.

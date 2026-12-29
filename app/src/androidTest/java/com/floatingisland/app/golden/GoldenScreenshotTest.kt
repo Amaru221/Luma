@@ -184,6 +184,23 @@ class GoldenScreenshotTest {
         pillWeatherEnabled = true,
         idleWidget = IdleWidgetStyle.Weather,
     )
+    private val idleWeatherNight = IdleItem(
+        time = "22:30",
+        date = "Mar, 29 dic",
+        temperatureC = 13,
+        condition = "Despejado",
+        weatherLocation = "Loja",
+        greeting = "Buenas noches",
+        feelsLikeC = 12,
+        highC = 18,
+        lowC = 6,
+        humidityPercent = 68,
+        windKmh = 9,
+        uvIndex = 0,
+        uvLabel = "Bajo",
+        weatherSource = "Open-Meteo · GPS",
+        isDay = false,
+    )
     private val whatsappNotification = NotificationItem(
         appLabel = "WhatsApp",
         sender = "Lucía",
@@ -454,6 +471,8 @@ class GoldenScreenshotTest {
             idleWeather,
             IslandSettings(dynamicColor = false, autoCollapseEnabled = false, idleWidget = IdleWidgetStyle.Weather, pillWeatherEnabled = true),
         ),
+        // Night weather card: nocturnal landscape + crescent moon instead of the daytime sun/mountains.
+        card("card_idle_weather_night", idleWeatherNight, idleWeatherSettings),
         // E5: no real weather data (Weather switch off / no reading) -> honest clock-only card, neutral look.
         card("card_idle_no_weather", idle),
         pill("pill_idle_weather", idleWeather, idleWeatherSettings),
