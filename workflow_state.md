@@ -71,6 +71,7 @@
 | R51 | **Hoja Ajustes a pantalla completa** (ventana MATCH_PARENT, status/nav inset, scroll alcanza Restablecer/Listo); **«Apariencia, cámara y overlay» arriba** bajo «Isla flotante activa»; **animación de entrada sin duplicar** (solo Inicio); **eliminado «Ajuste vertical (arriba)»** inútil | **Hecho** (ronda 51; 195 tests, 82 goldens; release 1.3.6) |
 | R52 | **Icono de WhatsApp circular real** (círculo verde sólido + glifo blanco) en mensajería, llamadas, píldoras, tarjetas, pulsos y filas de Inicio; 7 goldens actualizados; captura abierta en PC y aprobada | **Hecho** (ronda 52; 195 tests, 82 goldens; commit/push sin publicar release) |
 | R53 | **Tamaño de píldora customizable** (Ancho/Alto Automático o manual por slider en Ajustes → Hueco de cámara → Tamaño de la píldora), con mínimos legibles (100 dp con hueco 22 / 118 dp sin hueco; alto 34 dp o el del hueco), máximos 340 × 56 dp, radio = alto/2, tarjetas sin cambios y alertas con ancho por título; persistido (`pill_width_dp`/`pill_height_dp`), reset y preview/overlay/touch usan el nuevo tamaño | **Hecho** (ronda 53; 197 tests, 84 goldens; demo mínimo 100×34 y máximo 340×56 verificada en emulador; commit/push sin publicar release) |
+| R54 | **Pantalla de bloqueo:** la píldora «Locked» se muestra una sola vez al bloquear (no se repite al encender la pantalla estando bloqueado); «Unlocked» una sola vez al desbloquear (gate `LockPulseGate` + guardas contra USER_PRESENT/lecturas transitorias del keyguard); con el móvil bloqueado la píldora es `FLAG_NOT_TOUCHABLE`/región táctil vacía y los gestos se ignoran (no abre tarjetas) y cualquier tarjeta abierta se colapsa al bloquear | **Hecho** (ronda 54; 201 tests, 84 goldens; verificado en emulador con ciclos bloquear/encender/desbloquear; sin release) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2901,3 +2902,35 @@ opciones de iconos para la mayoría que sea posible.»
 - [x] Persistencia, reset, preview y overlay coherentes.
 - [x] Tests unitarios y goldens; demo de mínimo y máximo verificada en emulador.
 - [x] Docs actualizadas; sin release.
+
+## Ronda 54: pulso de bloqueo único y píldora no interactiva en la pantalla de bloqueo (cerrado, sin release)
+
+### Pedido del usuario
+> «Pantalla de bloqueo: cuando bloqueamos el teléfono sale bien la píldora de bloqueo. Cada vez que encendemos la
+> pantalla pero sigue bloqueada la píldora de bloqueo se muestra cada vez. Debe mostrarse solo una vez cuando se
+> bloquea, y en su defecto cuando se desbloquea. También, cuando la pantalla de bloqueo está activada, nos permite
+> pulsar la píldora y abrir las tarjetas. Si la pantalla está bloqueada no nos permitirá abrir la píldora.»
+
+### Evidencia
+- Nuevo `LockPulseGate` puro: emite «Locked» solo en la transición a bloqueado y «Unlocked» solo en la transición a
+  desbloqueado; `onKeyguardDismissed` ignora USER_PRESENT/lecturas de accesibilidad si el keyguard sigue bloqueado
+  (o la pantalla está apagada), evitando pulsos falsos al encender estando bloqueado.
+- `lockReceiver`: SCREEN_OFF → pulso bloqueado una vez; SCREEN_ON estando bloqueado solo resincroniza el estado táctil
+  (sin repetir pulso); USER_PRESENT/keyguard dismissal → pulso desbloqueado una vez.
+- Bloqueo táctil: `syncCompactTouchability` añade/quita `FLAG_NOT_TOUCHABLE` a la ventana compacta según keyguard (la
+  píldora se sigue viendo, pero los toques pasan a la pantalla de bloqueo); `computeTouchableRect` devuelve región vacía
+  con keyguard; `onIntent` ignora gestos con keyguard bloqueado (defensa extra); si había una tarjeta Expandida al
+  bloquear se envía `Collapse` y la ventana principal nunca es `Touchable` con keyguard.
+- `IslandAccessibilityService`: callbacks de transición de keyguard (`onKeyguardLocked`/`onKeyguardDismissed`) y semilla
+  del estado inicial para no repetir pulso al reconectar.
+- Tests: 4 nuevos `LockPulseGateTest` → **68 core + 133 app = 201 unitarios OK**; **84 goldens OK**.
+- Verificado en emulador API 34: bloquear → 1 `pulseLock locked=true` + `compact pill touchable=false`; encender
+  estando bloqueado → sin pulso extra y tap en la píldora ignorado; desbloquear → 1 `pulseLock locked=false` y
+  `touchable=true`; después el tap abre la tarjeta con normalidad; bloquear con tarjeta abierta la colapsa.
+- **Sin release ni bump de versión**; cambios locales pendientes de commit a petición del usuario.
+
+### Definición de Done (R54) — todas las casillas cumplidas
+- [x] Pulso «Locked» una sola vez al bloquear; no se repite al encender la pantalla bloqueada.
+- [x] Pulso «Unlocked» una sola vez al desbloquear.
+- [x] Con pantalla bloqueada la píldora no recibe toques ni abre tarjetas; al desbloquear vuelve a ser interactiva.
+- [x] Tests unitarios y goldens; verificado en emulador; docs actualizadas; sin release.

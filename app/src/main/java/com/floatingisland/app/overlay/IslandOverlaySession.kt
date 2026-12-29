@@ -10,6 +10,7 @@ import android.graphics.Rect
 import android.graphics.Region
 import android.os.BatteryManager
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
@@ -201,17 +202,22 @@ class IslandOverlaySession(
         }
     }
 
-    /** Lockscreen pulses: "Locked" when the phone is locked / woken still locked, "Unlocked" on user present. */
+    /**
+     * Lockscreen pulses: "Locked" once when the phone is locked (never replayed when the screen is woken
+     * while still locked), "Unlocked" once when the keyguard is dismissed / user present.
+     */
     private var lockReceiverRegistered = false
     private val lockReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
-            if (!graph.settings.value.lockPillsEnabled) return
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> pulseLock(locked = true)
-                Intent.ACTION_USER_PRESENT -> pulseUnlock()
+                Intent.ACTION_SCREEN_OFF -> onKeyguardLocked("screen_off")
+                Intent.ACTION_USER_PRESENT -> onKeyguardDismissed("user_present")
                 Intent.ACTION_SCREEN_ON -> {
-                    val km = ctx?.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-                    if (km?.isKeyguardLocked == true) pulseLock(locked = true)
+                    // Waking while still locked: the "Locked" pulse was already shown when the phone got
+                    // locked (gate dedupes it). Just resync the touch-through state in case the keyguard
+                    // changed while the screen was off. Waking unlocked (no secure keyguard) resyncs too.
+                    Log.i(TAG, "screen_on keyguardLocked=${isKeyguardLockedNow()}")
+                    if (isKeyguardLockedNow()) onKeyguardLocked("screen_on") else refreshVisibility()
                 }
             }
         }
@@ -219,35 +225,66 @@ class IslandOverlaySession(
 
     /** Monotonic serial so every lock / unlock pulse is a fresh alert (timer + animations replay). */
     private var lockPulseSerial = 0L
-    /** Dedupe: the accessibility service and USER_PRESENT can both report the same unlock. */
-    private var lastUnlockPulseAt = 0L
+    /** Emits each lock/unlock transition once (SCREEN_OFF/SCREEN_ON, keyguard callback, USER_PRESENT). */
+    private val lockPulseGate = LockPulseGate()
     /** Short window after a keyguard dismissal during which the island stays attached despite the system UI. */
     private var unlockBypassUntil = 0L
 
+    private fun isKeyguardLockedNow(): Boolean = runCatching {
+        (context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
+    }.getOrDefault(false)
+
+    private fun isInteractiveNow(): Boolean = runCatching {
+        (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive == true
+    }.getOrDefault(true)
+
     /**
-     * Called by [IslandAccessibilityService] the instant the keyguard stops being locked. USER_PRESENT is
-     * broadcast only after the unlock animation finishes (several accessibility window updates later, when
-     * the keyguard window is still listed and would hide the island), so firing the pulse here keeps the
-     * "Unlocked" animation continuous; the later USER_PRESENT broadcast is deduplicated.
+     * Called by [IslandAccessibilityService] when the keyguard starts showing (and on screen off): emits
+     * the "Locked" pulse only once per lock, collapses any expanded card and makes the island
+     * touch-through so the lock screen stays fully usable (pressing the pill cannot open cards).
      */
-    fun onKeyguardDismissed() {
-        if (!started || !graph.settings.value.lockPillsEnabled) return
-        val now = SystemClock.uptimeMillis()
-        unlockBypassUntil = now + 800L
-        pulseUnlock(now)
+    fun onKeyguardLocked(source: String = "keyguard") {
+        if (!started) return
+        val emit = lockPulseGate.onLocked()
+        Log.i(TAG, "keyguard locked source=$source emit=$emit keyguardLocked=${isKeyguardLockedNow()}")
+        if (emit && graph.settings.value.lockPillsEnabled) {
+            pulseLock(locked = true)
+        }
+        if (coordinator.state.value is IslandState.Expanded) {
+            coordinator.send(IslandIntent.Collapse)
+        }
+        refreshVisibility()
     }
 
-    private fun pulseUnlock(now: Long = SystemClock.uptimeMillis()) {
-        if (lastUnlockPulseAt != 0L && now - lastUnlockPulseAt < UNLOCK_PULSE_DEDUPE_MS) return
-        lastUnlockPulseAt = now
-        pulseLock(locked = false)
+    /**
+     * Called by [IslandAccessibilityService] the instant the keyguard stops being locked, and by
+     * USER_PRESENT. USER_PRESENT is broadcast only after the unlock animation finishes (several
+     * accessibility window updates later, when the keyguard window is still listed and would hide the
+     * island), so firing the pulse on the keyguard dismissal keeps the "Unlocked" animation continuous;
+     * the later USER_PRESENT is deduplicated by the gate. Also re-enables touch on the pill.
+     */
+    fun onKeyguardDismissed(source: String = "keyguard") {
+        if (!started) return
+        // Waking the screen can deliver a spurious USER_PRESENT or a transient "keyguard not showing"
+        // reading while the phone is still locked. Never announce "Unlocked" while the keyguard is
+        // actually locked (or, for accessibility callbacks, while the screen is off).
+        if (isKeyguardLockedNow() || (source == "accessibility" && !isInteractiveNow())) {
+            Log.i(TAG, "ignore unlock ($source): keyguard still locked or screen off")
+            return
+        }
+        val emit = lockPulseGate.onUnlocked()
+        Log.i(TAG, "keyguard dismissed source=$source emit=$emit keyguardLocked=${isKeyguardLockedNow()}")
+        if (graph.settings.value.lockPillsEnabled) {
+            unlockBypassUntil = SystemClock.uptimeMillis() + 800L
+            if (emit) pulseLock(locked = false)
+        }
+        refreshVisibility()
     }
 
     /**
      * Lock/unlock pulses are status pulses: no text — the animated padlock on the left wing and the
      * animated tick on the right wing (icon + tick, one on each side of the hole). Each emission carries
-     * a serial: waking still locked re-sends "Locked" and dismissing the keyguard sends "Unlocked" with
-     * the padlock opening (the reverse closing animation) — both get their full hold and fresh animation.
+     * a serial so its hold timer and animations always replay fresh.
      */
     private fun pulseLock(locked: Boolean) {
         Log.i(TAG, "pulseLock locked=$locked")
@@ -432,6 +469,7 @@ class IslandOverlaySession(
     fun start() {
         if (started) return
         started = true
+        lockPulseGate.reset()
 
         applySettings(graph.settings.value)
         scope.launch { graph.settings.collect { settings -> applySettings(settings) } }
@@ -442,6 +480,12 @@ class IslandOverlaySession(
 
         scope.launch {
             coordinator.state.collect { state ->
+                // Locked screen: an expanded card must never stay on the lock screen (e.g. the phone is
+                // locked while a card was open, or a gesture raced the keyguard). Collapse it back.
+                if (state is IslandState.Expanded && isKeyguardLockedNow()) {
+                    Log.i(TAG, "keyguard locked with expanded card -> collapse")
+                    coordinator.send(IslandIntent.Collapse)
+                }
                 // Light structural log (only when stage content/queue changes, not on payload ticks) so the
                 // real overlay behaviour can be verified from adb/logcat without guessing from pixels.
                 fun labelOf(item: IslandItem): String =
@@ -1151,21 +1195,27 @@ class IslandOverlaySession(
                             controller = controller,
                             screenWidthDp = config.screenWidthDp,
                             onIntent = { intent ->
-                                // Remember where the user was when a pill-browsing gesture starts, so the
-                                // state collector can tell a deliberate swipe to Tailscale Off from an
-                                // automatic hand-over. Gestures that cannot change the front are ignored.
-                                if (intent is IslandIntent.Cycle) {
-                                    val st = coordinator.state.value
-                                    if (st is IslandState.Compact && st.queue.isNotEmpty()) {
-                                        userPillNavigationFromKey = st.active.key
+                                // While the lock screen is showing, the island is display-only: taps,
+                                // swipes, long-presses and card actions must not open/expand anything.
+                                if (isKeyguardLockedNow()) {
+                                    Log.i(TAG, "gesture ignored while keyguard locked: $intent")
+                                } else {
+                                    // Remember where the user was when a pill-browsing gesture starts, so the
+                                    // state collector can tell a deliberate swipe to Tailscale Off from an
+                                    // automatic hand-over. Gestures that cannot change the front are ignored.
+                                    if (intent is IslandIntent.Cycle) {
+                                        val st = coordinator.state.value
+                                        if (st is IslandState.Compact && st.queue.isNotEmpty()) {
+                                            userPillNavigationFromKey = st.active.key
+                                        }
+                                    } else if (intent is IslandIntent.PromoteQueued) {
+                                        val st = coordinator.state.value
+                                        if (st is IslandState.Expanded) {
+                                            userPillNavigationFromKey = st.active.key
+                                        }
                                     }
-                                } else if (intent is IslandIntent.PromoteQueued) {
-                                    val st = coordinator.state.value
-                                    if (st is IslandState.Expanded) {
-                                        userPillNavigationFromKey = st.active.key
-                                    }
+                                    coordinator.send(intent)
                                 }
-                                coordinator.send(intent)
                             },
                             modifier = Modifier.fillMaxSize(),
                             topMarginDp = if (compactStage) {
@@ -1424,6 +1474,8 @@ class IslandOverlaySession(
         val screenW = dm.widthPixels
         val screenH = dm.heightPixels
         if (isEffectivelyHidden() || state is IslandState.Hidden) return Rect()
+        // Lock screen: touch-through, never capture touches over the pill or the keyguard.
+        if (isKeyguardLockedNow()) return Rect()
         if (state is IslandState.Expanded || state is IslandState.Dismissing) return Rect(0, 0, screenW, screenH)
 
         val settings = graph.settings.value
@@ -1488,11 +1540,13 @@ class IslandOverlaySession(
             detachMainWindow()
             return
         }
-        // Never capture the whole screen while the keyguard/lock screen is showing: an expanded card
-        // window stays pass-through so unlocking gestures, PIN pad and fingerprint always receive touches.
-        val keyguardLocked = runCatching {
-            (context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
-        }.getOrDefault(false)
+        // Never capture touches while the keyguard/lock screen is showing: the compact pill window is made
+        // FLAG_NOT_TOUCHABLE (taps pass through to the lock screen and cannot expand the pill) and an
+        // expanded card window stays pass-through so unlocking gestures, PIN pad and fingerprint always
+        // receive touches.
+        val keyguardLocked = isKeyguardLockedNow()
+        if (compactParams == null) compactParams = buildLayoutParams(WindowMode.Tight)
+        syncCompactTouchability(keyguardLocked)
         // z-order: the compact window is attached first (below) and the main fullscreen window after (above).
         ensureCompactAttached()
         if (state is IslandState.Compact) {
@@ -1510,6 +1564,31 @@ class IslandOverlaySession(
             // Keep the compact window attached (its composition stays alive) but invisible: the main window
             // above covers the whole screen while expanded / alert / morphing.
             compactView?.let { if (it.visibility != View.INVISIBLE) it.visibility = View.INVISIBLE }
+        }
+    }
+
+    /**
+     * While the keyguard is locked the compact pill stays visible (so lock/unlock pulses and status pills
+     * still render) but is FLAG_NOT_TOUCHABLE: taps go straight to the lock screen and can never expand a
+     * card. As soon as the keyguard is dismissed the flag is removed and the pill becomes interactive again.
+     */
+    private fun syncCompactTouchability(keyguardLocked: Boolean) {
+        val current = compactParams ?: return
+        val hasNotTouchable = (current.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0
+        if (hasNotTouchable == keyguardLocked) return
+        val next = WindowManager.LayoutParams().apply { copyFrom(current) }
+        next.flags = if (keyguardLocked) {
+            next.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        } else {
+            next.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        }
+        compactParams = next
+        if (compactAttached) {
+            compactView?.let { view ->
+                runCatching { windowManager.updateViewLayout(view, next) }
+                    .onSuccess { Log.i(TAG, "compact pill touchable=${!keyguardLocked}") }
+                    .onFailure { Log.w(TAG, "updateViewLayout (compact lock flag) failed", it) }
+            }
         }
     }
 
@@ -1913,8 +1992,5 @@ class IslandOverlaySession(
         // HUD hold intentionally outlasts it: the island's volume pill becomes visible once the system
         // panel fades and stays long enough to read/tap.
         private const val VOLUME_HUD_HOLD_MS = 4_200L
-
-        /** Window in which a second "unlock" report (keyguard callback + USER_PRESENT) is ignored. */
-        private const val UNLOCK_PULSE_DEDUPE_MS = 1_500L
     }
 }

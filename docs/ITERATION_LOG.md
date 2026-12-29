@@ -1343,3 +1343,24 @@ Wi‑Fi on, avión off).
 - **Demo en emulador API 34:** mínimo `Manual · 100 dp` / `Manual · 34 dp` y máximo `Manual · 340 dp` / `Manual · 56 dp`
   (persistidos en DataStore); overlay en launcher mostrando la píldora Idle a ambos tamaños.
 - **Sin release ni bump de versión** (a petición del usuario).
+
+## Ronda 58 - Ronda 54: pulso de bloqueo único y píldora pasiva en la pantalla de bloqueo (sin publicar release)
+
+- **`LockPulseGate` (nuevo, puro):** deduplica los pulsos de estado; `onLocked()` solo devuelve true en la transición a
+  bloqueado y `onUnlocked()` solo en la transición a desbloqueado. `IslandOverlaySession.start()` lo reinicia.
+- **Pulsos:** SCREEN_OFF → «Locked» una vez; SCREEN_ON estando bloqueado → no repite pulso (solo resincroniza el estado
+  táctil); SCREEN_ON desbloqueado → resincroniza; USER_PRESENT/descartar keyguard → «Unlocked» una vez. Guarda en
+  `onKeyguardDismissed`: si `isKeyguardLocked` sigue true o la pantalla no es interactiva (accesibilidad), se ignora
+  USER_PRESENT/lectura transitoria (evita el pulso de desbloqueo falso al encender estando bloqueado).
+- **Pantalla bloqueada no interactiva:** `syncCompactTouchability` añade/quita `FLAG_NOT_TOUCHABLE` a la ventana
+  compacta según keyguard (la píldora se ve, pero los toques van a la pantalla de bloqueo); `computeTouchableRect`
+  devuelve `Rect()` con keyguard; `onIntent` ignora cualquier gesto con keyguard bloqueado; el colector de estado
+  colapsa una tarjeta `Expanded` si el keyguard está bloqueado; `applyOverlayWindows` mantiene la principal en
+  `Passthrough`. `IslandAccessibilityService` notifica las transiciones de keyguard y siembra `lastKeyguardShowing` al
+  conectar.
+- **Tests:** `LockPulseGateTest` (4 tests) → **68 core + 133 app = 201 unitarios OK**; **84 goldens OK**
+  (`connectedDebugAndroidTest`).
+- **Emulador API 34:** ciclos bloquear → encender estando bloqueado → tap en píldora → desbloquear → tap; se verificó
+  1 solo `pulseLock locked=true` por bloqueo, `compact pill touchable=false`, tap ignorado, 1 solo `pulseLock
+  locked=false` al desbloquear, `touchable=true` y tarjeta abriéndose de nuevo; bloquear con tarjeta abierta la colapsa.
+- **Sin release ni bump de versión**; cambios pendientes de commit.

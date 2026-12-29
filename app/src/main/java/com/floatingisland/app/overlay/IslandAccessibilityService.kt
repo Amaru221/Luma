@@ -59,6 +59,11 @@ class IslandAccessibilityService : AccessibilityService() {
         )
         session = current
         OverlayState.setAccessibilityRunning(true)
+        // Seed the keyguard observation so the initial window reading does not replay a "Locked" pulse
+        // just because the service (re)bound while the lock screen was already showing.
+        lastKeyguardShowing = runCatching {
+            (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
+        }.getOrDefault(false)
         current.start()
         scope.launch {
             OverlayState.accessibilityOverlayEnabled.collect { current.refreshVisibility() }
@@ -144,7 +149,11 @@ class IslandAccessibilityService : AccessibilityService() {
         // transition (USER_PRESENT arrives later, after the keyguard window has animated away).
         if (lastKeyguardShowing && !keyguardShowing) {
             Log.i(TAG, "keyguard dismissed -> unlock pulse")
-            session?.onKeyguardDismissed()
+            session?.onKeyguardDismissed("accessibility")
+        } else if (!lastKeyguardShowing && keyguardShowing) {
+            // Keyguard appeared: "Locked" pulse once and make the island touch-through on the lock screen.
+            // (The session gates duplicates with SCREEN_OFF/SCREEN_ON.)
+            session?.onKeyguardLocked("accessibility")
         }
         lastKeyguardShowing = keyguardShowing
         var next = SystemUiRules.classify(mapped, screenW, screenH, keyguardShowing)
