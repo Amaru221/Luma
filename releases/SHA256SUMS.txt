@@ -1,2 +1,2 @@
-3133c9cadf2f4802e70dbe4bba7cf6e3e34694bebd61036db00deefbf15c3511  luma-1.4.0.apk
-356160b7f262c232373007bcffbb81e1a5da09eaf8e7d5bce14fa59c2f51b4e9  luma-1.4.0-mapping.txt.gz
+a0525d14aa9ae34d9d3ab895b61b750db7e711b971cd827ea91f0b5d89d0897b  luma-1.5.0.apk
+1694a19158e2cb74cdb254ab7730ca8aa71b1a22e3458083edfd97b5a89e84cd  luma-1.5.0-mapping.txt.gz

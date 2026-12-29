@@ -32,21 +32,21 @@ Built with **Kotlin + Jetpack Compose**, with a pure core (no Android) for the s
 
 ---
 
-## 📥 Download · Release 1.4.0
+## 📥 Download · Release 1.5.0
 
 | File | What it is |
 |---|---|
-| **[`releases/luma-1.4.0.apk`](releases/luma-1.4.0.apk)** | **Signed** release APK (R8 + shrinkResources, 1,701,851 B ≈ 1.70 MB), ready to install on Android 8.0+. Includes the **new update experience** (redesigned update dialog with structured notes and post-update “What's new” modal), **customizable pill size**, the **circular WhatsApp icon** and the **lock-screen fixes**. |
+| **[`releases/luma-1.5.0.apk`](releases/luma-1.5.0.apk)** | **Signed** release APK (R8 + shrinkResources, 1,780,491 B ≈ 1.78 MB), ready to install on Android 8.0+. Includes **full ES / EN / FR / PT localization** with automatic system language detection and English fallback, plus proper Markdown code blocks in release notes. |
 | [`releases/RELEASE_NOTES.md`](releases/RELEASE_NOTES.md) | Release notes in English for this version only (highlights, install, permissions, signature and how to reproduce it). It is also the body of the GitHub release. |
-| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 of the APK and compressed R8 mapping (`luma-1.4.0-mapping.txt.gz`). |
+| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 of the APK and compressed R8 mapping (`luma-1.5.0-mapping.txt.gz`). |
 | [`signing/`](signing/README.md) | Self-signed distribution key (`luma-release.jks` + `keystore.properties`) to rebuild the release with the same signature. |
 
-APK SHA-256: `3133c9cadf2f4802e70dbe4bba7cf6e3e34694bebd61036db00deefbf15c3511`.
+APK SHA-256: `a0525d14aa9ae34d9d3ab895b61b750db7e711b971cd827ea91f0b5d89d0897b`.
 
 **In-app updates:** in Home → **About version**, Luma checks the latest release on [GitHub Releases](https://github.com/Amaru221/Luma/releases) and downloads and installs it in one tap (with the “Install unknown apps” permission). To publish a new version: bump `versionCode`/`versionName`, build `.\gradlew.bat :app:assembleRelease`, copy the APK to `releases/luma-X.Y.Z.apk` and create the GitHub release with tag `vX.Y.Z` and that APK as asset (`gh release create vX.Y.Z releases/luma-X.Y.Z.apk --notes-file releases/RELEASE_NOTES.md`). Replace `RELEASE_NOTES.md` with **English notes for that version only** — do not carry over previous versions. Signing certificate (SHA-256): `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`.
 
 ```powershell
-adb install -r releases\luma-1.4.0.apk
+adb install -r releases\luma-1.5.0.apk
 ```
 
 > **Coming from a debug APK?** The release is signed with Luma's key, not the debug key: Android will not update over a different signature (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Uninstall the previous version first (its settings are lost) and install this APK; future releases with the same key will install on top.
@@ -228,7 +228,7 @@ cd Luma
 
 # R8-minified and SIGNED release APK (key in signing/luma-release.jks; see signing/README.md)
 ./gradlew :app:assembleRelease
-# → app/build/outputs/apk/release/app-release.apk  (~1.70 MB, signed and installable)
+# → app/build/outputs/apk/release/app-release.apk  (~1.78 MB, signed and installable)
 # (if signing/keystore.properties is missing, the build produces an unsigned app-release-unsigned.apk)
 
 # Non-debuggable release-like build for performance measurements
@@ -240,7 +240,7 @@ On Windows use `.\gradlew.bat` with the same arguments. Install and open:
 
 ```powershell
 # packaged (signed) release or freshly built debug APK
-adb install -r releases\luma-1.4.0.apk
+adb install -r releases\luma-1.5.0.apk
 # adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
@@ -291,7 +291,7 @@ python tools\perf_suite.py
 | Animation with real touches · Nothing A065 | 1,153 frames, **0.35 % janky**, 0 missed vsyncs, **89.8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Startup and frames · API 34 emulator (no GPU) | 1,354 ms startup; comparable baseline across rounds | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
 | Consumption · Nothing A065 | **≈ 0.10 %/h** average (≈ 2.4 %/day): 0.15 %/h screen on, 0.04 %/h idle; CPU only | `workflow_state.md` (R30) |
-| APK size | debug **~18–21 MB** · signed R8 release **1.70 MB** (`releases/luma-1.4.0.apk`) · benchmark **1.63 MB** | `releases/` · `app/build/outputs/apk/` |
+| APK size | debug **~18–21 MB** · signed R8 release **1.78 MB** (`releases/luma-1.5.0.apk`) · benchmark **1.63 MB** | `releases/` · `app/build/outputs/apk/` |
 
 The **Baseline Profile** (93 class rules) is packaged in `assets/dexopt/baseline.prof` with `profileinstaller`. The `:benchmark` module uses official Macrobenchmark (`StartupTimingMetric` and `FrameTimingMetric`). Honest performance reading: with real touches the app holds 90 Hz with almost no jank; the UiAutomator + Perfetto scenario reports positive overrun and does not sustain 120 fps (the continuous cost is concentrated in the fullscreen animated wallpaper and the Lab waveform, tracked as N18).
 
