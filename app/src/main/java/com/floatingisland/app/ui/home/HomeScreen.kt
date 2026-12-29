@@ -98,6 +98,7 @@ import com.floatingisland.app.events.label
 import com.floatingisland.app.events.tickSlot
 import com.floatingisland.app.overlay.OverlayState
 import com.floatingisland.app.ui.island.EntranceEffectPreview
+import com.floatingisland.app.ui.island.BrandGlyph
 import com.floatingisland.app.ui.island.brandDrawable
 import com.floatingisland.app.ui.island.brandTint
 import com.floatingisland.app.ui.island.PillStylePreview
@@ -1025,7 +1026,15 @@ private fun EditableIconBubble(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (brand != null) {
+        if (brand == ChatBrand.WhatsApp) {
+            // Solid circular WhatsApp app icon (green circle + white glyph) framed by the row bubble.
+            BrandGlyph(
+                brand = brand,
+                size = 24.dp,
+                tint = tint,
+                contentDescription = null,
+            )
+        } else if (brand != null) {
             Icon(
                 painter = painterResource(brandDrawable(brand)),
                 contentDescription = null,
@@ -1085,6 +1094,8 @@ private fun FeatureSwitchRow(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val bubbleContainer = when {
+        // The WhatsApp circular icon already paints its own filled circle.
+        showBrand && brand == ChatBrand.WhatsApp -> Color.Transparent
         custom != null -> custom.copy(alpha = if (checked) 0.20f else 0.10f)
         checked -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
         else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.07f)

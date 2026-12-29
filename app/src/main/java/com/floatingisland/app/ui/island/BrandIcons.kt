@@ -29,9 +29,48 @@ internal fun brandDrawable(brand: ChatBrand): Int = when (brand) {
 }
 
 /**
- * Real WhatsApp / Telegram brand glyphs (24×24 vector paths, Simple Icons) used by call pills in place of
- * the old "WA" / "TG" tags. Phone calls keep their text tag; VoIP origins show their logo so the app is
- * recognised at a glance (e.g. the video-camera bubble on the left wing + WhatsApp logo on the right wing).
+ * Brand icon rendered like the real app icon:
+ *  - WhatsApp: a solid brand-coloured circle with the white WhatsApp speech-bubble/phone glyph inside
+ *    (circular, high contrast, crisp even at 16–24 dp) instead of a thin tinted outline on a soft bubble.
+ *  - Telegram: the filled circular Telegram glyph (paper plane cut-out) tinted with the brand blue.
+ */
+@Composable
+internal fun BrandGlyph(
+    brand: ChatBrand,
+    modifier: Modifier = Modifier,
+    size: Dp = 16.dp,
+    tint: Color = brandTint(brand),
+    contentDescription: String? = null,
+) {
+    if (brand == ChatBrand.WhatsApp) {
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(tint),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_brand_whatsapp),
+                contentDescription = contentDescription ?: "WhatsApp",
+                tint = Color.White,
+                modifier = Modifier.size(size * 0.76f),
+            )
+        }
+    } else {
+        Icon(
+            painter = painterResource(R.drawable.ic_brand_telegram),
+            contentDescription = contentDescription ?: "Telegram",
+            tint = tint,
+            modifier = modifier.size(size),
+        )
+    }
+}
+
+/**
+ * Real WhatsApp / Telegram brand glyphs used by call pills. Phone calls keep their text tag; VoIP
+ * origins show their logo so the app is recognised at a glance (e.g. the video-camera bubble on the
+ * left wing + WhatsApp / Telegram logo on the right wing).
  */
 @Composable
 internal fun CallOriginBrandIcon(
@@ -39,28 +78,23 @@ internal fun CallOriginBrandIcon(
     modifier: Modifier = Modifier,
     size: Dp = 16.dp,
 ) {
-    val res = when (origin) {
-        CallOrigin.WhatsApp -> R.drawable.ic_brand_whatsapp
-        CallOrigin.Telegram -> R.drawable.ic_brand_telegram
+    val brand = when (origin) {
+        CallOrigin.WhatsApp -> ChatBrand.WhatsApp
+        CallOrigin.Telegram -> ChatBrand.Telegram
         CallOrigin.Phone -> return
     }
-    // Brand colours slightly brightened so they read well on the pure-black capsule.
-    val tint = when (origin) {
-        CallOrigin.WhatsApp -> Color(0xFF3EDC7A)
-        CallOrigin.Telegram -> Color(0xFF3BB4F0)
-        CallOrigin.Phone -> Color.Unspecified
-    }
-    Icon(
-        painter = painterResource(res),
+    BrandGlyph(
+        brand = brand,
+        modifier = modifier,
+        size = size,
+        tint = if (brand == ChatBrand.WhatsApp) Color(0xFF3EDC7A) else Color(0xFF3BB4F0),
         contentDescription = origin.label,
-        tint = tint,
-        modifier = modifier.size(size),
     )
 }
 
 /**
- * Brand glyph inside a tinted circular bubble — the default avatar of WhatsApp / Telegram message pills
- * and notification cards, so the app is identified without reading the label.
+ * Brand glyph as the default avatar of WhatsApp / Telegram message pills and notification cards.
+ * WhatsApp paints its circular app icon; Telegram keeps the soft brand-tinted bubble around its glyph.
  */
 @Composable
 internal fun BrandAvatarBubble(
@@ -68,6 +102,10 @@ internal fun BrandAvatarBubble(
     modifier: Modifier = Modifier,
     size: Dp = 22.dp,
 ) {
+    if (brand == ChatBrand.WhatsApp) {
+        BrandGlyph(brand = brand, modifier = modifier, size = size)
+        return
+    }
     val tint = brandTint(brand)
     Box(
         modifier = modifier
@@ -78,17 +116,14 @@ internal fun BrandAvatarBubble(
     ) {
         Icon(
             painter = painterResource(brandDrawable(brand)),
-            contentDescription = when (brand) {
-                ChatBrand.WhatsApp -> "WhatsApp"
-                ChatBrand.Telegram -> "Telegram"
-            },
+            contentDescription = "Telegram",
             tint = tint,
             modifier = Modifier.size(size * 0.68f),
         )
     }
 }
 
-/** Brand glyph inside an alert/status icon bubble with the given tint and container colour. */
+/** Brand glyph inside an alert/status icon bubble with the given tint (WhatsApp = solid circular icon). */
 @Composable
 internal fun BrandGlyphBubble(
     brand: ChatBrand,
@@ -97,6 +132,10 @@ internal fun BrandGlyphBubble(
     modifier: Modifier = Modifier,
     size: Dp = 22.dp,
 ) {
+    if (brand == ChatBrand.WhatsApp) {
+        BrandGlyph(brand = brand, modifier = modifier, size = size, tint = tint)
+        return
+    }
     Box(
         modifier = modifier
             .size(size)

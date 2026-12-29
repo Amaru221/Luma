@@ -1303,3 +1303,15 @@ Wi‑Fi on, avión off).
   `e24ae1a728363cb4759dfd7fd3f52048b671ad64544ef3e402fdf6c8292700e3`), mapping gz `33cc8a4e…8ea777`, notas, README y
   `workflow_state.md`; publicada como `v1.3.6`. El Nothing A065 no estaba conectado al publicar esta ronda (se instalará
   en cuanto vuelva a conectarse).
+
+## Ronda 56 - Ronda 52: icono de WhatsApp circular tipo app (sin publicar release)
+
+- **BrandIcons.kt:** nuevo `BrandGlyph(brand, size, tint)`: WhatsApp pinta un **círculo verde sólido con el glifo
+  blanco** de WhatsApp dentro (nítido a 16–40 dp, como el icono real de la app); Telegram se mantiene igual. Usado en
+  `BrandAvatarBubble` (píldora/tarjeta/pulso de mensaje), `BrandGlyphBubble` (pulso), `CallOriginBrandIcon` (llamadas) y
+  `HomeScreen` (fila Mensajes/Llamadas de WhatsApp con contenedor transparente para no duplicar círculo).
+- **Goldens:** 7 goldens de marca WhatsApp re-grabados en emulador (`pill_notification_whatsapp`,
+  `hole_pill_notification_whatsapp`, `hole_alert_message_whatsapp`, `hole_alert_whatsapp_custom_tick`,
+  `glass_alert_message_whatsapp`, `pill_call_whatsapp_ringing`, `hole_pill_call_whatsapp_ringing`); 82 goldens OK.
+- **Verificación visual:** captura `C:\Users\null221\Desktop\luma_whatsapp_icon_final.png` abierta en el PC y aprobada
+  por el usuario. 195 tests unitarios OK. **Sin release ni bump de versión** (a petición del usuario hasta nuevo aviso).
