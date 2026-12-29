@@ -515,4 +515,44 @@ class IslandReducerTest {
         val promoted = reduce(queued, IslandIntent.FocusKeeping(tailscaleOn))
         assertEquals(IslandState.Compact(tailscaleOn), promoted)
     }
+
+    @Test
+    fun `R56 cycle with includeIdle rotates Tailscale On, charging and the real Idle snapshot`() {
+        val tailscaleOn = TailscaleItem(connected = true)
+        val liveIdle = IdleItem(time = "13:20", batteryPercent = 47)
+        val state = reduce(
+            IslandState.Hidden,
+            IslandIntent.Focus(liveIdle),
+            IslandIntent.Show(tailscaleOn),
+            IslandIntent.Show(charging),
+        )
+        // Tailscale On is active, charging queued, Idle is not queued (the resting fallback is implicit).
+        assertEquals(IslandState.Compact(tailscaleOn, listOf(charging)), state)
+        val toCharging = reduce(state, IslandIntent.Cycle(SwipeDirection.Next, includeIdle = true, idleItem = liveIdle))
+        assertEquals(IslandState.Compact(charging, listOf(liveIdle, tailscaleOn)), toCharging)
+        val toIdle = reduce(toCharging, IslandIntent.Cycle(SwipeDirection.Next, includeIdle = true, idleItem = liveIdle))
+        assertEquals(IslandState.Compact(liveIdle, listOf(tailscaleOn, charging)), toIdle)
+        val backToTailscale = reduce(toIdle, IslandIntent.Cycle(SwipeDirection.Next, includeIdle = true, idleItem = liveIdle))
+        assertEquals(IslandState.Compact(tailscaleOn, listOf(charging, liveIdle)), backToTailscale)
+        // Previous from Tailscale On lands straight on the clock.
+        val previous = reduce(state, IslandIntent.Cycle(SwipeDirection.Previous, includeIdle = true, idleItem = liveIdle))
+        assertEquals(IslandState.Compact(liveIdle, listOf(tailscaleOn, charging)), previous)
+    }
+
+    @Test
+    fun `R56 cycle without includeIdle keeps the old behaviour and includeIdle never duplicates Idle`() {
+        val tailscaleOn = TailscaleItem(connected = true)
+        val state = reduce(IslandState.Hidden, IslandIntent.Focus(IdleItem(time = "13:20")), IslandIntent.Show(tailscaleOn))
+        // Single active item, Idle excluded by default -> no-op (legacy behaviour).
+        assertEquals(state, reduce(state, IslandIntent.Cycle(SwipeDirection.Next)))
+        // includeIdle with Idle already in the queue does not add a second Idle entry.
+        val queuedIdle = IslandState.Compact(tailscaleOn, listOf(IdleItem(time = "13:20"), charging))
+        val cycled = reduce(
+            queuedIdle,
+            IslandIntent.Cycle(SwipeDirection.Next, includeIdle = true, idleItem = IdleItem(time = "13:21")),
+        )
+        assertEquals(IslandState.Compact(IdleItem(time = "13:20"), listOf(charging, tailscaleOn)), cycled)
+        val cycledCompact = cycled as IslandState.Compact
+        assertEquals(1, (listOf(cycledCompact.active) + cycledCompact.queue).count { it is IdleItem })
+    }
 }

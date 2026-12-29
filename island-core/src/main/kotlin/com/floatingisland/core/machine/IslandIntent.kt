@@ -1,5 +1,6 @@
 package com.floatingisland.core.machine
 
+import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.IslandItem
 
@@ -38,7 +39,16 @@ sealed interface IslandIntent {
     data object Collapse : IslandIntent
     data object SwipeUpDismiss : IslandIntent
     data object DismissActive : IslandIntent
-    data class Cycle(val direction: SwipeDirection) : IslandIntent
+    /**
+     * Lateral swipe between the compact pills. When [includeIdle] is true the resting Idle pill takes
+     * part in the rotation (using [idleItem] as its live payload) even though it is not queued, so the
+     * clock is always one swipe away while the Idle pill is enabled.
+     */
+    data class Cycle(
+        val direction: SwipeDirection,
+        val includeIdle: Boolean = false,
+        val idleItem: IdleItem? = null,
+    ) : IslandIntent
     data object LongPress : IslandIntent
     data object Hide : IslandIntent
     /**

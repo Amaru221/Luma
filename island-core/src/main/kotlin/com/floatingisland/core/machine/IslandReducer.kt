@@ -26,7 +26,7 @@ object IslandReducer {
         IslandIntent.Collapse -> collapse(state)
         IslandIntent.SwipeUpDismiss -> swipeUpDismiss(state)
         IslandIntent.DismissActive -> dismissActive(state)
-        is IslandIntent.Cycle -> cycle(state, intent.direction)
+        is IslandIntent.Cycle -> cycle(state, intent.direction, intent.includeIdle, intent.idleItem)
         IslandIntent.LongPress -> state
         IslandIntent.Hide -> hide(state)
         is IslandIntent.Timeout -> timeout(state, intent.kind)
@@ -230,9 +230,17 @@ object IslandReducer {
         else -> state
     }
 
-    private fun cycle(state: IslandState, direction: SwipeDirection): IslandState {
+    private fun cycle(
+        state: IslandState,
+        direction: SwipeDirection,
+        includeIdle: Boolean = false,
+        idleItem: IdleItem? = null,
+    ): IslandState {
         if (state !is IslandState.Compact) return state
-        val all = listOf(state.active) + state.queue
+        val base = listOf(state.active) + state.queue
+        // R56: while the resting pill is enabled, Idle joins the lateral rotation even when it is not
+        // queued (e.g. Tailscale connected / charging active), so the clock is always reachable by swiping.
+        val all = if (includeIdle && base.none { it is IdleItem }) base + (idleItem ?: IdleItem()) else base
         if (all.size < 2) return state
         return when (direction) {
             SwipeDirection.Next -> IslandState.Compact(all[1], all.drop(2) + all[0])

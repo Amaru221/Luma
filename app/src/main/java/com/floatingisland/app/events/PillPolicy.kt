@@ -106,6 +106,7 @@ object PillPolicy {
         is FlashlightItem -> settings.pillFlashlightEnabled
         is VolumeItem -> settings.pillVolumeEnabled
         is NotificationItem -> notificationAllowed(item.key.removePrefix("notification:"), settings)
+        is com.floatingisland.core.model.IdleItem -> settings.idlePillEnabled
         else -> true
     }
 }

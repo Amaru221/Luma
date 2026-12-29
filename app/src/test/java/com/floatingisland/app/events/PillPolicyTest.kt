@@ -208,5 +208,8 @@ class PillPolicyTest {
         assertTrue(PillPolicy.isItemEnabled(phoneCall, allOn.copy(telegramCallsEnabled = false)))
         // R48: Telegram calls are opt-in by default, Telegram messages are on.
         assertFalse(PillPolicy.isItemEnabled(telegramCall, defaults))
+        // R56: the resting Idle pill is gated by its own switch too, so it is pruned from queues when off.
+        assertTrue(PillPolicy.isItemEnabled(IdleItem(), defaults))
+        assertFalse(PillPolicy.isItemEnabled(IdleItem(), defaults.copy(idlePillEnabled = false)))
     }
 }

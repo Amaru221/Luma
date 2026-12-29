@@ -54,6 +54,9 @@ import com.floatingisland.app.events.PillPolicy
 import com.floatingisland.app.events.PresencePolicy
 import com.floatingisland.app.events.SystemStatus
 import com.floatingisland.app.events.WhatsAppKit
+import com.floatingisland.app.i18n.AppLanguages
+import com.floatingisland.app.i18n.IdleClockFormat
+import com.floatingisland.app.i18n.LocalAppLanguage
 import com.floatingisland.app.events.chatBrandForPackage
 import com.floatingisland.core.model.CallItem
 import com.floatingisland.core.model.CallOrigin
@@ -195,6 +198,20 @@ class IslandOverlaySession(
      * away or a newer event preempts it.
      */
     private var tailscaleOffChosenByUser = false
+    /**
+     * True while Idle is in front because the user swiped/promoted it on purpose (R60). The automatic
+     * Idle fallback yields to charging when plugged, but a clock the user explicitly swiped to must stay
+     * visible until they swipe away or a real event takes over.
+     */
+    private var idleChosenByUser = false
+    /** Last Tailscale VPN state seen by the session, to detect a disconnected -> connected edge. */
+    private var lastTailscaleConnected = false
+    /**
+     * True only after a real disconnected -> connected transition until Tailscale takes the front (or
+     * yields). It replaces the old unconditional "connected Tailscale waiting" reconciler that bounced
+     * the user back to Tailscale after every manual swipe to another pill / the clock.
+     */
+    private var pendingConnectedTailscalePromotion = false
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -470,6 +487,11 @@ class IslandOverlaySession(
         if (started) return
         started = true
         lockPulseGate.reset()
+        userPillNavigationFromKey = null
+        tailscaleOffChosenByUser = false
+        idleChosenByUser = false
+        lastTailscaleConnected = false
+        pendingConnectedTailscalePromotion = false
 
         applySettings(graph.settings.value)
         scope.launch { graph.settings.collect { settings -> applySettings(settings) } }
@@ -520,22 +542,37 @@ class IslandOverlaySession(
                     is IslandState.Dismissing -> state.nextActive ?: state.active
                 }
                 val tailscaleOffInFront = frontItem is TailscaleItem && !frontItem.connected
+                val idleInFront = frontItem is IdleItem
                 val navigationFrom = userPillNavigationFromKey
                 if (navigationFrom != null && frontItem?.key != navigationFrom) {
-                    // The gesture that was in flight has landed: remember whether it chose Tailscale Off.
+                    // The gesture that was in flight has landed: remember whether it chose Tailscale Off
+                    // or the resting clock.
                     userPillNavigationFromKey = null
                     tailscaleOffChosenByUser = tailscaleOffInFront
+                    idleChosenByUser = idleInFront
                 }
                 if (!tailscaleOffInFront) tailscaleOffChosenByUser = false
+                if (!idleInFront) idleChosenByUser = false
                 if (state is IslandState.Compact) {
                     val active = state.active
                     val firstQueued = state.queue.firstOrNull()
-                    val connectedTailscaleWaiting = active !is TailscaleItem &&
-                        firstQueued is TailscaleItem && firstQueued.connected &&
-                        firstQueued.priority() < active.priority()
-                    if (connectedTailscaleWaiting && firstQueued != null) {
-                        coordinator.send(IslandIntent.FocusKeeping(firstQueued))
-                    } else if (active is TailscaleItem) {
+                    // R56: promote a connected Tailscale only on the real disconnected -> connected edge
+                    // (while it is waiting behind a higher-priority call/navigation), never again after
+                    // the user deliberately swiped to another pill or to the clock.
+                    if (pendingConnectedTailscalePromotion) {
+                        val queuedConnected = firstQueued is TailscaleItem && firstQueued.connected
+                        when {
+                            active is TailscaleItem -> pendingConnectedTailscalePromotion = false
+                            queuedConnected && firstQueued is TailscaleItem &&
+                                firstQueued.priority() < active.priority() -> {
+                                coordinator.send(IslandIntent.FocusKeeping(firstQueued))
+                            }
+                            !queuedConnected -> pendingConnectedTailscalePromotion = false
+                            // Connected Tailscale is queued behind a call/navigation: keep the pending
+                            // promotion until the reducer hands the front over when that item ends.
+                        }
+                    }
+                    if (active is TailscaleItem) {
                         // User-chosen Tailscale Off stays while there is another queued pill to browse back
                         // to (swipe case); automatic Tailscale Off always yields, and a user-chosen one
                         // falls back to Idle if its queue emptied. Shared pure policy (see PresencePolicy).
@@ -558,7 +595,10 @@ class IslandOverlaySession(
                     val s = graph.settings.value
                     val firstQueued = state.queue.firstOrNull()
                     when {
-                        s.pillChargingEnabled && charging.isCharging -> coordinator.send(IslandIntent.Show(charging))
+                        // Automatic Idle still yields to charging while plugged, but a clock the user
+                        // explicitly swiped to stays in front (R60).
+                        s.pillChargingEnabled && charging.isCharging && !idleChosenByUser ->
+                            coordinator.send(IslandIntent.Show(charging))
                         !s.idlePillEnabled -> {
                             if (firstQueued != null) coordinator.send(IslandIntent.FocusKeeping(firstQueued))
                             else coordinator.send(IslandIntent.Hide)
@@ -912,15 +952,22 @@ class IslandOverlaySession(
             }
 
             is IslandEvent.TailscaleChanged -> {
+                val connected = event.connected
+                val rising = connected && !lastTailscaleConnected
+                lastTailscaleConnected = connected
                 if (!settings.tailscalePillEnabled || !event.installed) {
+                    pendingConnectedTailscalePromotion = false
                     coordinator.send(IslandIntent.Remove("tailscale"))
                     return
                 }
+                if (rising) pendingConnectedTailscalePromotion = true
+                if (!connected) pendingConnectedTailscalePromotion = false
                 // Pinned control while the Home switch is enabled. Connected it is a top principal and
-                // takes the front; disconnected it ranks below Idle, so the state collector hands the
-                // stage to Idle (or the best queued pill) and keeps Tailscale Off queued. A payload change
-                // is an Update, so the padlock animates in place instead of re-entering.
-                showLive(TailscaleItem(key = "tailscale", connected = event.connected))
+                // takes the front on the real connection edge; disconnected it ranks below Idle, so the
+                // state collector hands the stage to Idle (or the best queued pill) and keeps Tailscale
+                // Off queued. A payload change is an Update, so the padlock animates in place instead of
+                // re-entering. Once the user swipes to another pill it stays there (R56).
+                showLive(TailscaleItem(key = "tailscale", connected = connected))
             }
 
             is IslandEvent.CallChanged -> {
@@ -1188,6 +1235,7 @@ class IslandOverlaySession(
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalIslandSettings provides settings,
                     com.floatingisland.app.ui.theme.LocalIslandPalette provides palette,
+                    LocalAppLanguage provides AppLanguages.fromContext(context),
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         IslandStage(
@@ -1203,10 +1251,20 @@ class IslandOverlaySession(
                                     // Remember where the user was when a pill-browsing gesture starts, so the
                                     // state collector can tell a deliberate swipe to Tailscale Off from an
                                     // automatic hand-over. Gestures that cannot change the front are ignored.
+                                    var effective = intent
                                     if (intent is IslandIntent.Cycle) {
                                         val st = coordinator.state.value
-                                        if (st is IslandState.Compact && st.queue.isNotEmpty()) {
+                                        val idleInRotation = graph.settings.value.idlePillEnabled
+                                        if (st is IslandState.Compact && (
+                                                st.queue.isNotEmpty() ||
+                                                    (idleInRotation && st.active !is IdleItem)
+                                                )
+                                        ) {
                                             userPillNavigationFromKey = st.active.key
+                                        }
+                                        // R56: Idle joins the lateral rotation while its pill is enabled.
+                                        if (idleInRotation) {
+                                            effective = intent.copy(includeIdle = true, idleItem = idle)
                                         }
                                     } else if (intent is IslandIntent.PromoteQueued) {
                                         val st = coordinator.state.value
@@ -1214,7 +1272,7 @@ class IslandOverlaySession(
                                             userPillNavigationFromKey = st.active.key
                                         }
                                     }
-                                    coordinator.send(intent)
+                                    coordinator.send(effective)
                                 }
                             },
                             modifier = Modifier.fillMaxSize(),
@@ -1311,6 +1369,7 @@ class IslandOverlaySession(
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalIslandSettings provides settings,
                     LocalIslandPalette provides palette,
+                    LocalAppLanguage provides AppLanguages.fromContext(context),
                 ) {
                     val item = remember { IdleItem(time = "9:41", batteryPercent = 76) }
                     // The preview always shows the real capsule (with the camera hole when enabled) at the
@@ -1968,9 +2027,17 @@ class IslandOverlaySession(
         val cal = Calendar.getInstance()
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         val minute = cal.get(Calendar.MINUTE)
-        val time = String.format(Locale.US, "%d:%02d", if (hour == 0) 12 else if (hour > 12) hour - 12 else hour, minute)
-        val date = String.format(Locale.US, "%ta, %<te %<tb", cal)
-        idle = idle.copy(time = time, date = date, greeting = WeatherKit.greetingForHour(hour))
+        val language = AppLanguages.fromContext(context)
+        idle = idle.copy(
+            time = IdleClockFormat.time(hour, minute),
+            date = IdleClockFormat.date(
+                dayOfWeek = cal.get(Calendar.DAY_OF_WEEK),
+                dayOfMonth = cal.get(Calendar.DAY_OF_MONTH),
+                month = cal.get(Calendar.MONTH),
+                language = language,
+            ),
+            greeting = WeatherKit.greetingForHour(hour),
+        )
         coordinator.send(IslandIntent.Update(idle))
     }
 
