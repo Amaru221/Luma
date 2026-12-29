@@ -295,6 +295,19 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                 }
             }
 
+            OutlinedButton(
+                onClick = { showAppearance = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = RoundedCornerShape(50),
+            ) {
+                Icon(imageVector = Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Apariencia, cámara y overlay", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(4.dp))
+
             SectionTitle("Píldoras y avisos")
             Text(
                 text = "Activa solo lo que quieras ver, agrupado por su naturaleza. " +
@@ -727,18 +740,6 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
             }
 
             Spacer(Modifier.height(18.dp))
-            OutlinedButton(
-                onClick = { showAppearance = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(46.dp),
-                shape = RoundedCornerShape(50),
-            ) {
-                Icon(imageVector = Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Apariencia, cámara y overlay", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            }
-            Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = { showAbout = true },
                 modifier = Modifier

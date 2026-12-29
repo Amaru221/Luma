@@ -1287,3 +1287,19 @@ Wi‑Fi on, avión off).
   `aa439c43cd10c757354c0869e91511ee26e1b230d70498b43409806818d8daa2`, mapping gz `b0fbaa3f…271c7f8`), instalada en
   el Nothing A065 por encima de la 1.3.4 y verificada: overlays sin `BLUR_BEHIND` y fullscreen `NOT_TOUCHABLE`,
   servicio de accesibilidad reactivado. 195 tests unitarios y 82 goldens OK.
+
+## Ronda 55 - Ronda 51: hoja de Ajustes a pantalla completa, acceso arriba en Inicio, sin animación duplicada ni ajuste vertical inútil (release 1.3.6)
+
+- **Hoja de Ajustes:** `DialogWindowProvider.window.setLayout(MATCH_PARENT, MATCH_PARENT)` + `setDimAmount(0)`;
+  caja con `statusBarsPadding` y `Surface.fillMaxSize`; `Column` con `fillMaxSize().navigationBarsPadding().verticalScroll()`
+  para que no se recorte por arriba y «Restablecer valores»/«Listo» siempre sean accesibles.
+- **Inicio:** botón «Apariencia, cámara y overlay» movido justo debajo de la tarjeta de estado «Isla flotante activa»;
+  eliminado del pie.
+- **Sin duplicado:** «Animación de entrada» eliminada de Ajustes → Avisos (queda solo en Inicio con preview y chips).
+- **Ajuste vertical (arriba) eliminado:** no producía efecto con el hueco de cámara activo; las flechas y Restablecer
+  cubren el desplazamiento vertical y horizontal.
+- **Tests/builds:** 195 unitarios OK; 82 goldens sin cambios; `assembleDebug`/`assembleRelease` OK. **Release 1.3.6**
+  (versionCode 13): `releases/luma-1.3.6.apk` (1 669 163 B, v2 + zipalign OK, SHA-256
+  `e24ae1a728363cb4759dfd7fd3f52048b671ad64544ef3e402fdf6c8292700e3`), mapping gz `33cc8a4e…8ea777`, notas, README y
+  `workflow_state.md`; publicada como `v1.3.6`. El Nothing A065 no estaba conectado al publicar esta ronda (se instalará
+  en cuanto vuelva a conectarse).

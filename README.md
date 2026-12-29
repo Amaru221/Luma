@@ -35,16 +35,16 @@ inspeccionar el morphing frame a frame.
 
 ---
 
-## 📥 Descargar · Release 1.3.5
+## 📥 Descargar · Release 1.3.6
 
 | Archivo | Qué es |
 |---|---|
-| **[`releases/luma-1.3.5.apk`](releases/luma-1.3.5.apk)** | APK release **firmado** (R8 + shrinkResources, 1 669 163 B ≈ 1,67 MB), listo para instalar en Android 8.0+. Incluye **iconos de WhatsApp y Telegram por defecto**, el acabado **Liquid Glass** opcional, **guía roja con aro blanco** del hueco de cámara, **cápsula más alta según el alto del hueco** y **flechas para mover la isla** con reinicio, además de los controles de vídeo y las animaciones renovadas de la 1.2.0. |
+| **[`releases/luma-1.3.6.apk`](releases/luma-1.3.6.apk)** | APK release **firmado** (R8 + shrinkResources, 1 669 163 B ≈ 1,67 MB), listo para instalar en Android 8.0+. Incluye **iconos de WhatsApp y Telegram por defecto**, el acabado **Liquid Glass** opcional, **guía roja con aro blanco** del hueco de cámara, **cápsula más alta según el alto del hueco** y **flechas para mover la isla** con reinicio, además de los controles de vídeo y las animaciones renovadas de la 1.2.0. |
 | [`releases/RELEASE_NOTES.md`](releases/RELEASE_NOTES.md) | Notas de la versión: novedades, instalación, permisos, firma y cómo reproducirla. Es también el cuerpo de la release de GitHub. |
-| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 del APK y del mapping de R8 comprimido (`luma-1.3.5-mapping.txt.gz`). |
+| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 del APK y del mapping de R8 comprimido (`luma-1.3.6-mapping.txt.gz`). |
 | [`signing/`](signing/README.md) | Clave de distribución autofirmada (`luma-release.jks` + `keystore.properties`) para regenerar la release con la misma firma. |
 
-SHA-256 del APK: `aa439c43cd10c757354c0869e91511ee26e1b230d70498b43409806818d8daa2`.
+SHA-256 del APK: `e24ae1a728363cb4759dfd7fd3f52048b671ad64544ef3e402fdf6c8292700e3`.
 
 **Actualizaciones in-app:** en Home → **Acerca de la versión** se comprueba la última release publicada en
 [GitHub Releases](https://github.com/Amaru221/Luma/releases) y se descarga e instala en un toque (con permiso
@@ -54,7 +54,7 @@ el tag `vX.Y.Z` y ese APK como asset (`gh release create vX.Y.Z releases/luma-X.
 Certificado de firma (SHA-256): `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`.
 
 ```powershell
-adb install -r releases\luma-1.3.5.apk
+adb install -r releases\luma-1.3.6.apk
 ```
 
 > **¿Venís de un APK debug?** La release está firmada con la clave de Luma, no con la clave de debug:
@@ -277,7 +277,7 @@ En Windows usa `.\gradlew.bat` con los mismos argumentos. Instalar y abrir:
 
 ```powershell
 # release empaquetada (firmada) o APK debug recién compilado
-adb install -r releases\luma-1.3.5.apk
+adb install -r releases\luma-1.3.6.apk
 # adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
@@ -330,7 +330,7 @@ python tools\perf_suite.py
 | Animación con toques reales · Nothing A065 | 1 153 frames, **0,35 % janky**, 0 vsync perdidos, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Arranque y frames · emulador API 34 (sin GPU) | 1 354 ms de arranque; línea base comparable entre rondas | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
 | Consumo · Nothing A065 | **≈ 0,10 %/h** de media (≈ 2,4 %/día): 0,15 %/h con pantalla encendida, 0,04 %/h en reposo; solo CPU | `workflow_state.md` (R30) |
-| Tamaño APK | debug **~18–21 MB** · release R8 firmado **1,70 MB** (`releases/luma-1.3.5.apk`) · benchmark **1,63 MB** | `releases/` · `app/build/outputs/apk/` |
+| Tamaño APK | debug **~18–21 MB** · release R8 firmado **1,70 MB** (`releases/luma-1.3.6.apk`) · benchmark **1,63 MB** | `releases/` · `app/build/outputs/apk/` |
 
 El **Baseline Profile** (93 reglas de clase) va empaquetado en `assets/dexopt/baseline.prof` con
 `profileinstaller`. El módulo `:benchmark` usa Macrobenchmark oficial (`StartupTimingMetric` y

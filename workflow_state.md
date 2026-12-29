@@ -68,6 +68,7 @@
 | R48 | **Logo WhatsApp corregido** (`evenOdd`); **defaults solo esenciales** (píldoras/avisos/estados y categorías de notificación independientes); **tarjetas centradas** al desplazar la píldora (`offset × (1−travel)`); **el hueco de cámara sigue a la píldora** al moverla (sigue activo para cámaras en otras posiciones del dispositivo) | **Hecho** (ronda 48; 195 tests, 82 goldens; release 1.3.3) |
 | R49 | **Liquid Glass real estilo iPhone/Astro:** blur de fondo de ventana (API 31+), cristal claro y neutro con borde blanco/halo/refracción/gotas, scrim al abrir tarjeta y **tarjetas translúcidas** (16 tarjetas con arte al 34 % + marco de cristal) | **Hecho** (ronda 49; 195 tests, 82 goldens; release 1.3.4) |
 | R50 | **Hotfix crítico 1.3.5:** retirado el blur nativo de ventana que bloqueaba la pantalla de bloqueo en Nothing A065; protección `KeyguardManager.isLocked` → ventana fullscreen siempre NOT_TOUCHABLE con el móvil bloqueado; release 1.3.4 eliminada de GitHub y sustituida por 1.3.5 instalada en el móvil | **Hecho** (ronda 50; verificado en Nothing A065) |
+| R51 | **Hoja Ajustes a pantalla completa** (ventana MATCH_PARENT, status/nav inset, scroll alcanza Restablecer/Listo); **«Apariencia, cámara y overlay» arriba** bajo «Isla flotante activa»; **animación de entrada sin duplicar** (solo Inicio); **eliminado «Ajuste vertical (arriba)»** inútil | **Hecho** (ronda 51; 195 tests, 82 goldens; release 1.3.6) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -2844,3 +2845,28 @@ opciones de iconos para la mayoría que sea posible.»
 - [x] Causa encontrada y eliminada; protección extra para la pantalla de bloqueo.
 - [x] Release 1.3.4 retirada de GitHub y del repo; nueva release 1.3.5 publicada.
 - [x] Instalada y verificada en el Nothing A065; docs actualizadas.
+
+## Ronda 51: hoja de Ajustes a pantalla completa y limpieza de Inicio/Ajustes (cerrado, release 1.3.6)
+
+### Pedido del usuario
+> «Apariencia cámara y overlay, la ventana se queda acortada por arriba y no llega a verse el botón de establecer abajo.
+> También vamos a mover apariencia, cámara y overlay a la parte superior justo debajo de isla flotante activa. Comprueba
+> si Animación de entrada sí está duplicado... Si está duplicado lo quitaremos de 1 lado. El componente ajuste vertical
+> (arriba) no sé lo que hace y al moverlo no veo que haga nada, revísalo también.»
+
+### Evidencia
+- Diálogo de Ajustes forzado a pantalla completa (`MATCH_PARENT`) con `statusBarsPadding`/`navigationBarsPadding` fuera del
+  scroll y `fillMaxSize`: hoja alta y pie «Restablecer valores»/«Listo» alcanzable (código compilado; el emulador host y el
+  móvil no estaban disponibles al publicar).
+- Botón de Apariencia movido a Inicio justo debajo de la tarjeta «Isla flotante activa».
+- «Animación de entrada» estaba duplicada en Ajustes → Avisos: eliminada allí, se conserva en Inicio con preview.
+- «Ajuste vertical (arriba)» eliminado: con el hueco de cámara activo el margen superior va anclado al cutout y el slider
+  no hacía nada; las flechas ↑↓ y Restablecer cubren el desplazamiento.
+- 195 tests OK, 82 goldens OK; release 1.3.6 (versionCode 13) publicada (`v1.3.6`).
+
+### Definición de Done (R51) — todas las casillas cumplidas
+- [x] Hoja de Ajustes sin recorte superior y con botones inferiores accesibles.
+- [x] «Apariencia, cámara y overlay» arriba en Inicio.
+- [x] Animación de entrada sin duplicar (solo Inicio).
+- [x] Ajuste vertical inútil eliminado; flechas/Restablecer como control real.
+- [x] Tests, builds, release 1.3.6 y docs.

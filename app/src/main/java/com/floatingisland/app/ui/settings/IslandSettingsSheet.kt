@@ -1,6 +1,7 @@
 package com.floatingisland.app.ui.settings
 
 import android.os.Build
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +49,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,14 +61,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.floatingisland.app.data.AccentPalette
-import com.floatingisland.app.data.EntranceEffect
 import com.floatingisland.app.data.IconEditTarget
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
@@ -80,7 +84,6 @@ import com.floatingisland.app.data.isTickCustomized
 import com.floatingisland.app.data.nudgeIslandPosition
 import com.floatingisland.app.data.resetIslandPosition
 import com.floatingisland.app.overlay.OverlayState
-import com.floatingisland.app.ui.island.EntranceEffectPreview
 import com.floatingisland.app.ui.island.PillStylePreview
 import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.motion.IslandDimens
@@ -127,6 +130,14 @@ fun IslandSettingsSheet(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        // Force the dialog window to full screen so the sheet never gets shortened at the top and the
+        // bottom buttons ("Restablecer valores" / "Listo") always remain reachable by scrolling.
+        val dialogView = LocalView.current
+        SideEffect {
+            val window = (dialogView.parent as? DialogWindowProvider)?.window
+            window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            window?.setDimAmount(0f)
+        }
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
@@ -138,28 +149,33 @@ fun IslandSettingsSheet(
                         onClick = onDismiss,
                     ),
             )
-            Surface(
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.94f)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { },
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 2.dp,
+                    .fillMaxSize()
+                    .statusBarsPadding(),
+                contentAlignment = Alignment.BottomCenter,
             ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
-                .padding(bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { },
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = 2.dp,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp)
+                            .padding(bottom = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -346,13 +362,6 @@ fun IslandSettingsSheet(
                     )
                 }
             }
-            SettingsSliderRow(
-                title = "Ajuste vertical (arriba)",
-                valueLabel = String.format(Locale.US, "%.0f dp", settings.islandTopOffsetDp),
-                value = settings.islandTopOffsetDp,
-                valueRange = IslandSettings.TOP_OFFSET_MIN_DP..IslandSettings.TOP_OFFSET_MAX_DP,
-                onValueChange = { value -> onUpdate { it.copy(islandTopOffsetDp = value) } },
-            )
             SettingsLabel("Velocidad de animación", "Escala la rigidez de los muelles de cada transición")
             ChoiceCarousel {
                 IslandSettings.ANIMATION_SPEEDS.forEach { speed ->
@@ -411,7 +420,7 @@ fun IslandSettingsSheet(
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
 
-            SettingsSection("Avisos y entrada")
+            SettingsSection("Avisos")
             SettingsSwitchRow(
                 title = "Avisos de estado del sistema",
                 subtitle = "Pulsos con icono + tic (sin texto) al cambiar Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, punto de acceso, NFC, ahorro de batería, timbre o datos móviles",
@@ -419,23 +428,6 @@ fun IslandSettingsSheet(
                 enabled = true,
                 onCheckedChange = { value -> onUpdate { it.copy(statusPulsesEnabled = value) } },
             )
-            SettingsLabel(
-                "Animación de entrada",
-                "Efecto alrededor de la cápsula cuando entra un aviso o una tarjeta (Ninguna = comportamiento actual)",
-            )
-            EntranceEffectPreview(
-                effect = settings.entranceEffect,
-                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
-            )
-            ChoiceCarousel {
-                EntranceEffect.entries.forEach { effect ->
-                    FilterChip(
-                        selected = settings.entranceEffect == effect,
-                        onClick = { onUpdate { it.copy(entranceEffect = effect) } },
-                        label = { Text(effect.label) },
-                    )
-                }
-            }
 
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 8.dp),
@@ -522,7 +514,8 @@ fun IslandSettingsSheet(
             ) {
                 Text("Listo", fontWeight = FontWeight.SemiBold)
             }
-        }
+                    }
+                }
             }
         }
     }

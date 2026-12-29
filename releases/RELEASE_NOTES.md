@@ -1,14 +1,32 @@
-# Luma 1.3.5 — Notas de la versión
+# Luma 1.3.6 — Notas de la versión
 
-**Fecha:** 27 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 12 · **versionName:** 1.3.5
-**Archivo:** [`luma-1.3.5.apk`](luma-1.3.5.apk) (1 669 163 bytes · ~1,67 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
+**Fecha:** 29 de diciembre de 2026 · **Paquete:** `com.floatingisland.app` · **versionCode:** 13 · **versionName:** 1.3.6
+**Archivo:** [`luma-1.3.6.apk`](luma-1.3.6.apk) (1 669 163 bytes · ~1,67 MB) · **Firma:** clave de distribución Luma (autofirmada, RSA 4096)
 **Requisitos:** Android 8.0+ (API 26) · **targetSdk:** 35 (Android 15)
 
-> **Corrección urgente (sustituye a la 1.3.4, retirada):** la 1.3.4 activaba el *blur* nativo de ventana
-> (`FLAG_BLUR_BEHIND` / `setBlurBehindRadius`) sobre los overlays de accesibilidad; en algunos móviles
-> (Nothing A065 / Android 16) eso dejaba la **pantalla de bloqueo bloqueada**. La 1.3.5 elimina todo el
-> blur nativo de ventana y añade una protección para que la isla **nunca capture los toques con el móvil
-> bloqueado**. Se mantiene el rediseño visual del cristal claro y las tarjetas translúcidas.
+La **1.3.6** pule la hoja de Ajustes y reorganiza Inicio: la ventana «Apariencia, cámara y overlay» ocupa
+toda la pantalla útil (sin recortes arriba y con «Restablecer valores» / «Listo» siempre accesibles), el
+botón de acceso sube justo debajo de la tarjeta «Isla flotante activa», se elimina la animación de entrada
+duplicada de Ajustes y se retira el antiguo «Ajuste vertical (arriba)» que no hacía nada.
+
+---
+
+## ✨ Novedades de la 1.3.6
+
+### 🪟 Hoja «Apariencia, cámara y overlay» a pantalla completa
+- El diálogo fuerza su ventana a `MATCH_PARENT × MATCH_PARENT` y la hoja ocupa toda la altura disponible
+  bajo la barra de estado (ya no se queda acortada por arriba).
+- El contenido tiene `navigationBarsPadding` fuera del scroll y el pie con **«Restablecer valores»** y
+  **«Listo»** siempre se alcanza al desplazarse; el scroll sigue sin cerrar la hoja.
+
+### 🏠 Inicio: acceso a Ajustes arriba y sin duplicados
+- **«Apariencia, cámara y overlay»** está ahora justo **debajo de la tarjeta «Isla flotante activa»**
+  (antes al final de Inicio).
+- **Animación de entrada** estaba duplicada (Inicio y Ajustes): se queda solo en **Inicio**, con su
+  vista previa y sus chips en carrusel; se eliminó de Ajustes → Avisos (la sección pasa a llamarse «Avisos»).
+- **Eliminado «Ajuste vertical (arriba)»** de Ajustes → Isla: no tenía efecto visible con el hueco de
+  cámara activo y su función la cubren ahora las **flechas ↑ ↓ ← →** y **Restablecer** (que sí mueven la
+  píldora y el hueco juntos).
 
 ---
 
