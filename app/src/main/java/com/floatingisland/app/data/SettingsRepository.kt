@@ -58,6 +58,10 @@ class SettingsRepository(
         val whatsappCalls = booleanPreferencesKey("whatsapp_calls_enabled")
         val telegramMessages = booleanPreferencesKey("telegram_messages_enabled")
         val telegramCalls = booleanPreferencesKey("telegram_calls_enabled")
+        val signalMessages = booleanPreferencesKey("signal_messages_enabled")
+        val signalCalls = booleanPreferencesKey("signal_calls_enabled")
+        val discordMessages = booleanPreferencesKey("discord_messages_enabled")
+        val discordCalls = booleanPreferencesKey("discord_calls_enabled")
         val idlePill = booleanPreferencesKey("idle_pill_enabled")
         val lockPills = booleanPreferencesKey("lock_pills_enabled")
         val pillTailscale = booleanPreferencesKey("pill_tailscale_enabled")
@@ -117,6 +121,10 @@ class SettingsRepository(
                         whatsappCallsEnabled = prefs[Keys.whatsappCalls] ?: IslandSettings.DEFAULTS.whatsappCallsEnabled,
                         telegramMessagesEnabled = prefs[Keys.telegramMessages] ?: IslandSettings.DEFAULTS.telegramMessagesEnabled,
                         telegramCallsEnabled = prefs[Keys.telegramCalls] ?: IslandSettings.DEFAULTS.telegramCallsEnabled,
+                        signalMessagesEnabled = prefs[Keys.signalMessages] ?: IslandSettings.DEFAULTS.signalMessagesEnabled,
+                        signalCallsEnabled = prefs[Keys.signalCalls] ?: IslandSettings.DEFAULTS.signalCallsEnabled,
+                        discordMessagesEnabled = prefs[Keys.discordMessages] ?: IslandSettings.DEFAULTS.discordMessagesEnabled,
+                        discordCallsEnabled = prefs[Keys.discordCalls] ?: IslandSettings.DEFAULTS.discordCallsEnabled,
                         idlePillEnabled = prefs[Keys.idlePill] ?: IslandSettings.DEFAULTS.idlePillEnabled,
                         lockPillsEnabled = prefs[Keys.lockPills] ?: IslandSettings.DEFAULTS.lockPillsEnabled,
                         tailscalePillEnabled = prefs[Keys.pillTailscale] ?: IslandSettings.DEFAULTS.tailscalePillEnabled,
@@ -208,6 +216,10 @@ class SettingsRepository(
                     prefs[Keys.whatsappCalls] = next.whatsappCallsEnabled
                     prefs[Keys.telegramMessages] = next.telegramMessagesEnabled
                     prefs[Keys.telegramCalls] = next.telegramCallsEnabled
+                    prefs[Keys.signalMessages] = next.signalMessagesEnabled
+                    prefs[Keys.signalCalls] = next.signalCallsEnabled
+                    prefs[Keys.discordMessages] = next.discordMessagesEnabled
+                    prefs[Keys.discordCalls] = next.discordCallsEnabled
                     prefs[Keys.idlePill] = next.idlePillEnabled
                     prefs[Keys.lockPills] = next.lockPillsEnabled
                     prefs[Keys.pillTailscale] = next.tailscalePillEnabled

@@ -430,6 +430,32 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     brand = ChatBrand.Telegram,
                     onEdit = { iconEditTarget = it },
                 )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Mensajes de Signal",
+                    subtitle = "Mensajes con remitente y respuesta inline de Signal",
+                    checked = settings.signalMessagesEnabled,
+                    onCheckedChange = { value -> update { it.copy(signalMessagesEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    tickSlot = TickSlot.SignalMessages,
+                    brand = ChatBrand.Signal,
+                    onEdit = { iconEditTarget = it },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Mensajes de Discord",
+                    subtitle = "Mensajes directos de Discord con remitente y respuesta inline si la app la ofrece",
+                    checked = settings.discordMessagesEnabled,
+                    onCheckedChange = { value -> update { it.copy(discordMessagesEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    tickSlot = TickSlot.DiscordMessages,
+                    brand = ChatBrand.Discord,
+                    onEdit = { iconEditTarget = it },
+                )
             }
 
             PillGroup(
@@ -471,6 +497,32 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     slot = IconSlot.Call,
                     tickSlot = TickSlot.TelegramCalls,
                     brand = ChatBrand.Telegram,
+                    onEdit = { iconEditTarget = it },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.Call,
+                    title = "Llamadas de Signal",
+                    subtitle = "Píldora de llamada con Responder / Colgar / Silenciar (voz o vídeo)",
+                    checked = settings.signalCallsEnabled,
+                    onCheckedChange = { value -> update { it.copy(signalCallsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Call,
+                    tickSlot = TickSlot.SignalCalls,
+                    brand = ChatBrand.Signal,
+                    onEdit = { iconEditTarget = it },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.Call,
+                    title = "Llamadas de Discord",
+                    subtitle = "Píldora de llamada con Responder / Colgar / Silenciar (voz o vídeo)",
+                    checked = settings.discordCallsEnabled,
+                    onCheckedChange = { value -> update { it.copy(discordCallsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Call,
+                    tickSlot = TickSlot.DiscordCalls,
+                    brand = ChatBrand.Discord,
                     onEdit = { iconEditTarget = it },
                 )
                 RowDivider()

@@ -14,6 +14,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.floatingisland.app.R
+import com.floatingisland.app.data.IconSlot
+import com.floatingisland.app.data.PillContentAnimation
+import com.floatingisland.app.data.PillContentVariant
+import com.floatingisland.app.data.PillIconEffect
+import com.floatingisland.app.data.PillIconFill
+import com.floatingisland.app.data.PillIconShape
 import com.floatingisland.core.model.CallOrigin
 import com.floatingisland.core.model.ChatBrand
 
@@ -21,12 +27,20 @@ import com.floatingisland.core.model.ChatBrand
 internal fun brandTint(brand: ChatBrand): Color = when (brand) {
     ChatBrand.WhatsApp -> Color(0xFF3EDC7A)
     ChatBrand.Telegram -> Color(0xFF3BB4F0)
+    ChatBrand.Signal -> Color(0xFF5B93FF)
+    ChatBrand.Discord -> Color(0xFF8B95FF)
 }
 
 internal fun brandDrawable(brand: ChatBrand): Int = when (brand) {
     ChatBrand.WhatsApp -> R.drawable.ic_brand_whatsapp
     ChatBrand.Telegram -> R.drawable.ic_brand_telegram
+    ChatBrand.Signal -> R.drawable.ic_brand_signal
+    ChatBrand.Discord -> R.drawable.ic_brand_discord
 }
+
+/** Apps whose own icon is a solid brand-coloured circle with a white glyph (WhatsApp, Signal, Discord). */
+internal fun brandUsesSolidCircle(brand: ChatBrand): Boolean =
+    brand == ChatBrand.WhatsApp || brand == ChatBrand.Signal || brand == ChatBrand.Discord
 
 /**
  * Brand icon rendered like the real app icon:
@@ -42,7 +56,7 @@ internal fun BrandGlyph(
     tint: Color = brandTint(brand),
     contentDescription: String? = null,
 ) {
-    if (brand == ChatBrand.WhatsApp) {
+    if (brandUsesSolidCircle(brand)) {
         Box(
             modifier = modifier
                 .size(size)
@@ -51,15 +65,20 @@ internal fun BrandGlyph(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_brand_whatsapp),
-                contentDescription = contentDescription ?: "WhatsApp",
+                painter = painterResource(brandDrawable(brand)),
+                contentDescription = contentDescription ?: when (brand) {
+                    ChatBrand.WhatsApp -> "WhatsApp"
+                    ChatBrand.Signal -> "Signal"
+                    ChatBrand.Discord -> "Discord"
+                    ChatBrand.Telegram -> "Telegram"
+                },
                 tint = Color.White,
-                modifier = Modifier.size(size * 0.80f),
+                modifier = Modifier.size(size * if (brand == ChatBrand.WhatsApp) 0.80f else 0.66f),
             )
         }
     } else {
         Icon(
-            painter = painterResource(R.drawable.ic_brand_telegram),
+            painter = painterResource(brandDrawable(brand)),
             contentDescription = contentDescription ?: "Telegram",
             tint = tint,
             modifier = modifier.size(size),
@@ -81,13 +100,15 @@ internal fun CallOriginBrandIcon(
     val brand = when (origin) {
         CallOrigin.WhatsApp -> ChatBrand.WhatsApp
         CallOrigin.Telegram -> ChatBrand.Telegram
+        CallOrigin.Signal -> ChatBrand.Signal
+        CallOrigin.Discord -> ChatBrand.Discord
         CallOrigin.Phone -> return
     }
     BrandGlyph(
         brand = brand,
         modifier = modifier,
         size = size,
-        tint = if (brand == ChatBrand.WhatsApp) Color(0xFF3EDC7A) else Color(0xFF3BB4F0),
+        tint = brandTint(brand),
         contentDescription = origin.label,
     )
 }
@@ -102,7 +123,7 @@ internal fun BrandAvatarBubble(
     modifier: Modifier = Modifier,
     size: Dp = 22.dp,
 ) {
-    if (brand == ChatBrand.WhatsApp) {
+    if (brandUsesSolidCircle(brand)) {
         BrandGlyph(brand = brand, modifier = modifier, size = size)
         return
     }
@@ -132,7 +153,7 @@ internal fun BrandGlyphBubble(
     modifier: Modifier = Modifier,
     size: Dp = 22.dp,
 ) {
-    if (brand == ChatBrand.WhatsApp) {
+    if (brandUsesSolidCircle(brand)) {
         BrandGlyph(brand = brand, modifier = modifier, size = size, tint = tint)
         return
     }
@@ -148,6 +169,90 @@ internal fun BrandGlyphBubble(
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(size * 0.62f),
+        )
+    }
+}
+
+/**
+ * Brand icon of a message pill/alert under the left-side customization. With the default style it
+ * draws exactly the app's own icon (WhatsApp solid circle / Telegram soft bubble; unchanged goldens).
+ * When the user picks a colour, fill, shape or effect in the panel, the brand glyph is painted inside
+ * the same styled chip as the generic icons instead of being replaced by a generic chat glyph.
+ */
+@Composable
+internal fun SlotBrandIcon(
+    brand: ChatBrand,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    alert: Boolean = false,
+    dimmed: Boolean = false,
+) {
+    val left = LocalPillLeftStyle.current
+    val custom = leftSlotColorOverride(IconSlot.Message)
+    val accent = custom ?: brandTint(brand)
+    val fill = left?.fill ?: PillIconFill.Toned
+    val shape = left?.shape ?: PillIconShape.Circle
+    val effect = left?.effect ?: PillIconEffect.None
+    val variant = left?.variant ?: PillContentVariant.Original
+    val animation = left?.animation ?: PillContentAnimation.Static
+    val speed = left?.animationSpeed ?: 1f
+    val chipStyle = fill != PillIconFill.Toned || shape != PillIconShape.Circle || effect != PillIconEffect.None
+    val decorated = modifier
+        .then(if (variant != PillContentVariant.Original) Modifier.pillVariant(variant) else Modifier)
+        .then(
+            if (animation != PillContentAnimation.Static) Modifier.pillContentAnimation(animation, speed) else Modifier
+        )
+    if (!chipStyle) {
+        // Designed art: WhatsApp/Signal/Discord = solid brand circle + white glyph; Telegram = soft bubble.
+        if (brandUsesSolidCircle(brand)) {
+            BrandGlyph(brand = brand, modifier = decorated, size = size, tint = accent)
+        } else {
+            val bubbleAlpha = if (alert) (if (dimmed) 0.14f else 0.26f) else 0.22f
+            val fraction = if (alert) 0.62f else 0.68f
+            Box(
+                modifier = decorated
+                    .size(size)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = bubbleAlpha)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(brandDrawable(brand)),
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(size * fraction),
+                )
+            }
+        }
+        return
+    }
+    val chipShape = shape.toShape()
+    val container = when (fill) {
+        PillIconFill.Filled -> accent
+        PillIconFill.Toned -> accent.copy(alpha = if (dimmed) 0.14f else 0.24f)
+        PillIconFill.Simple -> Color.Transparent
+    }
+    val glyphTint = when (fill) {
+        PillIconFill.Filled -> if (custom != null) Color(0xFF0B0D12) else Color.White
+        PillIconFill.Toned, PillIconFill.Simple -> accent
+    }
+    val chip = Modifier
+        .size(size)
+        .then(if (variant != PillContentVariant.Original) Modifier.pillVariant(variant) else Modifier)
+        .then(
+            if (animation != PillContentAnimation.Static) Modifier.pillContentAnimation(animation, speed) else Modifier
+        )
+        .then(
+            if (fill != PillIconFill.Simple) Modifier.pillIconEffectModifier(effect, accent, chipShape) else Modifier
+        )
+        .clip(chipShape)
+        .background(container)
+    Box(chip, contentAlignment = Alignment.Center) {
+        Icon(
+            painter = painterResource(brandDrawable(brand)),
+            contentDescription = null,
+            tint = glyphTint,
+            modifier = Modifier.size(size * if (brandUsesSolidCircle(brand)) 0.62f else 0.70f),
         )
     }
 }

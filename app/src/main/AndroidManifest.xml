@@ -137,6 +137,16 @@
             android:name=".events.TelegramTestReceiver"
             android:exported="false" />
 
+        <!-- Signal test helper receiver: inline reply + call actions (Answer/Decline/Hang up/Mute). -->
+        <receiver
+            android:name=".events.SignalTestReceiver"
+            android:exported="false" />
+
+        <!-- Discord test helper receiver: inline reply + call actions (Answer/Decline/Hang up/Mute). -->
+        <receiver
+            android:name=".events.DiscordTestReceiver"
+            android:exported="false" />
+
         <!-- In-app updater: result of the PackageInstaller session (system confirmation + final status). -->
         <receiver
             android:name=".update.UpdateInstallReceiver"

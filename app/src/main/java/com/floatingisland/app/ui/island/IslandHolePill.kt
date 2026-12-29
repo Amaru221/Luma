@@ -55,7 +55,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
+import com.floatingisland.app.data.MessageContactDisplay
 import com.floatingisland.app.data.hasWeatherFor
+import com.floatingisland.app.data.messageContactDisplayFor
+import com.floatingisland.app.data.messageContactKeyForBrand
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.data.tickSlotFor
@@ -208,6 +211,8 @@ private fun HoleLeftWing(item: IslandItem) {
             defaultGradient = when (item.origin) {
                 CallOrigin.WhatsApp -> Brush.linearGradient(listOf(Color(0xFF8CF0B0), Color(0xFF25D366)))
                 CallOrigin.Telegram -> Brush.linearGradient(listOf(Color(0xFF7FD4FF), Color(0xFF2AABEE)))
+                CallOrigin.Signal -> Brush.linearGradient(listOf(Color(0xFFA6C8FF), Color(0xFF3A76F0)))
+                CallOrigin.Discord -> Brush.linearGradient(listOf(Color(0xFFB4BCFF), Color(0xFF5865F2)))
                 CallOrigin.Phone -> Brush.linearGradient(listOf(Color(0xFFA9F5C0), Color(0xFF3BB273)))
             },
             size = 22.dp,
@@ -257,19 +262,21 @@ private fun HoleLeftWing(item: IslandItem) {
 
         is NotificationItem -> {
             val brand = item.brand
-            if (leftSlotOverridesBrand(IconSlot.Message)) {
-                SlotIconBubble(
-                    slot = IconSlot.Message,
-                    defaultTint = if (brand != null) Color(0xFF0B0D12) else Color.White,
-                    defaultContainer = if (brand != null) brandTint(brand) else Color(item.accent),
-                    defaultGradient = null,
-                    size = 24.dp,
-                    iconSize = 13.dp,
-                )
-            } else if (brand != null) {
-                BrandAvatarBubble(brand = brand, size = 24.dp)
-            } else {
-                AvatarBubble(
+            when {
+                brand != null && effectiveMessageOption(brand) == messageBrandOptionId(brand) -> {
+                    SlotBrandIcon(brand = brand, size = 24.dp)
+                }
+                brand != null || leftSlotOverridesBrand(IconSlot.Message) -> {
+                    SlotIconBubble(
+                        slot = IconSlot.Message,
+                        defaultTint = if (brand != null) Color(0xFF0B0D12) else Color.White,
+                        defaultContainer = if (brand != null) brandTint(brand) else Color(item.accent),
+                        defaultGradient = null,
+                        size = 24.dp,
+                        iconSize = 13.dp,
+                    )
+                }
+                else -> AvatarBubble(
                     text = item.avatarText,
                     accent = Color(item.accent),
                     size = 24.dp,
@@ -436,6 +443,8 @@ private fun HoleRightWing(item: IslandItem) {
                     color = when (item.origin) {
                         CallOrigin.WhatsApp -> Color(0xFF5BE38F)
                         CallOrigin.Telegram -> Color(0xFF62C8FF)
+                        CallOrigin.Signal -> Color(0xFF7EAEFF)
+                        CallOrigin.Discord -> Color(0xFF9AA4FF)
                         CallOrigin.Phone -> Color(0xFF8BE9A8)
                     },
                     fontSize = 11.5f,
@@ -473,11 +482,31 @@ private fun HoleRightWing(item: IslandItem) {
             fontSize = 11.5f,
         )
 
-        is NotificationItem -> WingValue(
-            text = if (item.unreadCount > 1) "${item.unreadCount} msgs" else "1 msg",
-            color = Color.White.copy(alpha = 0.72f),
-            fontSize = 10.5f,
-        )
+        is NotificationItem -> {
+            val settings = LocalIslandSettings.current
+            val display = settings.messageContactDisplayFor(messageContactKeyForBrand(item.brand))
+            val accent = item.brand?.let { brandTint(it) } ?: Color(item.accent).lighten(0.16f)
+            when (display) {
+                MessageContactDisplay.Count -> WingValue(
+                    text = if (item.unreadCount > 1) "${item.unreadCount} msgs" else "1 msg",
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = 10f,
+                )
+                MessageContactDisplay.Name -> WingValue(
+                    text = item.sender.ifBlank { item.avatarText },
+                    color = accent,
+                    fontSize = 11.5f,
+                    weight = FontWeight.Bold,
+                )
+                // Contact name pills grow through IslandDimens.contactNameWingExtra so the full name fits.
+                MessageContactDisplay.Photo -> ContactPhotoAvatar(
+                    photoId = item.avatarPhotoId,
+                    fallbackText = item.avatarText,
+                    accent = accent,
+                    size = 24.dp,
+                )
+            }
+        }
 
         is RecordingItem -> WingValue(
             text = formatTimer(item.elapsedMs),

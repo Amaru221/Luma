@@ -106,7 +106,10 @@ import com.floatingisland.app.events.WeatherKit
 import com.floatingisland.app.events.WeatherTone
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
+import com.floatingisland.app.data.MessageContactDisplay
 import com.floatingisland.app.data.hasWeatherFor
+import com.floatingisland.app.data.messageContactDisplayFor
+import com.floatingisland.app.data.messageContactKeyForBrand
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.data.PillStyle
@@ -201,18 +204,23 @@ private fun CallCard(item: CallItem, callbacks: IslandCallbacks, modifier: Modif
     val accent = when (item.origin) {
         CallOrigin.WhatsApp -> Color(0xFF5BE38F)
         CallOrigin.Telegram -> Color(0xFF62C8FF)
+        CallOrigin.Signal -> Color(0xFF7EAEFF)
+        CallOrigin.Discord -> Color(0xFF9AA4FF)
         CallOrigin.Phone -> if (ringing) Color(0xFF8BE9A8) else Color(0xFF7CD6FF)
     }
     val bubbleGradient = when (item.origin) {
         CallOrigin.WhatsApp -> listOf(Color(0xFFA9F5C0), Color(0xFF25D366))
         CallOrigin.Telegram -> listOf(Color(0xFF8FD9FF), Color(0xFF2AABEE))
+        CallOrigin.Signal -> listOf(Color(0xFFA6C8FF), Color(0xFF3A76F0))
+        CallOrigin.Discord -> listOf(Color(0xFFB4BCFF), Color(0xFF5865F2))
         CallOrigin.Phone -> listOf(Color(0xFF9FF0B8), Color(0xFF3BB273))
     }
     val bubbleInk = if (item.origin == CallOrigin.Telegram) Color(0xFF06131F) else Color(0xFF07130C)
-    val backdrop = if (item.origin == CallOrigin.Telegram) {
-        listOf(Color(0xFF0B1726), Color(0xFF06090F))
-    } else {
-        listOf(Color(0xFF0D1A14), Color(0xFF070A09))
+    val backdrop = when (item.origin) {
+        CallOrigin.Telegram -> listOf(Color(0xFF0B1726), Color(0xFF06090F))
+        CallOrigin.Signal -> listOf(Color(0xFF0B1428), Color(0xFF060810))
+        CallOrigin.Discord -> listOf(Color(0xFF12142C), Color(0xFF070812))
+        else -> listOf(Color(0xFF0D1A14), Color(0xFF070A09))
     }
     Box(
         modifier = modifier
@@ -1122,7 +1130,18 @@ private fun NotificationCard(item: NotificationItem, callbacks: IslandCallbacks,
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (brand != null) {
+                val contactDisplay = LocalIslandSettings.current
+                    .messageContactDisplayFor(messageContactKeyForBrand(brand))
+                val avatarAccent = if (brand != null) brandTint(brand) else accent
+                if (contactDisplay == MessageContactDisplay.Photo) {
+                    ContactPhotoAvatar(
+                        photoId = item.avatarPhotoId,
+                        fallbackText = item.avatarText,
+                        accent = avatarAccent,
+                        size = 40.dp,
+                        fontSize = 16.sp,
+                    )
+                } else if (brand != null) {
                     BrandAvatarBubble(brand = brand, size = 40.dp)
                 } else {
                     AvatarBubble(text = item.avatarText, accent = accent, size = 40.dp, fontSize = 16.sp)

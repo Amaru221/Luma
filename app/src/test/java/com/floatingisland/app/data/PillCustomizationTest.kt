@@ -1,5 +1,8 @@
 package com.floatingisland.app.data
 
+import com.floatingisland.app.ui.island.isMessageBrandOptionId
+import com.floatingisland.app.ui.island.messageBrandForTick
+import com.floatingisland.app.ui.island.messageBrandOptionId
 import com.floatingisland.app.ui.settings.previewPillGeometry
 import com.floatingisland.app.ui.settings.previewSpecFor
 import com.floatingisland.core.motion.IslandDimens
@@ -188,6 +191,75 @@ class PillCustomizationTest {
 
     private fun alertPillCustomKeyForTest(alert: IslandAlert): String =
         pillCustomKey(IconSlot.Message, tickSlotFor(alert))
+
+    @Test
+    fun `contact display round-trips, defaults to count and keeps older entries compatible`() {
+        val waKey = messageContactKeyForBrand(ChatBrand.WhatsApp)
+        val tgKey = messageContactKeyForBrand(ChatBrand.Telegram)
+        val sigKey = messageContactKeyForBrand(ChatBrand.Signal)
+        val dcKey = messageContactKeyForBrand(ChatBrand.Discord)
+        assertEquals(pillCustomKey(IconSlot.Message, TickSlot.WhatsAppMessages), waKey)
+        assertEquals(pillCustomKey(IconSlot.Message, TickSlot.TelegramMessages), tgKey)
+        assertEquals(pillCustomKey(IconSlot.Message, TickSlot.SignalMessages), sigKey)
+        assertEquals(pillCustomKey(IconSlot.Message, TickSlot.DiscordMessages), dcKey)
+        assertNull(messageContactKeyForBrand(null))
+
+        val settings = IslandSettings.DEFAULTS
+            .withMessageContactDisplay(waKey!!, MessageContactDisplay.Name)
+            .withMessageContactDisplay(tgKey!!, MessageContactDisplay.Photo)
+        assertEquals(MessageContactDisplay.Name, settings.pillCustomization(waKey).contactDisplay)
+        assertEquals(MessageContactDisplay.Photo, settings.messageContactDisplayFor(tgKey))
+        assertEquals(MessageContactDisplay.Count, settings.messageContactDisplayFor(sigKey))
+        assertEquals(MessageContactDisplay.Count, settings.messageContactDisplayFor(null))
+        assertFalse(settings.pillCustomization(waKey).isDefault)
+        // Returning to the default value removes the entry when no other customization exists.
+        val cleared = settings.withMessageContactDisplay(waKey, MessageContactDisplay.Count)
+        assertFalse(cleared.pillCustomizations.containsKey(waKey))
+        assertTrue(cleared.pillCustomizations.containsKey(tgKey))
+        // Round-trip with sides + contact display.
+        val encoded = encodePillCustomizations(settings.pillCustomizations)
+        assertTrue(encoded.contains("Photo"))
+        assertEquals(settings.pillCustomizations, decodePillCustomizations(encoded))
+        // Older three-field entries (before contact display existed) decode as Count.
+        val legacyKey = pillCustomKey(IconSlot.Charging, TickSlot.Charging)
+        val legacy = "$legacyKey,|Mint|Filled|Circle|None|Static|1.00,|Auto|Toned|Circle|None|Static|1.00"
+        assertEquals(MessageContactDisplay.Count, decodePillCustomizations(legacy).getValue(legacyKey).contactDisplay)
+        // Corrupt display value falls back to Count, never crashes.
+        val corrupt = "$legacyKey,,,Nope"
+        assertTrue(decodePillCustomizations(corrupt).isEmpty())
+    }
+
+    @Test
+    fun `signal and discord message rows get their own brand icon option and preview`() {
+        assertEquals(ChatBrand.Signal, messageBrandForTick(TickSlot.SignalMessages))
+        assertEquals(ChatBrand.Discord, messageBrandForTick(TickSlot.DiscordMessages))
+        assertEquals(ChatBrand.WhatsApp, messageBrandForTick(TickSlot.WhatsAppMessages))
+        assertEquals(ChatBrand.Telegram, messageBrandForTick(TickSlot.TelegramMessages))
+        assertNull(messageBrandForTick(TickSlot.Notifications))
+        assertEquals("brand_whatsapp", messageBrandOptionId(ChatBrand.WhatsApp))
+        assertEquals("brand_telegram", messageBrandOptionId(ChatBrand.Telegram))
+        assertEquals("brand_signal", messageBrandOptionId(ChatBrand.Signal))
+        assertEquals("brand_discord", messageBrandOptionId(ChatBrand.Discord))
+        ChatBrand.entries.forEach { assertTrue(isMessageBrandOptionId(messageBrandOptionId(it))) }
+        assertFalse(isMessageBrandOptionId("chat"))
+
+        val signalSpec = previewSpecFor(IconEditTarget(slot = IconSlot.Message, tickSlot = TickSlot.SignalMessages))
+        assertEquals(ChatBrand.Signal, (signalSpec.item as NotificationItem).brand)
+        assertEquals(TickSlot.SignalMessages, signalSpec.alert?.tickSlot)
+        assertEquals(ChatBrand.Signal, signalSpec.alert?.brand)
+        val discordSpec = previewSpecFor(IconEditTarget(slot = IconSlot.Message, tickSlot = TickSlot.DiscordMessages))
+        assertEquals(ChatBrand.Discord, (discordSpec.item as NotificationItem).brand)
+        val discordCall = previewSpecFor(IconEditTarget(slot = IconSlot.Call, tickSlot = TickSlot.DiscordCalls))
+        assertEquals(CallOrigin.Discord, (discordCall.item as CallItem).origin)
+        assertEquals(TickSlot.DiscordCalls, discordCall.alert?.tickSlot)
+        val signalCall = previewSpecFor(IconEditTarget(slot = IconSlot.Call, tickSlot = TickSlot.SignalCalls))
+        assertEquals(CallOrigin.Signal, (signalCall.item as CallItem).origin)
+        // Items map to their own per-pill customization key.
+        assertEquals(pillCustomKey(IconSlot.Message, TickSlot.SignalMessages), NotificationItem(sender = "E", message = "H", brand = ChatBrand.Signal).pillCustomKey())
+        assertEquals(pillCustomKey(IconSlot.Message, TickSlot.DiscordMessages), NotificationItem(sender = "A", message = "H", brand = ChatBrand.Discord).pillCustomKey())
+        assertEquals(pillCustomKey(IconSlot.Call, TickSlot.SignalCalls), CallItem(origin = CallOrigin.Signal).pillCustomKey())
+        assertEquals(pillCustomKey(IconSlot.Call, TickSlot.DiscordCalls), CallItem(origin = CallOrigin.Discord).pillCustomKey())
+    }
 
     @Test
     fun `live preview uses the exact overlay geometry for hole mode, flat mode and custom sizes`() {

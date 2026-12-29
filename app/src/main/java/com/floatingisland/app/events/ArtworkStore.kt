@@ -5,7 +5,7 @@ import android.util.LruCache
 
 /** Tiny in-memory LRU for real album art. Populated by [MediaSessionSource] before events are emitted. */
 object IslandArtworkStore {
-    private val cache = object : LruCache<String, Bitmap>(8) {
+    private val cache = object : LruCache<String, Bitmap>(24) {
         override fun sizeOf(key: String, value: Bitmap): Int = 1
     }
 

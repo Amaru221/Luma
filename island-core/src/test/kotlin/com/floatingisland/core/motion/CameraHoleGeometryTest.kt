@@ -79,18 +79,42 @@ class CameraHoleGeometryTest {
     @Test
     fun `compact capsule with hole leaves both 29 dp wings and is uniform across items`() {
         for (item in allItems) {
+            val extra = IslandDimens.holeWingExtraWidth(item)
             for (hole in listOf(10f, 22f, 30f, 48f)) {
                 val width = IslandDimens.compactWidthWithHole(item, hole)
-                assertEquals(hole + IslandDimens.CAMERA_HOLE_EXTRA_WIDTH, width, 0.001f)
+                assertEquals(hole + IslandDimens.CAMERA_HOLE_EXTRA_WIDTH + 2f * extra, width, 0.001f)
                 val left = IslandDimens.holeLeftInCapsule(width, hole)
                 assertEquals((width - hole) / 2f, left, 0.001f)
                 val wing = left - IslandDimens.CAMERA_HOLE_EDGE_PAD - IslandDimens.CAMERA_HOLE_CLEARANCE
-                assertEquals(IslandDimens.CAMERA_HOLE_WING_WIDTH, wing, 0.001f)
+                assertEquals(IslandDimens.CAMERA_HOLE_WING_WIDTH + extra, wing, 0.001f)
                 assertEquals(width, left + hole + wing + IslandDimens.CAMERA_HOLE_CLEARANCE + IslandDimens.CAMERA_HOLE_EDGE_PAD, 0.001f)
             }
-            // Every item gets the same compact 90 dp capsule at the default 22 dp hole (22 + 68).
-            assertEquals(90f, IslandDimens.compactWidthWithHole(item, 22f), 0f)
+            // Compact capsules stay at 90 dp at the default 22 dp hole unless the content needs extra wing room.
+            assertEquals(90f + 2f * extra, IslandDimens.compactWidthWithHole(item, 22f), 0f)
         }
+        // Message count gets 2 dp per wing; a contact name grows both wings symmetrically up to a cap.
+        val plainMessage = com.floatingisland.core.model.NotificationItem(sender = "Marta", message = "Hola")
+        assertEquals(2f, IslandDimens.holeWingExtraWidth(plainMessage), 0f)
+        assertEquals(94f, IslandDimens.compactWidthWithHole(plainMessage, 22f), 0f)
+        val named = plainMessage.copy(pillShowsSenderName = true)
+        val emma = named.copy(sender = "Emma")
+        val emmaExtra = IslandDimens.contactNameWingExtra("Emma")
+        assertTrue(emmaExtra > 2f)
+        assertEquals(22f + IslandDimens.CAMERA_HOLE_EXTRA_WIDTH + 2f * emmaExtra, IslandDimens.compactWidthWithHole(emma, 22f), 0.001f)
+        val longName = named.copy(sender = "UnaPersonaConNombreMuyLargo")
+        assertEquals(
+            IslandDimens.contactNameWingExtra("UnaPersonaC"),
+            IslandDimens.contactNameWingExtra(longName.sender),
+            0f,
+        )
+        // The hole always stays centred even when the wings grow for a name.
+        val namedWidth = IslandDimens.compactWidthWithHole(longName, 22f)
+        assertEquals((namedWidth - 22f) / 2f, IslandDimens.holeLeftInCapsule(namedWidth, 22f), 0.001f)
+        // Without the camera hole the notification pill also grows gently for a long contact name.
+        assertTrue(
+            IslandDimens.compactWidth(named.copy(sender = "Alexander")) >
+                IslandDimens.compactWidth(plainMessage.copy(sender = "Alexander"))
+        )
         // Out-of-range values are clamped before sizing.
         assertEquals(
             IslandDimens.compactWidthWithHole(IdleItem(), 48f),

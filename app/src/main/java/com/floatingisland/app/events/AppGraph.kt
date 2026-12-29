@@ -8,6 +8,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Icon as PlatformIcon
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -1040,6 +1043,26 @@ class AppGraph(private val context: Context) {
         _status.value = _status.value.copy(lastTelegramReply = text)
     }
 
+    /** Clears the last captured Signal test reply when a new Signal test message is posted. */
+    fun onSignalTestPosted() {
+        _status.value = _status.value.copy(lastSignalReply = null)
+    }
+
+    /** Called by [SignalTestReceiver] when a RemoteInput reply to the Signal message test arrives. */
+    fun onSignalReplyReceived(text: String) {
+        _status.value = _status.value.copy(lastSignalReply = text)
+    }
+
+    /** Clears the last captured Discord test reply when a new Discord test message is posted. */
+    fun onDiscordTestPosted() {
+        _status.value = _status.value.copy(lastDiscordReply = null)
+    }
+
+    /** Called by [DiscordTestReceiver] when a RemoteInput reply to the Discord message test arrives. */
+    fun onDiscordReplyReceived(text: String) {
+        _status.value = _status.value.copy(lastDiscordReply = text)
+    }
+
     /**
      * Filters and maps a status bar notification. Returns null for notifications the island must ignore:
      * our own app, ongoing/foreground service, group summaries, transport/media-style notifications (media
@@ -1079,6 +1102,7 @@ class AppGraph(private val context: Context) {
         var accent = ArtworkPalette.accentForPackage(packageName)
         var displayTitle = title.ifEmpty { appLabel }
         var displayText = text.ifEmpty { "Nueva notificación" }
+        var contactPhotoId: String? = null
 
         if (chatKit != null) {
             // WhatsApp / Telegram (and their variants): brand identity, sender / group from MessagingStyle
@@ -1098,6 +1122,7 @@ class AppGraph(private val context: Context) {
                 extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.mapNotNull { it as? Bundle }?.toTypedArray()
             }
             val latest = rawMessages?.lastOrNull()
+            var senderIcon: PlatformIcon? = null
             if (latest != null) {
                 latestMessage = latest.getCharSequence("text")?.toString()?.trim()
                 val person = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -1107,7 +1132,10 @@ class AppGraph(private val context: Context) {
                     latest.getParcelable("sender_person") as? android.app.Person
                 }
                 latestSender = (person?.name ?: latest.getCharSequence("sender"))?.toString()?.trim()
+                senderIcon = person?.icon
             }
+            // Contact photo: MessagingStyle sender Person icon first, then the notification's large icon.
+            contactPhotoId = storeContactPhoto("contact:${sbn.key}", senderIcon ?: notification.getLargeIcon())
             displayTitle = chatKit.messageSender(conversationTitle, title, latestSender, fallback = appLabel)
             displayText = chatKit.messageText(latestMessage, bigText, shortText, linesText)
         }
@@ -1166,7 +1194,24 @@ class AppGraph(private val context: Context) {
             postedAt = sbn.postTime,
             accent = accent,
             actions = visibleActions,
+            avatarPhotoId = contactPhotoId,
         )
+    }
+
+    /** Rasterizes a notification/Person icon into the in-memory artwork store for the contact photo option. */
+    private fun storeContactPhoto(id: String, icon: PlatformIcon?): String? {
+        if (icon == null) return null
+        val bitmap = runCatching {
+            val drawable = icon.loadDrawable(context) ?: return null
+            val size = 96
+            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(canvas)
+            out
+        }.getOrNull() ?: return null
+        IslandArtworkStore.put(id, bitmap)
+        return id
     }
 
     private fun appLabelFor(packageName: String): String = runCatching {

@@ -328,17 +328,23 @@ internal class VoipTestSupport(
 /** Per-kit hooks the generic [VoipTestSupport] needs without knowing about Android graphs. */
 internal fun VoipKit.defaultTestSender(): String = when (this) {
     TelegramKit -> "Marta"
+    SignalKit -> "Emma"
+    DiscordKit -> "Alex"
     else -> "Luc\u00eda"
 }
 
 internal fun VoipKit.testReplyResultKey(): String = when (this) {
     TelegramKit -> TelegramKit.TEST_REPLY_RESULT_KEY
+    SignalKit -> SignalKit.TEST_REPLY_RESULT_KEY
+    DiscordKit -> DiscordKit.TEST_REPLY_RESULT_KEY
     else -> WhatsAppKit.TEST_REPLY_RESULT_KEY
 }
 
 internal fun VoipKit.onTestReplyReceived(graph: AppGraph?, text: String) {
     when (this) {
         TelegramKit -> graph?.onTelegramReplyReceived(text)
+        SignalKit -> graph?.onSignalReplyReceived(text)
+        DiscordKit -> graph?.onDiscordReplyReceived(text)
         else -> graph?.onWhatsAppReplyReceived(text)
     }
 }

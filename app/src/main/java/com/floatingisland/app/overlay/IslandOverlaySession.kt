@@ -44,7 +44,10 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.app.data.MessageContactDisplay
 import com.floatingisland.app.data.PillStyle
+import com.floatingisland.app.data.messageContactDisplayFor
+import com.floatingisland.app.data.messageContactKeyForBrand
 import com.floatingisland.app.data.cameraHoleActive
 import com.floatingisland.app.data.pillCustomKey
 import com.floatingisland.app.events.AppGraph
@@ -904,6 +907,8 @@ class IslandOverlaySession(
                     return
                 }
                 val latest = group.latest
+                val brand = chatBrandForPackage(group.packageName)
+                val contactDisplay = settings.messageContactDisplayFor(messageContactKeyForBrand(brand))
                 val item = NotificationItem(
                     key = "notification:${group.packageName}",
                     appLabel = if (group.count > 1) "${group.appLabel} · ${group.count}" else group.appLabel,
@@ -915,7 +920,9 @@ class IslandOverlaySession(
                         ?: group.appLabel.take(1).uppercase(),
                     unreadCount = group.count,
                     actions = latest.actions,
-                    brand = chatBrandForPackage(group.packageName),
+                    brand = brand,
+                    avatarPhotoId = latest.avatarPhotoId,
+                    pillShowsSenderName = contactDisplay == MessageContactDisplay.Name,
                 )
                 showLive(item)
                 // Transient: announced now, then it gives way to the principals after a short stay.
@@ -938,6 +945,8 @@ class IslandOverlaySession(
                                     tickSlot = when (item.brand) {
                                         ChatBrand.WhatsApp -> TickSlot.WhatsAppMessages
                                         ChatBrand.Telegram -> TickSlot.TelegramMessages
+                                        ChatBrand.Signal -> TickSlot.SignalMessages
+                                        ChatBrand.Discord -> TickSlot.DiscordMessages
                                         null -> TickSlot.Notifications
                                     },
                                 )
@@ -979,6 +988,8 @@ class IslandOverlaySession(
                 val voipAllowed = when (origin) {
                     CallOrigin.WhatsApp -> settings.whatsappCallsEnabled
                     CallOrigin.Telegram -> settings.telegramCallsEnabled
+                    CallOrigin.Signal -> settings.signalCallsEnabled
+                    CallOrigin.Discord -> settings.discordCallsEnabled
                     CallOrigin.Phone -> true
                 }
                 if (!settings.pillCallsEnabled || !voipAllowed) {
@@ -1019,11 +1030,15 @@ class IslandOverlaySession(
                                 brand = when (origin) {
                                     CallOrigin.WhatsApp -> ChatBrand.WhatsApp
                                     CallOrigin.Telegram -> ChatBrand.Telegram
+                                    CallOrigin.Signal -> ChatBrand.Signal
+                                    CallOrigin.Discord -> ChatBrand.Discord
                                     CallOrigin.Phone -> null
                                 },
                                 tickSlot = when (origin) {
                                     CallOrigin.WhatsApp -> TickSlot.WhatsAppCalls
                                     CallOrigin.Telegram -> TickSlot.TelegramCalls
+                                    CallOrigin.Signal -> TickSlot.SignalCalls
+                                    CallOrigin.Discord -> TickSlot.DiscordCalls
                                     CallOrigin.Phone -> TickSlot.Calls
                                 },
                             )

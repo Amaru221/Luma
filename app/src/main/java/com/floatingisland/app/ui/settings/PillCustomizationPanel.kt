@@ -81,9 +81,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.floatingisland.app.data.IconColorOption
 import com.floatingisland.app.data.IconEditTarget
+import com.floatingisland.app.data.IconOption
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.app.data.MessageContactDisplay
 import com.floatingisland.app.data.PillContentAnimation
 import com.floatingisland.app.data.PillContentVariant
 import com.floatingisland.app.data.PillCustomization
@@ -101,16 +103,23 @@ import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.data.isSlotCustomized
 import com.floatingisland.app.data.isTickCustomized
 import com.floatingisland.app.data.label
+import com.floatingisland.app.data.messageContactDisplayFor
+import com.floatingisland.app.data.messageContactKeyForBrand
 import com.floatingisland.app.data.pillCustomization
 import com.floatingisland.app.data.pillCustomKey
 import com.floatingisland.app.data.resetPillCustomization
 import com.floatingisland.app.data.resetSlot
 import com.floatingisland.app.data.resetTick
 import com.floatingisland.app.data.tickStyleFor
+import com.floatingisland.app.data.withMessageContactDisplay
 import com.floatingisland.app.data.withPillSide
 import com.floatingisland.app.data.withTickStyle
 import com.floatingisland.app.i18n.Text
+import com.floatingisland.app.ui.island.BrandGlyph
+import com.floatingisland.app.ui.island.brandTint
 import com.floatingisland.app.ui.island.ChargingRing
+import com.floatingisland.app.ui.island.PREVIEW_CONTACT_PHOTO_ID
+import com.floatingisland.app.ui.island.ensurePreviewContactPhoto
 import com.floatingisland.app.ui.island.IslandAlertPillContent
 import com.floatingisland.app.ui.island.IslandHoleAlertPillContent
 import com.floatingisland.app.ui.island.IslandHolePillContent
@@ -118,7 +127,11 @@ import com.floatingisland.app.ui.island.IslandPillContent
 import com.floatingisland.app.ui.island.PillCustomizationProvider
 import com.floatingisland.app.ui.island.drawLiquidGlassBase
 import com.floatingisland.app.ui.island.drawLiquidGlassOverlay
+import com.floatingisland.app.ui.island.effectiveMessageOption
 import com.floatingisland.app.ui.island.effectiveTickLook
+import com.floatingisland.app.ui.island.isMessageBrandOptionId
+import com.floatingisland.app.ui.island.messageBrandForTick
+import com.floatingisland.app.ui.island.messageBrandOptionId
 import com.floatingisland.app.ui.island.slotVectorFor
 import com.floatingisland.app.ui.island.tickGlyphVector
 import com.floatingisland.app.ui.theme.IslandColors
@@ -163,11 +176,15 @@ private fun previewAlertForTick(tick: TickSlot): IslandAlert = when (tick) {
     TickSlot.LowBattery -> IslandAlert("Batería baja · 15%", AlertIcon.BatteryLow, 0xFFFF8E86, tickSlot = tick)
     TickSlot.WhatsAppMessages -> IslandAlert("Nuevo mensaje", AlertIcon.Message, 0xFF25D366, brand = ChatBrand.WhatsApp, tickSlot = tick)
     TickSlot.TelegramMessages -> IslandAlert("Nuevo mensaje", AlertIcon.Message, 0xFF2AABEE, brand = ChatBrand.Telegram, tickSlot = tick)
+    TickSlot.SignalMessages -> IslandAlert("Nuevo mensaje", AlertIcon.Message, 0xFF3A76F0, brand = ChatBrand.Signal, tickSlot = tick)
+    TickSlot.DiscordMessages -> IslandAlert("Nuevo mensaje", AlertIcon.Message, 0xFF5865F2, brand = ChatBrand.Discord, tickSlot = tick)
     TickSlot.Notifications -> IslandAlert("Nueva notificación", AlertIcon.Message, 0xFF7FD8A4, tickSlot = tick)
     TickSlot.Browser -> IslandAlert("Nueva pestaña", AlertIcon.Info, 0xFF8FC7FF, tickSlot = tick)
     TickSlot.Calls -> IslandAlert("Llamada entrante", AlertIcon.Phone, 0xFF66E09A, tickSlot = tick)
     TickSlot.WhatsAppCalls -> IslandAlert("Llamada entrante", AlertIcon.Phone, 0xFF25D366, brand = ChatBrand.WhatsApp, tickSlot = tick)
     TickSlot.TelegramCalls -> IslandAlert("Llamada entrante", AlertIcon.Phone, 0xFF2AABEE, brand = ChatBrand.Telegram, tickSlot = tick)
+    TickSlot.SignalCalls -> IslandAlert("Llamada entrante", AlertIcon.Phone, 0xFF3A76F0, brand = ChatBrand.Signal, tickSlot = tick)
+    TickSlot.DiscordCalls -> IslandAlert("Llamada entrante", AlertIcon.Phone, 0xFF5865F2, brand = ChatBrand.Discord, tickSlot = tick)
     TickSlot.Navigation -> IslandAlert("Gira a la derecha", AlertIcon.Info, 0xFF8FC7FF, tickSlot = tick)
     TickSlot.LockPulse -> IslandAlert("", AlertIcon.Lock, 0xFF9AD7FF, status = true, active = true, tickSlot = tick)
     TickSlot.Volume -> IslandAlert("Volumen · 70%", AlertIcon.Volume, 0xFF7FE3F0, tickSlot = tick)
@@ -208,12 +225,16 @@ private fun previewAlertForSlot(slot: IconSlot): IslandAlert? = when (slot) {
 
 private fun previewItemForTick(tick: TickSlot): IslandItem? = when (tick) {
     TickSlot.Charging -> ChargingItem(percent = 82)
-    TickSlot.WhatsAppMessages -> NotificationItem(appLabel = "WhatsApp", sender = "Lucía", message = "¿Vienes a cenar?", brand = ChatBrand.WhatsApp)
-    TickSlot.TelegramMessages -> NotificationItem(appLabel = "Telegram", sender = "Diego", message = "Te paso la ubicación", brand = ChatBrand.Telegram)
+    TickSlot.WhatsAppMessages -> NotificationItem(appLabel = "WhatsApp", sender = "Emma", message = "¿Vienes a cenar?", brand = ChatBrand.WhatsApp, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.TelegramMessages -> NotificationItem(appLabel = "Telegram", sender = "Diego", message = "Te paso la ubicación", brand = ChatBrand.Telegram, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.SignalMessages -> NotificationItem(appLabel = "Signal", sender = "Emma", message = "¿Nos vemos esta tarde?", brand = ChatBrand.Signal, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.DiscordMessages -> NotificationItem(appLabel = "Discord", sender = "Alex", message = "¿Entras a la llamada?", brand = ChatBrand.Discord, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
     TickSlot.Notifications, TickSlot.Browser -> NotificationItem(appLabel = "Noticias", sender = "Marta", message = "Nueva actualización disponible")
     TickSlot.Calls -> CallItem(callerName = "Mamá", state = CallState.Ringing, origin = CallOrigin.Phone)
-    TickSlot.WhatsAppCalls -> CallItem(callerName = "Lucía", state = CallState.Ringing, origin = CallOrigin.WhatsApp)
+    TickSlot.WhatsAppCalls -> CallItem(callerName = "Emma", state = CallState.Ringing, origin = CallOrigin.WhatsApp)
     TickSlot.TelegramCalls -> CallItem(callerName = "Diego", state = CallState.Ringing, origin = CallOrigin.Telegram, isVideo = true)
+    TickSlot.SignalCalls -> CallItem(callerName = "Emma", state = CallState.Ringing, origin = CallOrigin.Signal, isVideo = true)
+    TickSlot.DiscordCalls -> CallItem(callerName = "Alex", state = CallState.Ringing, origin = CallOrigin.Discord)
     TickSlot.Navigation -> NavigationItem()
     else -> null
 }
@@ -330,9 +351,20 @@ fun PillCustomizationPanel(
         }
     }
 
+    fun selectContactDisplay(display: MessageContactDisplay) {
+        onUpdate { current -> current.withMessageContactDisplay(key, display) }
+    }
+
     fun selectLeftGlyph(slot: IconSlot, optionId: String) {
         onUpdate { current ->
-            current.copy(iconChoices = current.iconChoices + (slot to optionId))
+            // Selecting WhatsApp/Telegram's own icon clears the legacy generic override so the Home row
+            // and the pill both return to the brand art; generic choices keep the legacy sync.
+            val choices = if (isMessageBrandOptionId(optionId)) {
+                current.iconChoices - slot
+            } else {
+                current.iconChoices + (slot to optionId)
+            }
+            current.copy(iconChoices = choices)
                 .withPillSide(key, PillSide.Left) { it.copy(glyph = optionId) }
         }
     }
@@ -499,6 +531,9 @@ fun PillCustomizationPanel(
                                 target = target,
                                 side = side,
                                 style = sideStyle,
+                                contactDisplay = customization.contactDisplay,
+                                showContactDisplay = target.slot == IconSlot.Message && messageBrandForTick(target.tickSlot) != null,
+                                onSelectContactDisplay = { display -> selectContactDisplay(display) },
                                 onUpdate = { transform -> updateSide(transform) },
                             )
                             PanelTab.Icon -> PanelIconTab(
@@ -834,12 +869,22 @@ private fun RealPillPreview(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalIslandPalette.current
+    if (item is NotificationItem && item.avatarPhotoId == PREVIEW_CONTACT_PHOTO_ID) {
+        remember { ensurePreviewContactPhoto() }
+    }
+    // Grow the capsule to fit the sender's name exactly like the real overlay does for this pill.
+    val shownItem = if (item is NotificationItem) {
+        item.copy(
+            pillShowsSenderName = settings.messageContactDisplayFor(messageContactKeyForBrand(item.brand)) ==
+                MessageContactDisplay.Name,
+        )
+    } else item
     val holeEnabled = settings.cameraHoleActive
     val holeWidthDp = settings.normalizedCameraHoleWidthDp
     val holeHeightDp = settings.normalizedCameraHoleHeightDp
     val geometry = previewPillGeometry(
         settings = settings,
-        item = item,
+        item = shownItem,
         alert = alert,
         screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat(),
     ) ?: return
@@ -876,11 +921,11 @@ private fun RealPillPreview(
                     } else {
                         IslandAlertPillContent(alert = alert)
                     }
-                } else if (item != null) {
+                } else if (shownItem != null) {
                     if (holeEnabled) {
-                        IslandHolePillContent(item = item, holeWidthDp = holeWidthDp)
+                        IslandHolePillContent(item = shownItem, holeWidthDp = holeWidthDp)
                     } else {
-                        IslandPillContent(item = item)
+                        IslandPillContent(item = shownItem)
                     }
                 }
             }
@@ -953,6 +998,9 @@ private fun PanelContentTab(
     target: IconEditTarget,
     side: PillSide,
     style: PillSideStyle,
+    contactDisplay: MessageContactDisplay,
+    showContactDisplay: Boolean,
+    onSelectContactDisplay: (MessageContactDisplay) -> Unit,
     onUpdate: ((PillSideStyle) -> PillSideStyle) -> Unit,
 ) {
     val sideHint = when {
@@ -965,6 +1013,30 @@ private fun PanelContentTab(
         title = if (side == PillSide.Left) "Lado izquierdo" else "Lado derecho",
         body = sideHint,
     )
+    if (showContactDisplay) {
+        SectionLabel("Contacto en la píldora")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            MessageContactDisplay.entries.forEach { display ->
+                val description = when (display) {
+                    MessageContactDisplay.Count -> "1 msg"
+                    MessageContactDisplay.Name -> "Nombre real"
+                    MessageContactDisplay.Photo -> "Foto o inicial"
+                }
+                ChoiceTile(
+                    title = display.label,
+                    subtitle = description,
+                    selected = contactDisplay == display,
+                    onClick = { onSelectContactDisplay(display) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Text(
+            text = "Sustituye el contador del lado derecho por el nombre o la foto de quien te escribe (si la notificación incluye foto; si no, muestra su inicial).",
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
+        )
+    }
     SectionLabel("Variante de contenido")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         PillContentVariant.entries.forEach { variant ->
@@ -1068,26 +1140,56 @@ private fun PanelIconTab(
     val tick = target.tickSlot
     when {
         side == PillSide.Left && slot != null -> {
-            val selected = style.glyph?.takeIf { id -> slot.options.any { it.id == id } } ?: settings.iconOptionId(slot)
+            // WhatsApp / Telegram message rows include their own app icon as the default choice, ahead
+            // of the generic Message glyphs.
+            val messageBrand = if (slot == IconSlot.Message) messageBrandForTick(target.tickSlot) else null
+            val brandOption = messageBrand?.let { messageBrandOptionId(it) }
+            val selected = if (messageBrand != null) {
+                effectiveMessageOption(messageBrand)
+            } else {
+                style.glyph?.takeIf { id -> slot.options.any { it.id == id } } ?: settings.iconOptionId(slot)
+            }
+            val options = buildList {
+                if (messageBrand != null && brandOption != null) {
+                    add(
+                        IconOption(
+                            id = brandOption,
+                            label = when (messageBrand) {
+                                ChatBrand.WhatsApp -> "WhatsApp"
+                                ChatBrand.Telegram -> "Telegram"
+                                ChatBrand.Signal -> "Signal"
+                                ChatBrand.Discord -> "Discord"
+                            },
+                        )
+                    )
+                }
+                addAll(slot.options)
+            }
             IdleWeatherHint(target = target, settings = settings, side = side)
             PanelInfoCard(
-                icon = slotVectorFor(slot, selected),
+                icon = slotVectorFor(slot, if (isMessageBrandOptionId(selected)) IconSlot.Message.defaultOption else selected),
                 title = slot.label,
                 body = "Elige el dibujo del lado izquierdo. También se actualiza en Inicio.",
+                brand = if (isMessageBrandOptionId(selected)) messageBrand else null,
             )
             SectionLabel("Icono")
             ChoiceCarousel {
-                slot.options.forEach { option ->
+                options.forEach { option ->
+                    val isBrandOption = isMessageBrandOptionId(option.id) && messageBrand != null
                     FilterChip(
                         selected = selected == option.id,
                         onClick = { onSelectLeftGlyph(slot, option.id) },
                         label = { Text(option.label, fontSize = 12.sp) },
                         leadingIcon = {
-                            Icon(
-                                imageVector = slotVectorFor(slot, option.id),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
+                            if (isBrandOption && messageBrand != null) {
+                                BrandGlyph(brand = messageBrand, size = 16.dp, contentDescription = null)
+                            } else {
+                                Icon(
+                                    imageVector = slotVectorFor(slot, option.id),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
                         },
                     )
                 }
@@ -1263,12 +1365,16 @@ private fun PanelStyleTab(
     }
     IdleWeatherHint(target = target, settings = settings, side = side)
     val palette = LocalIslandPalette.current
-    val accent = style.color.argb?.let { Color(it) } ?: when {
-        side == PillSide.Left && target.slot != null -> previewColor(target.slot, IconColorOption.Auto)
-        else -> palette.primary
-    }
     val slot = target.slot
     val tick = target.tickSlot
+    val messageBrand = if (side == PillSide.Left && slot == IconSlot.Message) messageBrandForTick(tick) else null
+    val brandSelected = messageBrand != null && effectiveMessageOption(messageBrand) == messageBrandOptionId(messageBrand)
+    val brandSample = if (brandSelected) messageBrand else null
+    val accent = style.color.argb?.let { Color(it) } ?: when {
+        brandSample != null -> brandTint(brandSample)
+        side == PillSide.Left && slot != null -> previewColor(slot, IconColorOption.Auto)
+        else -> palette.primary
+    }
     val glyphVector: ImageVector = if (side == PillSide.Right && tick != null) {
         val base = settings.tickStyleFor(tick).glyph
         val selected = style.glyph?.let { name -> TickGlyph.entries.firstOrNull { it.name == name } } ?: base
@@ -1307,7 +1413,7 @@ private fun PanelStyleTab(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                IconFillSample(fill = fill, accent = accent, icon = glyphVector)
+                IconFillSample(fill = fill, accent = accent, icon = glyphVector, brand = brandSample)
                 Text(
                     text = fill.label,
                     color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -1402,7 +1508,7 @@ private fun PanelStyleTab(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                EffectSample(effect = effect, accent = accent, icon = glyphVector)
+                EffectSample(effect = effect, accent = accent, icon = glyphVector, brand = brandSample)
                 Text(
                     text = label,
                     color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -1446,7 +1552,7 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun PanelInfoCard(icon: ImageVector, title: String, body: String) {
+private fun PanelInfoCard(icon: ImageVector, title: String, body: String, brand: ChatBrand? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1463,7 +1569,11 @@ private fun PanelInfoCard(icon: ImageVector, title: String, body: String) {
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            if (brand != null) {
+                BrandGlyph(brand = brand, size = 20.dp, contentDescription = null)
+            } else {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            }
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -1536,7 +1646,7 @@ private fun ChoiceTile(
 }
 
 @Composable
-private fun IconFillSample(fill: PillIconFill, accent: Color, icon: ImageVector) {
+private fun IconFillSample(fill: PillIconFill, accent: Color, icon: ImageVector, brand: ChatBrand? = null) {
     val container: Color
     val tint: Color
     when (fill) {
@@ -1560,7 +1670,11 @@ private fun IconFillSample(fill: PillIconFill, accent: Color, icon: ImageVector)
             .background(container),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        if (brand != null) {
+            BrandGlyph(brand = brand, size = 18.dp, tint = if (fill == PillIconFill.Filled) Color.White else accent, contentDescription = null)
+        } else {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        }
     }
 }
 
@@ -1605,7 +1719,7 @@ private fun ShapeSample(shape: PillIconShape, color: Color, size: Dp) {
 }
 
 @Composable
-private fun EffectSample(effect: PillIconEffect, accent: Color, icon: ImageVector) {
+private fun EffectSample(effect: PillIconEffect, accent: Color, icon: ImageVector, brand: ChatBrand? = null) {
     val palette = LocalIslandPalette.current
     Box(
         modifier = Modifier.size(34.dp),
@@ -1644,7 +1758,11 @@ private fun EffectSample(effect: PillIconEffect, accent: Color, icon: ImageVecto
                 .background(if (effect == PillIconEffect.None) palette.primary.copy(alpha = 0.0f) else accent.copy(alpha = 0.24f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(13.dp))
+            if (brand != null) {
+                BrandGlyph(brand = brand, size = 13.dp, tint = accent, contentDescription = null)
+            } else {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(13.dp))
+            }
         }
     }
 }

@@ -66,6 +66,13 @@ enum class PillContentVariant(val label: String) {
     Bold("Destacado"),
 }
 
+/** What a message pill shows on its value side: message count (default), contact name or contact photo. */
+enum class MessageContactDisplay(val label: String) {
+    Count("Contador"),
+    Name("Nombre"),
+    Photo("Foto"),
+}
+
 /**
  * Per-side customization of one pill. Every field has the historical default so an empty style
  * reproduces the designed look bit for bit (goldens unchanged unless the user customizes a pill).
@@ -91,8 +98,10 @@ data class PillSideStyle(
 data class PillCustomization(
     val left: PillSideStyle = PillSideStyle(),
     val right: PillSideStyle = PillSideStyle(),
+    /** Message rows only: count ("1 msg") by default, or the sender's name / contact photo. */
+    val contactDisplay: MessageContactDisplay = MessageContactDisplay.Count,
 ) {
-    val isDefault: Boolean get() = left.isDefault && right.isDefault
+    val isDefault: Boolean get() = left.isDefault && right.isDefault && contactDisplay == MessageContactDisplay.Count
 
     fun side(side: PillSide): PillSideStyle = if (side == PillSide.Left) left else right
 
@@ -118,6 +127,8 @@ fun IslandItem.pillCustomKey(): String? = when (this) {
         when (brand) {
             ChatBrand.WhatsApp -> TickSlot.WhatsAppMessages
             ChatBrand.Telegram -> TickSlot.TelegramMessages
+            ChatBrand.Signal -> TickSlot.SignalMessages
+            ChatBrand.Discord -> TickSlot.DiscordMessages
             null -> TickSlot.Notifications
         },
     )
@@ -126,6 +137,8 @@ fun IslandItem.pillCustomKey(): String? = when (this) {
         when (origin) {
             CallOrigin.WhatsApp -> TickSlot.WhatsAppCalls
             CallOrigin.Telegram -> TickSlot.TelegramCalls
+            CallOrigin.Signal -> TickSlot.SignalCalls
+            CallOrigin.Discord -> TickSlot.DiscordCalls
             CallOrigin.Phone -> TickSlot.Calls
         },
     )
@@ -164,10 +177,31 @@ fun IslandSettings.withPillSide(
 fun IslandSettings.resetPillCustomization(key: String): IslandSettings =
     copy(pillCustomizations = pillCustomizations - key)
 
+/** Stores the message value display (count / name / photo) for [key]; clears the entry when default. */
+fun IslandSettings.withMessageContactDisplay(key: String, display: MessageContactDisplay): IslandSettings {
+    val next = pillCustomization(key).copy(contactDisplay = display)
+    return copy(
+        pillCustomizations = if (next.isDefault) pillCustomizations - key else pillCustomizations + (key to next),
+    )
+}
+
+/** Keys of the message rows: the contact count/name/photo choice only applies to them. */
+fun messageContactKeyForBrand(brand: ChatBrand?): String? = when (brand) {
+    ChatBrand.WhatsApp -> pillCustomKey(IconSlot.Message, TickSlot.WhatsAppMessages)
+    ChatBrand.Telegram -> pillCustomKey(IconSlot.Message, TickSlot.TelegramMessages)
+    ChatBrand.Signal -> pillCustomKey(IconSlot.Message, TickSlot.SignalMessages)
+    ChatBrand.Discord -> pillCustomKey(IconSlot.Message, TickSlot.DiscordMessages)
+    null -> null
+}
+
+/** Resolved value display of a message pill (Count by default). */
+fun IslandSettings.messageContactDisplayFor(key: String?): MessageContactDisplay =
+    if (key == null) MessageContactDisplay.Count else pillCustomization(key).contactDisplay
+
 /** Encodes every pill customization into one compact DataStore string. */
 fun encodePillCustomizations(map: Map<String, PillCustomization>): String =
     map.filterValues { !it.isDefault }.entries.joinToString(";") { (key, custom) ->
-        "$key,${encodeSide(custom.left)},${encodeSide(custom.right)}"
+        "$key,${encodeSide(custom.left)},${encodeSide(custom.right)},${custom.contactDisplay.name}"
     }
 
 private fun encodeSide(s: PillSideStyle): String = listOf(
@@ -187,12 +221,16 @@ fun decodePillCustomizations(raw: String): Map<String, PillCustomization> {
     for (entry in raw.split(';')) {
         if (entry.isBlank()) continue
         val parts = entry.split(',')
-        if (parts.size != 3) continue
+        if (parts.size < 3) continue
         val key = parts[0]
         if (key.isBlank()) continue
         val left = decodeSide(parts[1])
         val right = decodeSide(parts[2])
-        val custom = PillCustomization(left, right)
+        // Entries saved before contact display existed have only 3 comma-separated fields: keep Count.
+        val contactDisplay = parts.getOrNull(3)
+            ?.let { name -> MessageContactDisplay.entries.firstOrNull { it.name == name } }
+            ?: MessageContactDisplay.Count
+        val custom = PillCustomization(left, right, contactDisplay)
         if (!custom.isDefault) out[key] = custom
     }
     return out

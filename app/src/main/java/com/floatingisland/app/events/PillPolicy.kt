@@ -69,16 +69,19 @@ object PillPolicy {
 
     /** Chat apps have their own message switch and never depend on the generic Notifications toggle. */
     fun isChatPackage(packageName: String): Boolean =
-        WhatsAppKit.isWhatsAppPackage(packageName) || TelegramKit.isTelegramPackage(packageName)
+        VoipKits.all.any { it.isAppPackage(packageName) }
 
     /**
      * True when notifications from [packageName] may be shown with the current feature switches.
-     * Each category has its own switch: WhatsApp/Telegram messages, browser, navigation and generic
-     * notifications ("Notificaciones"); chat apps work even when the generic Notifications switch is off.
+     * Each category has its own switch: WhatsApp/Telegram/Signal/Discord messages, browser, navigation
+     * and generic notifications ("Notificaciones"); chat apps work even when the generic Notifications
+     * switch is off.
      */
     fun notificationAllowed(packageName: String, settings: IslandSettings): Boolean {
         if (WhatsAppKit.isWhatsAppPackage(packageName)) return settings.whatsappMessagesEnabled
         if (TelegramKit.isTelegramPackage(packageName)) return settings.telegramMessagesEnabled
+        if (SignalKit.isSignalPackage(packageName)) return settings.signalMessagesEnabled
+        if (DiscordKit.isDiscordPackage(packageName)) return settings.discordMessagesEnabled
         return when (categoryOf(packageName)) {
             NotificationCategory.Browser -> settings.pillBrowserEnabled
             NotificationCategory.Navigation -> settings.pillNavigationEnabled
@@ -98,6 +101,8 @@ object PillPolicy {
         is com.floatingisland.core.model.CallItem -> settings.pillCallsEnabled && when (item.origin) {
             com.floatingisland.core.model.CallOrigin.WhatsApp -> settings.whatsappCallsEnabled
             com.floatingisland.core.model.CallOrigin.Telegram -> settings.telegramCallsEnabled
+            com.floatingisland.core.model.CallOrigin.Signal -> settings.signalCallsEnabled
+            com.floatingisland.core.model.CallOrigin.Discord -> settings.discordCallsEnabled
             com.floatingisland.core.model.CallOrigin.Phone -> true
         }
         is com.floatingisland.core.model.TailscaleItem -> settings.tailscalePillEnabled

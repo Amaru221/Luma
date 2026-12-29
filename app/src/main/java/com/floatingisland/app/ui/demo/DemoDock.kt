@@ -107,6 +107,8 @@ import com.floatingisland.app.events.MediaTest
 import com.floatingisland.app.events.ReplyTest
 import com.floatingisland.app.events.VolumeKit
 import com.floatingisland.app.events.TelegramTest
+import com.floatingisland.app.events.SignalTest
+import com.floatingisland.app.events.DiscordTest
 import com.floatingisland.app.events.WhatsAppTest
 import com.floatingisland.app.events.WeatherTest
 import com.floatingisland.app.ui.island.IslandStageController
@@ -502,6 +504,8 @@ private fun LiveControls(
     }
     var lastWhatsAppTest by remember { mutableStateOf<String?>(null) }
     var lastTelegramTest by remember { mutableStateOf<String?>(null) }
+    var lastSignalTest by remember { mutableStateOf<String?>(null) }
+    var lastDiscordTest by remember { mutableStateOf<String?>(null) }
     var pendingWhatsAppPost by remember { mutableStateOf<(() -> Unit)?>(null) }
     val waPermissionRule = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) pendingWhatsAppPost?.invoke()
@@ -886,6 +890,114 @@ private fun LiveControls(
                     icon = Icons.Rounded.Videocam,
                     label = "Vídeo",
                     onClick = { postWhatsApp { TelegramTest.postCall(context, video = true) } },
+                    style = DockButtonStyle.Outline,
+                    height = 34.dp,
+                )
+            }
+        }
+
+        // Signal message test: rides the real Signal path (blue identity, sender/message, inline reply).
+        LiveSourceRow(
+            icon = Icons.Rounded.ChatBubble,
+            title = "Prueba de mensaje de Signal",
+            subtitle = when {
+                status.lastSignalReply != null -> "Respuesta recibida: \"${status.lastSignalReply}\""
+                lastSignalTest != null -> "Publicado: $lastSignalTest · abre la isla para responder"
+                else -> "Publica una notificación MessagingStyle de Signal con Reply inline"
+            },
+        ) {
+            DockButton(
+                icon = Icons.Rounded.Send,
+                label = if (status.lastSignalReply == null) "Publicar" else "Otra vez",
+                onClick = {
+                    postWhatsApp {
+                        graph.onSignalTestPosted()
+                        lastSignalTest = if (SignalTest.postMessage(context)) "Emma" else null
+                    }
+                },
+                style = DockButtonStyle.Outline,
+                height = 34.dp,
+            )
+        }
+
+        // Signal call test: incoming voice/video call with Answer / Decline / Hang up / Mute.
+        LiveSourceRow(
+            icon = Icons.Rounded.Call,
+            title = "Prueba de llamada de Signal",
+            subtitle = when {
+                status.callOrigin == CallOrigin.Signal && status.callRinging ->
+                    "Llamada entrante de ${if (status.callIsVideo) "vídeo" else "voz"} · ${status.callCaller ?: "Signal"}"
+                status.callOrigin == CallOrigin.Signal && status.callActive ->
+                    "En llamada de Signal · ${status.callCaller ?: "Signal"} · ${callDurationLabel(status.callDurationMs)}"
+                else -> "Publica una llamada entrante de Signal y responde / rechaza desde la isla"
+            },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                DockButton(
+                    icon = Icons.Rounded.Call,
+                    label = "Voz",
+                    onClick = { postWhatsApp { SignalTest.postCall(context, video = false) } },
+                    style = DockButtonStyle.Outline,
+                    height = 34.dp,
+                )
+                DockButton(
+                    icon = Icons.Rounded.Videocam,
+                    label = "Vídeo",
+                    onClick = { postWhatsApp { SignalTest.postCall(context, video = true) } },
+                    style = DockButtonStyle.Outline,
+                    height = 34.dp,
+                )
+            }
+        }
+
+        // Discord message test: rides the real Discord path (blurple identity, sender/message, inline reply).
+        LiveSourceRow(
+            icon = Icons.Rounded.ChatBubble,
+            title = "Prueba de mensaje de Discord",
+            subtitle = when {
+                status.lastDiscordReply != null -> "Respuesta recibida: \"${status.lastDiscordReply}\""
+                lastDiscordTest != null -> "Publicado: $lastDiscordTest · abre la isla para responder"
+                else -> "Publica una notificación de mensaje directo de Discord con Reply inline"
+            },
+        ) {
+            DockButton(
+                icon = Icons.Rounded.Send,
+                label = if (status.lastDiscordReply == null) "Publicar" else "Otra vez",
+                onClick = {
+                    postWhatsApp {
+                        graph.onDiscordTestPosted()
+                        lastDiscordTest = if (DiscordTest.postMessage(context)) "Alex" else null
+                    }
+                },
+                style = DockButtonStyle.Outline,
+                height = 34.dp,
+            )
+        }
+
+        // Discord call test: incoming voice/video call with Answer / Decline / Hang up / Mute.
+        LiveSourceRow(
+            icon = Icons.Rounded.Call,
+            title = "Prueba de llamada de Discord",
+            subtitle = when {
+                status.callOrigin == CallOrigin.Discord && status.callRinging ->
+                    "Llamada entrante de ${if (status.callIsVideo) "vídeo" else "voz"} · ${status.callCaller ?: "Discord"}"
+                status.callOrigin == CallOrigin.Discord && status.callActive ->
+                    "En llamada de Discord · ${status.callCaller ?: "Discord"} · ${callDurationLabel(status.callDurationMs)}"
+                else -> "Publica una llamada entrante de Discord y responde / rechaza desde la isla"
+            },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                DockButton(
+                    icon = Icons.Rounded.Call,
+                    label = "Voz",
+                    onClick = { postWhatsApp { DiscordTest.postCall(context, video = false) } },
+                    style = DockButtonStyle.Outline,
+                    height = 34.dp,
+                )
+                DockButton(
+                    icon = Icons.Rounded.Videocam,
+                    label = "Vídeo",
+                    onClick = { postWhatsApp { DiscordTest.postCall(context, video = true) } },
                     style = DockButtonStyle.Outline,
                     height = 34.dp,
                 )

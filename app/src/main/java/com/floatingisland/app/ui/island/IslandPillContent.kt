@@ -86,7 +86,10 @@ import androidx.compose.ui.unit.sp
 import com.floatingisland.app.data.IconColorOption
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
+import com.floatingisland.app.data.MessageContactDisplay
 import com.floatingisland.app.data.PillContentAnimation
+import com.floatingisland.app.data.messageContactDisplayFor
+import com.floatingisland.app.data.messageContactKeyForBrand
 import com.floatingisland.app.data.hasWeatherFor
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
@@ -206,6 +209,12 @@ internal fun AlertGlyph(alert: IslandAlert, modifier: Modifier = Modifier, size:
             left.effect != com.floatingisland.app.data.PillIconEffect.None
         )
     when {
+        // WhatsApp / Telegram message pulses: the app's own icon is the default choice and stays the
+        // brand icon under colour/fill/shape/effect customization; a generic Message glyph swaps it.
+        alert.icon == AlertIcon.Message && brand != null && slot != null &&
+            effectiveMessageOption(brand) == messageBrandOptionId(brand) -> {
+            SlotBrandIcon(brand = brand, size = size, alert = true, dimmed = dim)
+        }
         // Charging bolt: bare glyph, green by default; a custom colour tints the bolt itself.
         alert.icon == AlertIcon.Bolt && !sideUsesIcon -> {
             val custom = if (left == null) settings.iconColorOption(IconSlot.Charging).argb?.let { Color(it) } else sideCustom(IconSlot.Charging)
@@ -248,20 +257,6 @@ internal fun AlertGlyph(alert: IslandAlert, modifier: Modifier = Modifier, size:
                     iconSize = size * 0.58f,
                 )
             }
-        }
-        // WhatsApp / Telegram message pulses: the brand logo by default (the user can still swap the
-        // Message glyph in the inline icon editor; a custom Message colour tints the logo).
-        alert.icon == AlertIcon.Message && brand != null && slot != null &&
-            !sideUsesIcon && settings.iconOptionId(IconSlot.Message) == IconSlot.Message.defaultOption -> {
-            val custom = sideCustom(IconSlot.Message)
-            val base = custom ?: brandTint(brand)
-            BrandGlyphBubble(
-                brand = brand,
-                tint = if (dim) base.copy(alpha = 0.58f) else base,
-                container = base.copy(alpha = if (dim) 0.14f else 0.26f),
-                modifier = if (left != null) Modifier.pillVariant(left.variant) else Modifier,
-                size = size,
-            )
         }
         // Every semantic slot (battery, volume, timer, message, call, Wi‑Fi, Bluetooth, DND, location…).
         slot != null -> {
@@ -350,12 +345,16 @@ private fun CallPill(item: CallItem, modifier: Modifier) {
     val gradient = when (item.origin) {
         CallOrigin.WhatsApp -> Brush.linearGradient(listOf(Color(0xFF8CF0B0), Color(0xFF25D366)))
         CallOrigin.Telegram -> Brush.linearGradient(listOf(Color(0xFF7FD4FF), Color(0xFF2AABEE)))
+        CallOrigin.Signal -> Brush.linearGradient(listOf(Color(0xFFA6C8FF), Color(0xFF3A76F0)))
+        CallOrigin.Discord -> Brush.linearGradient(listOf(Color(0xFFB4BCFF), Color(0xFF5865F2)))
         CallOrigin.Phone -> Brush.linearGradient(listOf(Color(0xFFA9F5C0), Color(0xFF3BB273)))
     }
     val ink = if (item.origin == CallOrigin.Telegram) Color(0xFF06131F) else Color(0xFF06170D)
     val labelColor = when (item.origin) {
         CallOrigin.WhatsApp -> Color(0xFF7BE89F)
         CallOrigin.Telegram -> Color(0xFF7FD0FF)
+        CallOrigin.Signal -> Color(0xFF8FB6FF)
+        CallOrigin.Discord -> Color(0xFFAAB2FF)
         CallOrigin.Phone -> Color(0xFF8BE9A8)
     }
     PillRow(modifier, horizontalPadding = if (voip) 7.dp else 9.dp) {
@@ -512,36 +511,68 @@ private fun FlashlightPill(item: FlashlightItem, modifier: Modifier) {
 private fun NotificationPill(item: NotificationItem, modifier: Modifier) {
     val brand = item.brand
     PillRow(modifier, horizontalPadding = 8.dp) {
-        if (leftSlotOverridesBrand(IconSlot.Message)) {
-            // Panel customization (glyph, colour, fill, shape, effect) replaces the brand logo/initial
-            // with the same semantic icon chip used by alerts and the rest of the pills.
-            SlotIconBubble(
-                slot = IconSlot.Message,
-                defaultTint = if (brand != null) Color(0xFF0B0D12) else Color.White,
-                defaultContainer = if (brand != null) brandTint(brand) else Color(item.accent),
-                defaultGradient = null,
-                size = 22.dp,
-                iconSize = 13.dp,
-            )
-        } else if (brand != null) {
-            BrandAvatarBubble(brand = brand, size = 22.dp)
-        } else {
-            AvatarBubble(text = item.avatarText, accent = Color(item.accent), size = 22.dp, fontSize = 11.sp)
+        when {
+            brand != null && effectiveMessageOption(brand) == messageBrandOptionId(brand) -> {
+                // Default WhatsApp / Telegram choice (also keeps the brand icon when the user only
+                // changes its colour, fill, shape or effect).
+                SlotBrandIcon(brand = brand, size = 22.dp)
+            }
+            brand != null || leftSlotOverridesBrand(IconSlot.Message) -> {
+                // Panel customization with a generic Message glyph replaces the brand logo/initial
+                // with the same semantic icon chip used by alerts and the rest of the pills.
+                SlotIconBubble(
+                    slot = IconSlot.Message,
+                    defaultTint = if (brand != null) Color(0xFF0B0D12) else Color.White,
+                    defaultContainer = if (brand != null) brandTint(brand) else Color(item.accent),
+                    defaultGradient = null,
+                    size = 22.dp,
+                    iconSize = 13.dp,
+                )
+            }
+            else -> AvatarBubble(text = item.avatarText, accent = Color(item.accent), size = 22.dp, fontSize = 11.sp)
         }
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = item.sender,
-            style = TextStyle(color = IslandColors.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
-            maxLines = 1,
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = "· ${item.message}",
-            style = TextStyle(color = Color.White.copy(alpha = 0.52f), fontSize = 11.5.sp, fontWeight = FontWeight.Normal),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        val settings = LocalIslandSettings.current
+        val display = settings.messageContactDisplayFor(messageContactKeyForBrand(brand))
+        val accent = if (brand != null) brandTint(brand) else Color(item.accent)
+        when (display) {
+            MessageContactDisplay.Count -> {
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = item.sender,
+                    style = TextStyle(color = IslandColors.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "· ${item.message}",
+                    style = TextStyle(color = Color.White.copy(alpha = 0.52f), fontSize = 11.5.sp, fontWeight = FontWeight.Normal),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            MessageContactDisplay.Name -> {
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = item.sender,
+                    style = TextStyle(color = accent, fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            MessageContactDisplay.Photo -> {
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.width(6.dp))
+                ContactPhotoAvatar(
+                    photoId = item.avatarPhotoId,
+                    fallbackText = item.avatarText,
+                    accent = accent,
+                    size = 22.dp,
+                )
+            }
+        }
     }
 }
 

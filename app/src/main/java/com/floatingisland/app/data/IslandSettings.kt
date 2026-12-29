@@ -104,6 +104,14 @@ data class IslandSettings(
     val telegramMessagesEnabled: Boolean = true,
     /** Telegram voice/video call pill (resolve from the Telegram call notification actions). */
     val telegramCallsEnabled: Boolean = false,
+    /** Signal message notifications (chat pill + inline reply). */
+    val signalMessagesEnabled: Boolean = true,
+    /** Signal voice/video call pill (resolve from the Signal call notification actions). */
+    val signalCallsEnabled: Boolean = false,
+    /** Discord direct messages (chat pill + inline reply when Discord exposes it). */
+    val discordMessagesEnabled: Boolean = true,
+    /** Discord voice/video call pill (resolve from the Discord call notification actions). */
+    val discordCallsEnabled: Boolean = false,
     /** Pinned Tailscale control pill (On/Off): stays available to connect / disconnect Tailscale. */
     val tailscalePillEnabled: Boolean = false,
     /** Status pulses (icon + tick, no text) when system states change: Wi-Fi, headphones, BT, airplane… */

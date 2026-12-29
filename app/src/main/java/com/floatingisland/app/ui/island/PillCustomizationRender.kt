@@ -45,6 +45,7 @@ import com.floatingisland.app.data.pillCustomization
 import com.floatingisland.app.data.tickSlotFor
 import com.floatingisland.app.data.tickStyleFor
 import com.floatingisland.app.ui.theme.LocalIslandSettings
+import com.floatingisland.core.model.ChatBrand
 import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.TickSlot
 import kotlin.math.abs
@@ -58,8 +59,9 @@ private fun tickSlotIconSlot(tick: TickSlot): IconSlot? = when (tick) {
     TickSlot.Charging -> IconSlot.Charging
     TickSlot.FullCharge -> null
     TickSlot.LowBattery -> IconSlot.LowBattery
-    TickSlot.WhatsAppMessages, TickSlot.TelegramMessages, TickSlot.Notifications, TickSlot.Browser -> IconSlot.Message
-    TickSlot.Calls, TickSlot.WhatsAppCalls, TickSlot.TelegramCalls -> IconSlot.Call
+    TickSlot.WhatsAppMessages, TickSlot.TelegramMessages, TickSlot.SignalMessages, TickSlot.DiscordMessages,
+    TickSlot.Notifications, TickSlot.Browser -> IconSlot.Message
+    TickSlot.Calls, TickSlot.WhatsAppCalls, TickSlot.TelegramCalls, TickSlot.SignalCalls, TickSlot.DiscordCalls -> IconSlot.Call
     TickSlot.Navigation -> IconSlot.Navigation
     TickSlot.LockPulse -> IconSlot.LockPulse
     TickSlot.Volume -> IconSlot.Volume
@@ -310,6 +312,44 @@ fun effectiveSlotLook(
         animationSpeed = side?.animationSpeed ?: 1f,
         variant = side?.variant ?: PillContentVariant.Original,
     )
+}
+
+/** WhatsApp / Telegram message rows: the brand logo is the default icon option of the Message slot. */
+fun messageBrandForTick(tick: TickSlot?): ChatBrand? = when (tick) {
+    TickSlot.WhatsAppMessages -> ChatBrand.WhatsApp
+    TickSlot.TelegramMessages -> ChatBrand.Telegram
+    TickSlot.SignalMessages -> ChatBrand.Signal
+    TickSlot.DiscordMessages -> ChatBrand.Discord
+    else -> null
+}
+
+/** Persisted glyph id of the app's own icon (selectable in the Message customization panel). */
+fun messageBrandOptionId(brand: ChatBrand): String = when (brand) {
+    ChatBrand.WhatsApp -> "brand_whatsapp"
+    ChatBrand.Telegram -> "brand_telegram"
+    ChatBrand.Signal -> "brand_signal"
+    ChatBrand.Discord -> "brand_discord"
+}
+
+fun isMessageBrandOptionId(id: String?): Boolean =
+    id == "brand_whatsapp" || id == "brand_telegram" || id == "brand_signal" || id == "brand_discord"
+
+/**
+ * Resolves the effective Message glyph for a WhatsApp/Telegram pill: the explicit panel choice, the
+ * legacy per-slot choice, or the app's own brand icon by default. Plain notifications (no brand) keep
+ * using [leftSlotOverridesBrand]/legacy options instead.
+ */
+@Composable
+fun effectiveMessageOption(brand: ChatBrand): String {
+    val brandId = messageBrandOptionId(brand)
+    val sideGlyph = LocalPillLeftStyle.current?.glyph
+    if (sideGlyph == brandId) return brandId
+    if (sideGlyph != null && IconSlot.Message.options.any { it.id == sideGlyph }) return sideGlyph
+    val legacy = LocalIslandSettings.current.iconChoices[IconSlot.Message]
+    if (legacy != null && legacy != IconSlot.Message.defaultOption && IconSlot.Message.options.any { it.id == legacy }) {
+        return legacy
+    }
+    return brandId
 }
 
 /** True when the left side asks for a chip (fill/shape/effect) instead of a bare glyph. */

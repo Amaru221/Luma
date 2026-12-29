@@ -254,7 +254,7 @@ interface VoipKit {
 
 /** Registry of every supported chat / VoIP app. */
 object VoipKits {
-    val all: List<VoipKit> = listOf(WhatsAppKit, TelegramKit)
+    val all: List<VoipKit> = listOf(WhatsAppKit, TelegramKit, SignalKit, DiscordKit)
 
     /** Kit that owns [packageName] (real app) or the in-app test notification identified by [tag]. */
     fun forSource(packageName: String, tag: String?): VoipKit? = all.firstOrNull { it.isSource(packageName, tag) }

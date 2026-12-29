@@ -28,6 +28,8 @@ data class GroupedNotification(
     val postedAt: Long,
     val accent: Long,
     val actions: List<NotificationAction>,
+    /** Cached contact photo key (sender Person icon / notification large icon) when the app provides one. */
+    val avatarPhotoId: String? = null,
 )
 
 /** All active notifications of one app collapsed into a single island card. */
@@ -127,6 +129,10 @@ data class LiveStatus(
     val lastWhatsAppReply: String? = null,
     /** Last text captured by the Telegram message test receiver (RemoteInput round trip). */
     val lastTelegramReply: String? = null,
+    /** Last text captured by the Signal message test receiver (RemoteInput round trip). */
+    val lastSignalReply: String? = null,
+    /** Last text captured by the Discord message test receiver (RemoteInput round trip). */
+    val lastDiscordReply: String? = null,
     /** Tailscale control pill status. */
     val tailscaleInstalled: Boolean = false,
     val tailscaleConnected: Boolean = false,

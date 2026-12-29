@@ -1498,3 +1498,42 @@ Wi‑Fi on, avión off).
 - **Tests/builds:** `WeatherOnlineTest` (6 tests: URL, códigos WMO, parseo de previsión, rechazo de JSON inválido, IP de
   ipwho.is/ipapi.co/ipinfo.io, etiqueta «Open-Meteo · IP/GPS» en la tarjeta) → **226 unitarios OK** (70 core + 156 app);
   **91 goldens OK**; `assembleDebug` y `assembleRelease` OK (release R8 1 837 939 B). Sin release ni bump de versión.
+
+
+## Ronda 69 - Signal/Discord, iconos de marca y contacto Nombre/Foto
+
+- **Signal y Discord (mensajes + llamadas):** nuevos `SignalKit` (`org.thoughtcrime.securesms`, azul #3A76F0) y
+  `DiscordKit` (`com.discord`, blurple #5865F2) sobre el mismo `VoipKit` que WhatsApp/Telegram: detección de paquetes y
+  tags de prueba, extracción de remitente/mensaje, llamadas entrantes/en curso (CallStyle, categoría call, acciones
+  Answer/Decline/HangUp/Mute), clave propia (`call:signal` / `call:discord`), `CallOrigin.Signal/Discord`, ticks
+  `SignalMessages/DiscordMessages/SignalCalls/DiscordCalls`, switches `signalMessages/Calls`, `discordMessages/Calls`
+  (mensajes ON, llamadas opt-in por defecto), filas en Inicio y Live, receptores `SignalTestReceiver`/`DiscordTestReceiver`
+  y helpers `SignalTest`/`DiscordTest` con `VoipTestSupport`. `PillPolicy` y `ChatBrandKit` reconocen las 4 apps.
+- **Iconos propios de la app en personalización:** para filas de mensajes (WhatsApp, Telegram, Signal, Discord) el panel
+  muestra como primera opción el icono de marca (`brand_whatsapp`, `brand_telegram`, `brand_signal`, `brand_discord`),
+  seleccionado por defecto; los glifos genéricos siguen disponibles y cambiarlos actualiza también la burbuja de Inicio.
+  `BrandGlyph`/`BrandAvatarBubble`/`BrandGlyphBubble` usan círculo sólido + glifo blanco para WhatsApp, Signal y Discord;
+  `SlotBrandIcon` mantiene el icono de marca al aplicar color/relleno/forma/efecto/animación (en lugar de sustituirlo por
+  una burbuja genérica) y los samples de Estilo muestran el icono de marca. Drawables nuevos `ic_brand_signal.xml` e
+  `ic_brand_discord.xml`.
+- **Contacto Nombre/Foto:** `MessageContactDisplay` (Contador por defecto / Nombre / Foto) en `PillCustomization`,
+  serializado como cuarto campo con decodificación compatible con entradas antiguas. En la pestaña Contenido aparece
+  «Contacto en la píldora» con las tres tarjetas; según la captura de ejemplo, sustituye el contador del ala derecha por
+  el nombre en color de marca (`Emma` en WhatsApp) o una foto circular del contacto. La foto real se extrae de
+  `MessagingStyle` `sender_person.icon` o `notification.largeIcon`, se rasteriza a 96 px y se guarda en
+  `IslandArtworkStore` (`avatarPhotoId` en `GroupedNotification`/`NotificationItem`); si no hay foto se muestra el avatar
+  con la inicial. La vista previa usa un retrato sintético para la opción Foto. `pillShowsSenderName` + geometría:
+  `IslandDimens.contactNameWingExtra` crece ambas alas simétricamente (hasta 10 caracteres; el resto se elide) para que
+  «Emma» quepa completa; el contador gana 2 dp por ala para no cortarse con fuentes anchas (3 goldens actualizados).
+- **Pruebas:** `SignalDiscordKitTest` (5 tests: paquetes/marcas/claves, remitente/mensaje, llamadas Signal voz/vídeo,
+  llamadas Discord entrantes/en curso y rechazo de mensajes o call-log, switches independientes);
+  `PillCustomizationTest` ampliado (contact display round-trip/compatibilidad, marcas Signal/Discord y previews);
+  `CameraHoleGeometryTest` actualizado (ancho de contador/nombre y hueco centrado) → **233 unitarios OK** (70 core + 163
+  app). **97 goldens OK** en `emulator-5554`: actualizados `hole_pill_notification`, `..._whatsapp`, `..._telegram`;
+  nuevos `hole_pill_notification_signal`, `hole_pill_notification_discord`, `hole_pill_notification_whatsapp_name`,
+  `hole_pill_notification_whatsapp_brand_diamond`, `hole_alert_message_signal`, `hole_alert_message_discord`.
+- **Verificación en Nothing A065:** panel de WhatsApp → Contador/Nombre («Emma» completo en verde tras ampliar la cápsula)/
+  Foto (retrato circular) en la vista previa; pestaña Icono con chip «WhatsApp» (icono de marca) seleccionado y chip
+  «Signal» en la fila de Signal; Live publicó «Prueba de mensaje de Discord» y «Prueba de llamada de Signal» y mostró
+  «Publicado: Alex» y «Llamada entrante de voz · Emma». También quedaron notificaciones de prueba en la sombra del
+  teléfono (se pueden descartar). Release R8 1 857 527 B. Sin release ni bump de versión.

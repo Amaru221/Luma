@@ -51,7 +51,10 @@ object IslandDimens {
         is MusicItem -> 100f
         is ChargingItem -> 90f
         is FlashlightItem -> 92f
-        is NotificationItem -> 118f
+        is NotificationItem -> if (item.pillShowsSenderName) {
+            // Name instead of message preview: grow gently with longer senders (up to +35 dp).
+            118f + (item.sender.trim().length.coerceIn(1, 12) - 5).coerceAtLeast(0) * 5f
+        } else 118f
         is RecordingItem -> 104f
         is TimerItem -> 92f
         is VolumeItem -> 96f
@@ -165,10 +168,23 @@ object IslandDimens {
      */
     const val CAMERA_HOLE_IDLE_TWO_DIGIT_HOUR_EXTRA = 5f
 
-    /** Per-wing extra width required by [item]: only the idle clock with a two-digit hour grows. */
+    /** Per-wing extra width required by [item]: two-digit idle clock and contact-name message pills. */
     fun holeWingExtraWidth(item: IslandItem): Float = when {
         item is IdleItem && item.time.length > 4 -> CAMERA_HOLE_IDLE_TWO_DIGIT_HOUR_EXTRA
+        item is NotificationItem && item.pillShowsSenderName -> contactNameWingExtra(item.sender)
+        // Message count ("1 msg" / "2 msgs") needs a hair more room on wide phone fonts so it never ellipsizes.
+        item is NotificationItem -> 2f
         else -> 0f
+    }
+
+    /**
+     * Extra width per wing so the contact name fits on the right wing next to the hole (bold 11.5 sp
+     * needs ~7.4 dp per glyph; names longer than 10 characters ellipsize instead of pushing the pill
+     * off-screen). Both wings grow equally so the camera hole stays centred.
+     */
+    fun contactNameWingExtra(sender: String): Float {
+        val chars = sender.trim().length.coerceIn(1, 10)
+        return (chars * 7.4f + 3f - CAMERA_HOLE_WING_WIDTH).coerceAtLeast(0f)
     }
 
     /** Clamps the hole width to the supported calibration range. */

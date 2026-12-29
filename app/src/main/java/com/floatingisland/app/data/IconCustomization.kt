@@ -263,9 +263,13 @@ val TickSlot.label: String
         TickSlot.LowBattery -> "Aviso de batería baja"
         TickSlot.WhatsAppMessages -> "Mensajes de WhatsApp"
         TickSlot.TelegramMessages -> "Mensajes de Telegram"
+        TickSlot.SignalMessages -> "Mensajes de Signal"
+        TickSlot.DiscordMessages -> "Mensajes de Discord"
         TickSlot.Calls -> "Llamadas"
         TickSlot.WhatsAppCalls -> "Llamadas de WhatsApp"
         TickSlot.TelegramCalls -> "Llamadas de Telegram"
+        TickSlot.SignalCalls -> "Llamadas de Signal"
+        TickSlot.DiscordCalls -> "Llamadas de Discord"
         TickSlot.Notifications -> "Notificaciones"
         TickSlot.Browser -> "Navegador"
         TickSlot.Navigation -> "Navegación"
@@ -310,11 +314,15 @@ fun tickSlotFor(alert: IslandAlert): TickSlot? = when {
     alert.icon == AlertIcon.Message -> when (alert.brand) {
         ChatBrand.WhatsApp -> TickSlot.WhatsAppMessages
         ChatBrand.Telegram -> TickSlot.TelegramMessages
+        ChatBrand.Signal -> TickSlot.SignalMessages
+        ChatBrand.Discord -> TickSlot.DiscordMessages
         null -> TickSlot.Notifications
     }
     alert.icon == AlertIcon.Phone -> when (alert.brand) {
         ChatBrand.WhatsApp -> TickSlot.WhatsAppCalls
         ChatBrand.Telegram -> TickSlot.TelegramCalls
+        ChatBrand.Signal -> TickSlot.SignalCalls
+        ChatBrand.Discord -> TickSlot.DiscordCalls
         else -> TickSlot.Calls
     }
     alert.icon == AlertIcon.Check -> {

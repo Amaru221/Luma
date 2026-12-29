@@ -336,19 +336,27 @@ class TelegramKitTest {
     }
 
     @Test
-    fun `registry resolves both chat apps by source, call key and origin`() {
-        assertEquals(2, VoipKits.all.size)
+    fun `registry resolves all chat apps by source, call key and origin`() {
+        assertEquals(4, VoipKits.all.size)
         assertEquals(WhatsAppKit, VoipKits.forSource("com.whatsapp", null))
         assertEquals(WhatsAppKit, VoipKits.forSource("com.floatingisland.app", WhatsAppKit.CALL_TEST_TAG))
         assertEquals(TelegramKit, VoipKits.forSource("org.telegram.messenger", null))
         assertEquals(TelegramKit, VoipKits.forSource("org.thunderdog.challegram", null))
         assertEquals(TelegramKit, VoipKits.forSource("com.floatingisland.app", TelegramKit.MESSAGE_TEST_TAG))
+        assertEquals(SignalKit, VoipKits.forSource("org.thoughtcrime.securesms", null))
+        assertEquals(SignalKit, VoipKits.forSource("com.floatingisland.app", SignalKit.MESSAGE_TEST_TAG))
+        assertEquals(DiscordKit, VoipKits.forSource("com.discord", null))
+        assertEquals(DiscordKit, VoipKits.forSource("com.floatingisland.app", DiscordKit.CALL_TEST_TAG))
         assertNull(VoipKits.forSource("com.android.chrome", null))
         assertEquals(TelegramKit, VoipKits.forCallKey("call:telegram"))
         assertEquals(WhatsAppKit, VoipKits.forCallKey("call:whatsapp"))
+        assertEquals(SignalKit, VoipKits.forCallKey("call:signal"))
+        assertEquals(DiscordKit, VoipKits.forCallKey("call:discord"))
         assertNull(VoipKits.forCallKey("call"))
         assertEquals(TelegramKit, VoipKits.forOrigin(com.floatingisland.core.model.CallOrigin.Telegram))
         assertEquals(WhatsAppKit, VoipKits.forOrigin(com.floatingisland.core.model.CallOrigin.WhatsApp))
+        assertEquals(SignalKit, VoipKits.forOrigin(com.floatingisland.core.model.CallOrigin.Signal))
+        assertEquals(DiscordKit, VoipKits.forOrigin(com.floatingisland.core.model.CallOrigin.Discord))
         assertNull(VoipKits.forOrigin(com.floatingisland.core.model.CallOrigin.Phone))
     }
 }

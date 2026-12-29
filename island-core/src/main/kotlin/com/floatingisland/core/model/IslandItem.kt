@@ -88,6 +88,8 @@ enum class CallOrigin(val label: String, val accent: Long, val shortLabel: Strin
     Phone("Teléfono", 0xFF66E09AL, "Tlf"),
     WhatsApp("WhatsApp", 0xFF25D366L, "WA"),
     Telegram("Telegram", 0xFF2AABEEL, "TG"),
+    Signal("Signal", 0xFF3A76F0L, "SG"),
+    Discord("Discord", 0xFF5865F2L, "DC"),
 }
 
 /**
@@ -146,7 +148,7 @@ data class FlashlightItem(
 }
 
 /** Chat apps with a known brand glyph (drawn by default on their message/call pills). */
-enum class ChatBrand { WhatsApp, Telegram }
+enum class ChatBrand { WhatsApp, Telegram, Signal, Discord }
 
 /**
  * Independent right-hand tick owners: every pill / alert row customizes its own tick glyph, chip shape
@@ -155,8 +157,8 @@ enum class ChatBrand { WhatsApp, Telegram }
  */
 enum class TickSlot {
     Charging, FullCharge, LowBattery,
-    WhatsAppMessages, TelegramMessages,
-    Calls, WhatsAppCalls, TelegramCalls,
+    WhatsAppMessages, TelegramMessages, SignalMessages, DiscordMessages,
+    Calls, WhatsAppCalls, TelegramCalls, SignalCalls, DiscordCalls,
     Notifications, Browser, Navigation, LockPulse,
     Volume, Timer,
     Wifi, Headphones, Bluetooth, Airplane, Dnd, Location, Usb, Hotspot, Nfc, PowerSave, Silent, Vibrate, MobileData,
@@ -176,8 +178,12 @@ data class NotificationItem(
      * (simulated "Reply" / "Mark as read"); non-empty = rendered as real action pills.
      */
     val actions: List<NotificationAction> = emptyList(),
-    /** WhatsApp / Telegram identity: their brand logo replaces the sender initial in pill and card. */
+    /** WhatsApp / Telegram / Signal / Discord identity: their brand logo replaces the sender initial in pill and card. */
     val brand: ChatBrand? = null,
+    /** Key of a contact photo in the in-memory artwork store (null when the notification carries no image). */
+    val avatarPhotoId: String? = null,
+    /** True when the compact pill displays the sender's name on its right wing (grows the capsule to fit it). */
+    val pillShowsSenderName: Boolean = false,
 ) : IslandItem {
     override val kind: IslandKind get() = IslandKind.Notification
 }

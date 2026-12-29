@@ -36,6 +36,7 @@ import com.floatingisland.app.data.IconColorOption
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.app.data.MessageContactDisplay
 import com.floatingisland.app.data.PillContentVariant
 import com.floatingisland.app.data.PillCustomization
 import com.floatingisland.app.data.PillIconEffect
@@ -212,6 +213,56 @@ class GoldenScreenshotTest {
         accent = 0xFF2AABEE,
         holdMs = 1_900L,
         brand = ChatBrand.Telegram,
+    )
+    private val signalNotification = NotificationItem(
+        appLabel = "Signal",
+        sender = "Emma",
+        message = "¿Nos vemos esta tarde?",
+        accent = 0xFF3A76F0,
+        avatarText = "E",
+        brand = ChatBrand.Signal,
+    )
+    private val discordNotification = NotificationItem(
+        appLabel = "Discord",
+        sender = "Alex",
+        message = "¿Entras a la llamada?",
+        accent = 0xFF5865F2,
+        avatarText = "A",
+        brand = ChatBrand.Discord,
+    )
+    private val signalAlert = IslandAlert(
+        title = "Emma",
+        icon = AlertIcon.Message,
+        accent = 0xFF3A76F0,
+        holdMs = 1_900L,
+        brand = ChatBrand.Signal,
+    )
+    private val discordAlert = IslandAlert(
+        title = "Alex",
+        icon = AlertIcon.Message,
+        accent = 0xFF5865F2,
+        holdMs = 1_900L,
+        brand = ChatBrand.Discord,
+    )
+    private val whatsappNameSettings = defaultSettings.copy(
+        pillCustomizations = mapOf(
+            pillCustomKey(IconSlot.Message, TickSlot.WhatsAppMessages) to PillCustomization(
+                contactDisplay = MessageContactDisplay.Name,
+            ),
+        ),
+    )
+    private val whatsappBrandStyleSettings = defaultSettings.copy(
+        pillCustomizations = mapOf(
+            pillCustomKey(IconSlot.Message, TickSlot.WhatsAppMessages) to PillCustomization(
+                left = PillSideStyle(
+                    glyph = "brand_whatsapp",
+                    fill = PillIconFill.Filled,
+                    shape = PillIconShape.Diamond,
+                    variant = PillContentVariant.Bold,
+                ),
+                contactDisplay = MessageContactDisplay.Name,
+            ),
+        ),
     )
 
     /** Liquid Glass capsule over a colourful backdrop so translucency, caustics and rim light are visible. */
@@ -554,6 +605,21 @@ class GoldenScreenshotTest {
         holePill("hole_pill_notification_whatsapp", whatsappNotification),
         holePill("hole_pill_notification_telegram", telegramNotification),
         holeAlert("hole_alert_message_whatsapp", whatsappAlert),
+        // Signal / Discord brand icons and per-pill contact-name display (WhatsApp "Emma" example).
+        holePill("hole_pill_notification_signal", signalNotification),
+        holePill("hole_pill_notification_discord", discordNotification),
+        holePill(
+            "hole_pill_notification_whatsapp_name",
+            whatsappNotification.copy(sender = "Emma", pillShowsSenderName = true),
+            settings = whatsappNameSettings,
+        ),
+        holePill(
+            "hole_pill_notification_whatsapp_brand_diamond",
+            whatsappNotification.copy(sender = "Emma", pillShowsSenderName = true),
+            settings = whatsappBrandStyleSettings,
+        ),
+        holeAlert("hole_alert_message_signal", signalAlert),
+        holeAlert("hole_alert_message_discord", discordAlert),
         // R46: independent tick per pill — WhatsApp and Telegram message pulses keep different ticks.
         holeAlert(
             "hole_alert_whatsapp_custom_tick",
