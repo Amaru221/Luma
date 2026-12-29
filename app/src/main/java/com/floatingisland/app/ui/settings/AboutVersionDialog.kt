@@ -2,6 +2,7 @@ package com.floatingisland.app.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,13 +13,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,7 +36,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,21 +44,22 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.floatingisland.app.update.RemoteRelease
-import com.floatingisland.app.update.UpdateCheck
 import com.floatingisland.app.update.UpdateManager
 import com.floatingisland.app.update.UpdatePhase
 import com.floatingisland.app.update.UpdateSource
 import com.floatingisland.app.update.UpdateUiState
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /**
- * "Acerca de la versión" dialog: shows the installed version (versionName + versionCode), checks the
- * GitHub Releases of Luma automatically when opened, and offers a one-tap download + install when a
- * newer release exists. The whole update flow lives in [UpdateManager]; this is just its UI.
+ * "Acerca de Luma" / updater dialog: shows the installed version (versionName + versionCode), checks the
+ * GitHub Releases of Luma automatically when opened, renders the release notes as a readable structured
+ * document (with icon chips when the notes bring emojis/icons) and offers a one-tap download + install
+ * when a newer release exists. The whole update flow lives in [UpdateManager]; this is just its UI.
  */
 @Composable
 fun AboutVersionDialog(
@@ -70,66 +80,126 @@ fun AboutVersionDialog(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = {
-            Text(
-                text = "Acerca de la versión",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                Text(
-                    text = "Luma",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "Versión ${state.currentVersion} · código ${state.currentVersionCode}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = "Actualizaciones conectadas a las releases de GitHub (${UpdateSource.OWNER}/${UpdateSource.REPO}).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(14.dp))
-                UpdateBody(state)
-            }
-        },
-        confirmButton = {
-            when (state.phase) {
-                UpdatePhase.Available -> {
-                    if (state.permissionNeeded) {
-                        Button(onClick = { UpdateManager.openInstallPermissionSettings(context) }) {
-                            Text("Permitir instalación")
-                        }
-                    } else {
-                        Button(onClick = { UpdateManager.downloadAndInstall(context) }) {
-                            Text("Descargar e instalar")
-                        }
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .heightIn(min = 260.dp, max = 720.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 8.dp,
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CloudDownload,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Acerca de Luma",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 19.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = "Versión ${state.currentVersion} · código ${state.currentVersionCode}",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Cerrar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                UpdatePhase.Checking, UpdatePhase.Downloading, UpdatePhase.Installing -> Unit
-                else -> {
-                    TextButton(onClick = { UpdateManager.check(context) }) {
-                        Text("Comprobar de nuevo")
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                ) {
+                    Text(
+                        text = "Actualizaciones conectadas a las releases de GitHub (${UpdateSource.OWNER}/${UpdateSource.REPO}).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    UpdateBody(state)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
+                    when (state.phase) {
+                        UpdatePhase.Available -> {
+                            if (state.permissionNeeded) {
+                                Button(
+                                    onClick = { UpdateManager.openInstallPermissionSettings(context) },
+                                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                                    shape = RoundedCornerShape(50),
+                                ) {
+                                    Text("Permitir instalación", fontWeight = FontWeight.SemiBold)
+                                }
+                            } else {
+                                Button(
+                                    onClick = { UpdateManager.downloadAndInstall(context) },
+                                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                                    shape = RoundedCornerShape(50),
+                                ) {
+                                    Text("Descargar e instalar", fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                        UpdatePhase.Checking, UpdatePhase.Downloading, UpdatePhase.Installing -> Unit
+                        else -> {
+                            OutlinedButton(
+                                onClick = { UpdateManager.check(context) },
+                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(50),
+                            ) {
+                                Text("Comprobar de nuevo", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (state.phase == UpdatePhase.Available) {
+                            TextButton(onClick = { UpdateManager.check(context) }) {
+                                Text("Comprobar de nuevo", fontSize = 12.5.sp)
+                            }
+                        } else {
+                            Spacer(Modifier.width(1.dp))
+                        }
+                        TextButton(onClick = onDismiss) { Text("Cerrar") }
                     }
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cerrar") }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -141,16 +211,14 @@ private fun UpdateBody(state: UpdateUiState) {
             Spacer(Modifier.width(10.dp))
             StatusText("Buscando actualizaciones en GitHub…")
         }
-        UpdatePhase.UpToDate -> Column {
-            StatusText(
-                text = buildString {
-                    append("Tienes la última versión publicada")
-                    state.latestVersion?.let { append(" (v$it)") }
-                    append(". No hay actualizaciones disponibles.")
-                },
-                positive = true,
-            )
-        }
+        UpdatePhase.UpToDate -> StatusText(
+            text = buildString {
+                append("Tienes la última versión publicada")
+                state.latestVersion?.let { append(" (v$it)") }
+                append(". No hay actualizaciones disponibles.")
+            },
+            positive = true,
+        )
         UpdatePhase.NoReleases -> StatusText(state.message ?: "Todavía no hay ninguna release publicada en GitHub.")
         UpdatePhase.Error -> StatusText(state.message ?: "No se pudo comprobar si hay actualizaciones.", error = true)
         UpdatePhase.Available -> {
@@ -169,12 +237,10 @@ private fun UpdateBody(state: UpdateUiState) {
             Spacer(Modifier.height(6.dp))
             StatusText("Al terminar se abrirá el instalador de Android para confirmar la actualización.")
         }
-        UpdatePhase.Installing -> Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp))
-                StatusText(state.message ?: "Abriendo el instalador de Android…")
-            }
+        UpdatePhase.Installing -> Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
+            StatusText(state.message ?: "Abriendo el instalador de Android…")
         }
     }
 }
@@ -186,54 +252,76 @@ private fun AvailableBody(
     message: String?,
 ) {
     val context = LocalContext.current
-    Column {
-        Text(
-            text = if (release.versionName.isNotBlank()) "Nueva versión ${release.versionLabel} disponible" else "Nueva versión disponible",
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.primary,
-        )
-        val meta = buildString {
-            if (release.apkSize > 0L) {
-                append(String.format(Locale.US, "%.2f MB", release.apkSize / (1024.0 * 1024.0)))
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(19.dp),
+                )
             }
-            if (release.publishedAt.length >= 10) {
-                if (isNotEmpty()) append(" · ")
-                append(release.publishedAt.take(10))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = if (release.versionName.isNotBlank()) "Nueva versión ${release.versionLabel} disponible" else "Nueva versión disponible",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                val meta = buildString {
+                    if (release.apkSize > 0L) {
+                        append(String.format(Locale.US, "%.2f MB", release.apkSize / (1024.0 * 1024.0)))
+                    }
+                    if (release.publishedAt.length >= 10) {
+                        if (isNotEmpty()) append(" · ")
+                        append(release.publishedAt.take(10))
+                    }
+                }
+                if (meta.isNotEmpty()) {
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-        }
-        if (meta.isNotEmpty()) {
-            Text(
-                text = meta,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         if (release.notes.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Column(
+            Text(
+                text = "Novedades de esta versión",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 190.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                    .verticalScroll(rememberScrollState())
-                    .padding(10.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                Text(
-                    text = release.notes.trim(),
-                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                ReleaseNotesView(notes = release.notes)
             }
         }
         if (permissionNeeded) {
-            Spacer(Modifier.height(8.dp))
             StatusText(
                 message ?: "Activa «Permitir desde esta fuente» para que Luma pueda instalar la actualización y vuelve aquí.",
                 error = false,
             )
         }
-        Spacer(Modifier.height(4.dp))
         TextButton(
             onClick = { UpdateManager.openReleasePage(context, release.htmlUrl) },
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),

@@ -72,6 +72,9 @@
 | R52 | **Icono de WhatsApp circular real** (círculo verde sólido + glifo blanco) en mensajería, llamadas, píldoras, tarjetas, pulsos y filas de Inicio; 7 goldens actualizados; captura abierta en PC y aprobada | **Hecho** (ronda 52; 195 tests, 82 goldens; commit/push sin publicar release) |
 | R53 | **Tamaño de píldora customizable** (Ancho/Alto Automático o manual por slider en Ajustes → Hueco de cámara → Tamaño de la píldora), con mínimos legibles (100 dp con hueco 22 / 118 dp sin hueco; alto 34 dp o el del hueco), máximos 340 × 56 dp, radio = alto/2, tarjetas sin cambios y alertas con ancho por título; persistido (`pill_width_dp`/`pill_height_dp`), reset y preview/overlay/touch usan el nuevo tamaño | **Hecho** (ronda 53; 197 tests, 84 goldens; demo mínimo 100×34 y máximo 340×56 verificada en emulador; commit/push sin publicar release) |
 | R54 | **Pantalla de bloqueo:** la píldora «Locked» se muestra una sola vez al bloquear (no se repite al encender la pantalla estando bloqueado); «Unlocked» una sola vez al desbloquear (gate `LockPulseGate` + guardas contra USER_PRESENT/lecturas transitorias del keyguard); con el móvil bloqueado la píldora es `FLAG_NOT_TOUCHABLE`/región táctil vacía y los gestos se ignoran (no abre tarjetas) y cualquier tarjeta abierta se colapsa al bloquear | **Hecho** (ronda 54; 201 tests, 84 goldens; verificado en emulador con ciclos bloquear/encender/desbloquear; sin release) |
+| R55 | **Auditoría UX/UI en profundidad** (emulador API 34 + Nothing A065 real): Idle funciona con sus 3 estilos en tarjeta y píldora con/sin hueco; hallados Tailscale conectado que rebota al deslizar y bloquea la hora, tiempo demo falso en Idle, estilo de reposo solo en tarjeta, fecha EN/12 h, texto de prioridades inexacto, HUD de volumen tapado por linterna, notificaciones en cola tras principales, textos EN sueltos y pulido de la hoja de Ajustes | **Parcial**: auditoría hecha; decisiones D1–D7 tomadas; plan reordenado con E1–E3 nuevas delante de E4–E7 | 
+| R56 | **E1 · Ventana de actualización y modal de novedades:** `AboutVersionDialog` rediseñado como hoja amplia con notas Markdown estructuradas (títulos, viñetas, numeración, divisores, negrita/código/enlaces), parser `ReleaseNotesParser` con chips de iconos/emojis; `WhatsNewDialog` al abrir la app tras actualización (prefs `last_seen_version_code`, detección también por timestamps de instalación/actualización para actualizaciones desde versiones sin prefs, fetch de notas de la versión instalada en GitHub, modal una vez por versión); tests `ReleaseNotesParserTest` + `UpdateTracker` | **Hecho** (ronda 56; emulador: modal con notas reales y diálogo «Acerca de Luma»; verificado en Nothing al instalar 1.4.0) |
+| R57 | **E2 · Documentación multilingüe y release notes:** `README.md` en inglés por defecto con selector a `README.es.md`, `README.fr.md` y `README.pt.md`; `releases/RELEASE_NOTES.md` en inglés y solo con las notas de la versión actual (sin acumular versiones anteriores); bump **1.4.0** (versionCode 14), APK/mapping/SHA en `releases/`, release `v1.4.0` publicada | **Hecho** (ronda 57; 204 tests, 84 goldens; APK 1 701 851 B, SHA-256 `3133c9cadf2f4802e70dbe4bba7cf6e3e34694bebd61036db00deefbf15c3511`) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
 | N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
@@ -91,6 +94,14 @@
 | N17 | Región táctil real por `OnComputeInternalInsets` bloqueada en API 34 con targetSdk 35 (`touchableRegion` está en lista `max-target-r`, hidden API denied) → se usa fallback Tight/Fullscreen. Alternativas: bypass de hidden API, targetSdk ≤ 30 o esperar API pública. Probar plegables en hardware | Pendiente (limitación conocida) |
 | N18 | Demo a 60/90/120 fps: el Macrobenchmark con UiAutomator + Perfetto reporta overrun positivo (frameDurationCpuMs p50 13,7 ms) mientras los taps `adb` dan 90 Hz con 0,35 % de jank. Coste principal: wallpaper animado a pantalla completa (`ApricotDuskWallpaper`) + waveform/equalizer continuos. Optimizar/throttlear el wallpaper, medir sin sobrecoste de UiAutomator y valorar solicitar 120 Hz si el sistema lo permite | Pendiente (nuevo) |
 | N19 | Baseline Profile a nivel de método con `BaselineProfileRule`: requiere dispositivo rooteado/userdebug o Gradle Managed Device con imagen AOSP (teléfono y emulador actuales son build `user`) | Pendiente (entorno) |
+| N25 | **E1 (nueva, primera) · Ventana de actualización y modal de novedades:** diálogo de actualización más estético y con notas legibles sin quedar colapsado, mostrando iconos si las notas los traen; modal al abrir la app tras una actualización con las notas del parche de esa versión, bien indentadas, con iconos si vienen y mostrado una vez por versión | **Hecho** (ronda 56; modal post-actualización y diálogo rediseñado; release 1.4.0) |
+| N26 | **E2 (nueva, segunda) · Documentación multilingüe y release notes:** README.md por defecto en inglés + README.es.md / README.fr.md / README.pt.md seleccionables desde el propio README; notas de release en inglés y cada release contiene solo las notas de su versión (no acumula versiones anteriores) | **Hecho** (ronda 57; 4 README + RELEASE_NOTES EN solo 1.4.0; release 1.4.0) |
+| N27 | **E3 (nueva, tercera) · Internacionalización completa ES/EN/FR/PT:** recursos de cadena y traducción completa de la app (UI, píldoras, tarjetas, avisos, notificaciones, Demo/Lab y textos reales hoy en inglés), autodetección del idioma del sistema para es/en/fr/pt con inglés por defecto para cualquier otro idioma, y QA de encaje visual en cada idioma; absorbe N23 | Pendiente (implementación) |
+| N20 | **E4 (antes E1) · Tailscale conectado, swipe y hora:** no rebotar al deslizar, respetar la píldora elegida por el usuario, incluir Idle en la rotación cuando esté activado y mantener rank 19 de Tailscale conectado (decisión D1 tomada) | Pendiente (decisión tomada; implementación) |
+| N21 | **E5 (antes E2) · Idle honesto y formatos:** ocultar tiempo/bloques si Tiempo está apagado o sin lectura real (sin «22° Newcastle» demo), píldora compacta sigue el estilo de reposo, fecha en español y hora 24 h (decisiones D2–D4 tomadas) | Pendiente (decisiones tomadas; implementación) |
+| N22 | **E6 (antes E3) · Prioridades y convivencia:** alinear texto de Inicio con `IslandKind.rank`, notificaciones toman el frente brevemente sobre principales con `FocusKeeping`, HUD de volumen siempre visible por encima de linterna/grabación/temporizador y aclarar alcance real de Navegación/Browser (decisiones D5–D6 tomadas) | Pendiente (decisiones tomadas; implementación) |
+| N23 | **E3 (absorbido por N27) · Textos ES:** unificar en español los textos ingleses que quedan en píldoras/tarjetas/alertas reales (`Charging`, `min left`, `1 msg`, `Not charging`, `Playing/Paused`, `Phone speaker`…) y Demo/Lab; se hará dentro de la i18n completa N27 | Pendiente (incluido en E3/N27) |
+| N24 | **E7 (antes E5) · Pulido UI Home/Ajustes:** vista previa de hueco no debe tapar el título de la hoja, quitar doble divisor tras «Velocidad de animación», unificar «Avisos de estado del sistema» duplicado (Inicio vs Ajustes), aclarar estado «activa · oculta mientras Luma está abierto» y golden de Idle sin hueco con hora `10:05` | Pendiente (implementación) |
 
 Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
@@ -1176,6 +1187,8 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 29 | R29 (Telegram + persiana/inmersiva + avisos que no cortan el flujo + píldora compacta + traducciones) | Pedido: hacer lo mismo que WhatsApp para Telegram; si se abre la persiana de notificaciones las píldoras se quitan hasta cerrarla; si la barra de notificaciones se esconde (juegos/pantalla completa) la isla también se oculta y vuelve al reaparecer; los popups/avisos no deben cortar el flujo (escribir en un chat); las píldoras de notificación son demasiado grandes; traducir Apariencia/Cámara/Overlay y la tarjeta del tiempo; el resto de la pantalla debe seguir usable con notificaciones/eventos | **Telegram:** `VoipKit` (interfaz pura compartida) + `WhatsAppKit` y nuevo `TelegramKit` (org.telegram.messenger/.beta/.web, Telegram X, Plus Messenger; azul #2AABEE; `call:telegram`); `VoipKits` registro; `AppGraph` con llamadas VoIP genéricas por `callKey` (mapa + tickers), mapeo de mensajes genérico (MessagingStyle → remitente/texto), switches `telegramMessagesEnabled`/`telegramCallsEnabled` (DataStore, Home, PillPolicy, overlay), `CallOrigin.Telegram` con acento/etiqueta corta y UI de llamada generalizada (tarjeta azul, píldora “Telegram”/“TG”, pila); `VoipTestSupport` + `TelegramTest`/`TelegramTestReceiver` y Live “Telegram message test”/“Telegram call test”; 11 tests `TelegramKitTest` + PillPolicy. **Persiana/inmersiva:** `SystemUiState`/`OverlayState.systemUi` + `SystemUiRules` (puro, 7 tests) alimentado por `IslandAccessibilityService` (XML con `canRetrieveWindowContent=true` y `typeWindowsChanged`): ventana de sistema que cubre ≥35% de la pantalla → persiana abierta → isla oculta; sin ventana de barra de estado (cámara/juegos/pantalla completa) → `statusBarVisible=false` → isla oculta; al volver, reaparece (`isEffectivelyHidden()` incluye `hideIsland` y el servicio emite `refreshVisibility`); salvaguarda `sawSystemWindow` para no ocultar nunca antes de haber visto una ventana de sistema. **Avisos que no cortan el flujo:** la ventana fullscreen tiene 3 modos (`Hidden`, `Passthrough`, `Touchable`): en `Alert`/`Dismissing` es visible pero `NOT_TOUCHABLE` (todas las pulsaciones pasan a la app de abajo); solo la tarjeta expandida es táctil. **Píldora de notificación compacta:** el pulso de notificación muestra solo el remitente (máx. 12 caracteres, sin “· App”) y `ALERT_TICK_ZONE` 22 dp / `titleW = len*6.9+10`. **Traducciones:** `IslandSettingsSheet` completa en español (Apariencia, Isla, Hueco de cámara, Comportamiento, Avisos y entrada, Overlay), etiquetas de paletas/estilo idle/motor overlay/velocidad; `WeatherKit` y tarjeta del tiempo en español (Despejado, Soleado, Parcialmente nublado, Lluvia, Llovizna, Tormenta, Nieve, Niebla, Nublado, Cubierto; Sensación, Índice UV, Viento, Humedad; Buenos días/tardes/noches; Bajo/Moderado/Alto/Muy alto/Extremo; vía) y valores por defecto de `IdleItem`. **Verificado en emulador API 34:** Telegram mensaje (pulso “Marta”, píldora azul “M”, tarjeta, ReplyActivity, log `IslandTelegram: RemoteInput reply received: "Voy llegando" (results=true)`, pulso “Reply sent”), llamada de voz (Answer → Ongoing 00:01, Mute → Unmute 00:03, Hang up) y vídeo (Javier, Decline); persiana abierta → 0 ventanas FloatingIsland, cerrada → 2; Cámara (inmersiva) → 0 ventanas/hide=true, Home → 2/hide=false; alerta con `fl=NOT_TOUCHABLE` y 3 letras escritas con el teclado en pantalla durante el aviso; hoja de ajustes y tarjeta del tiempo en español (`card_idle_weather` regrabado); 55 goldens OK; 63 core + 90 app = 153 tests OK; release R8 1 547 919 B. Móvil físico no conectado al cierre: pendiente instalar en Nothing A065 y reactivar accesibilidad (cambió el XML) | **Hecho** |
 | 30 | R30 (traducciones de lo nuevo + consumo de batería) | Pedido: no olvidar las traducciones a español de lo nuevo; cuando estén, comprobar y hacer un análisis del consumo de la app (% de batería por hora) | **Traducciones:** `CallOrigin.Phone.label` “Teléfono” y shortLabel “Tlf”; `CallItem.displayName` (“Llamada entrante de WhatsApp/Telegram”, “Llamada de…”, “Llamada entrante”, “Llamada telefónica”); `CallCard` (“Llamada/Videollamada entrante de <app>”, “Llamada/Videollamada en curso de <app>”, “Llamada entrante/en curso”, “Sonando”, “Rechazar”, “Responder”, “Silenciar”, “Quitar silencio”, “Colgar”); `CallPill` “Llamada”; `IslandStack` (“Videollamada entrante de…”, “En llamada”, “silenciado”); tarjeta de notificación (“Responder”, “Marcar como leída”, “Respuesta enviada”, `timeLabel` “ahora”, fallback “Nuevo mensaje”/“Nueva notificación”); avisos (“Respuesta enviada”, “Error al responder”, “Llamada entrante”, “Llamada · X”, “Llamada de <app> · X”, “Linterna no disponible”, “App no encontrada”, “No hay app del tiempo”, “No se pudo responder/colgar”, “Tailscale no disponible/encontrada”, “Floating Island · sobre apps”, “Desenchufado”, “Carga completa”, “Batería baja · X%”); Live: filas “Prueba de mensaje/llamada de WhatsApp/Telegram” con “Publicar/Otra vez/Voz/Vídeo” y subtítulos en español; fallbacks de `LiveStatus.callCaller` en `AppGraph`. Tests y golden `card_notification` (“ahora · Responder · Marcar como leída”) actualizados. **Consumo (Nothing A065, `dumpsys batterystats`, periodo “desde la última carga” 19:24:40→00:05: 4h07m en batería, 2h09m pantalla encendida, capacidad 4700 mAh, descarga real 786 mAh = 16,7 %, calculada 699 mAh):** UID de la app u0a385 = 37,9 mAh estimados (todo CPU; 0 radio/Wi‑Fi/wakelock/sensores); **en batería 19,83 mAh** (16,0 pantalla encendida + 3,83 pantalla apagada/doze) = 0,42 % de la batería en 4h07m → **≈0,10 %/h** (≈4,8 mAh/h, ≈2,4 %/día), 2,5 % de la descarga del móvil; servicio en primer plano (accesibilidad, siempre activo) 19,43 mAh en batería → ≈0,10 %/h; con pantalla encendida 15,6 mAh/2h09m → **≈0,15 %/h**; con pantalla apagada/doze 3,83 mAh/1h58m → **≈0,04 %/h** (≈1 %/día en reposo); en primer plano (pruebas de UI) 0,41 mAh en batería (+17,9 mAh mientras estaba enchufado, que no salen de la batería). Contexto: top UIDs u0a374 147 mAh, sistema 1000 74,5, isla 37,9 total (3.º), pantalla 282, CPU 334, descarga del móvil 4,06 %/h con 52 % de pantalla encendida. 63 core + 90 app = 153 tests OK; 55 goldens regrabados/OK; APK debug 21 256 114 B / release 1 547 919 B; capturas 148–149 (tarjeta de llamada de Telegram en español en el móvil) | **Hecho** |
 | 31 | R31 (rebrand Luma + icono) | Pedido: rebrand de la aplicación y mejorar el icono | **Marca:** “Luma” (nombre corto, luminoso, coherente con los efectos halo/aura) con el lema “Tu isla dinámica sobre cualquier app”; `app_name` = Luma (etiqueta del launcher) y textos del sistema en español (`overlay_channel_name/description`, `overlay_notification_title/text`, `accessibility_service_label` “Luma (isla flotante)” y descripción); subtipo FGS del manifest, descripciones de las notificaciones de prueba, título de ventana del overlay (`Luma`) y pulso de pulsación larga (“Luma · sobre apps”). El paquete (`com.floatingisland.app`) y los nombres internos se mantienen para no romper actualizaciones. **Icono nuevo:** fondo vectorial `ic_launcher_background` (aurora medianoche: indigo #171E46 → #0C0F26 → ciruela #1C0F36 con brillos menta, violeta y celeste), `ic_launcher_foreground` (cápsula negra brillante con borde fino, destello de 4 puntas con degradado menta→celeste→violeta + núcleo, punto faro menta #5BE38F con halo, destello compañero y punto celeste; todo dentro de la zona segura 66×66), `ic_launcher_monochrome` (silueta de un solo color: contorno de cápsula + destello + punto, para iconos temáticos de Android 13+; antes el monochrome era el icono a color y se convertía en una mancha), `ic_stat_island` rediseñado (contorno de cápsula + destello + punto, solo alfa blanca; antes llevaba barras negras que se volvían un blob sólido en la barra de estado), paleta de marca en `colors.xml`; `LumaMark` (Canvas) sustituye al icono genérico en la cabecera de Home junto al wordmark “Luma”. README con el nuevo título/intro y nota de rebrand. **Verificado:** emulador (cajón de apps con “Luma” y el icono nuevo, cabecera de Home; capturas 150–152) y Nothing A065 (APK final 00:11:02, icono en el cajón de apps `153`, cabecera `154`, cajón `155`, overlay con título de ventana `Luma`, accesibilidad activa); 63 core + 90 app = 153 tests OK; 55 goldens OK; debug 21 257 055 B / release 1 553 527 B | **Hecho** |
+
+| 55 | R55 (auditoría UX/UI) | Pedido: sondeo en profundidad de Idle, prioridades, Tailscale/swipe/hora, coherencia de tarjetas activas y mejoras UX/UI; probar en Nothing A065 sin enviar/llamar en apps de mensajería | Auditoría completa en emulador API 34 + Nothing A065 (build 1.3.6 instalada conservando datos; Tailscale real conectado/desconectado, restaurado a desconectado; sin mensajes/llamadas reales). Hallazgos A–H y pulido UI documentados en la sección «Ronda 55»; plan por etapas E1–E5 y decisiones pendientes | Evidencia: Idle con/sin hueco y estilos Reloj+Tiempo/Reloj/Tiempo en emulador; Nothing: Tailscale On `Charging→Tailscale On` rebota en el mismo ms; Idle muestra «22° Despejado · Newcastle» con Tiempo apagado; `Tue, 29 Dec`; «Charging · 46% / 24.0 W · 103 min left». `git status` limpio, sin cambios de código | **Parcial** (auditoría hecha; implementación pendiente de decisiones) |
 
 ---
 
@@ -2934,3 +2947,161 @@ opciones de iconos para la mayoría que sea posible.»
 - [x] Pulso «Unlocked» una sola vez al desbloquear.
 - [x] Con pantalla bloqueada la píldora no recibe toques ni abre tarjetas; al desbloquear vuelve a ser interactiva.
 - [x] Tests unitarios y goldens; verificado en emulador; docs actualizadas; sin release.
+
+## Ronda 55: auditoría UX/UI en profundidad y plan por etapas (auditoría cerrada; decisiones tomadas; plan reordenado)
+
+### Pedido del usuario
+> «Revisión de solapamiento y prioridades de píldoras, revisión general de la aplicación: Haz un sondeo en profundidad del
+> funcionamiento de la aplicación, que todo funcione, ¿el idle funciona? ¿muestra los distintos idles? cuando lo configuramos
+> en reposo, ¿muestra la píldora como debe? Funcionamiento general y en profundidad cada caso en busca de mejorar la UX y UI.
+> Marco a revisar: ¿Las prioridades tienen sentido? ¿La isla muestra y mantiene tarjetas activas conforme a lo asignado por
+> el usuario? ¿Se queda si activamos tailscale, puede desplazar la píldora lateralmente para ver la hora? En los demás casos
+> ¿está todo coherente? Voy a conectar el móvil Nothing para que hagas las pruebas con él. Recuerda no enviar ni llamar en
+> las aplicaciones de mensajería etc. realmente.»
+>
+> Después: «Actualiza el work_state.md con estos cambios por etapas. Si necesitas que elija alguna decisión pregúntamela y
+> vamos a ello.»
+
+### Evidencia de la auditoría (sin cambios de código; `git status` limpio)
+- **Dispositivos:** Nothing A065 `215e4698` actualizado a la build actual 1.3.6 (misma firma, datos conservados), overlay de
+  accesibilidad activo; emulador API 34 para Idle/variantes. En el Nothing se conectó y desconectó Tailscale real para
+  probar el caso conectado y se dejó **desconectado** como estaba; no se enviaron mensajes ni llamadas reales.
+- **Idle (funciona):** en emulador, píldora compacta con hueco = hora izquierda + batería real derecha (100 %); sin hueco =
+  sol + hora + temperatura; tarjeta ampliada cambia correctamente entre **Reloj + tiempo**, **Reloj** y **Tiempo**.
+- **Tailscale conectado (bug confirmado en el Nothing):** con carga activa y Tailscale conectado, tras deslizar se registra
+  `Compact(active=charging, queue=[tailscale(on)])` y acto seguido `Compact(active=tailscale(on), queue=[charging])` en el
+  mismo milisegundo: el swipe rebota. Con Tailscale conectado activo e Idle nunca encolado, no hay forma de deslizar hasta la
+  hora. Causa: `connectedTailscaleWaiting` + `FocusKeeping` en el colector de estado de `IslandOverlaySession` y rank 19 de
+  `IslandKind.Tailscale` por encima de carga/linterna/música. Tailscale desconectado sí se comporta bien (deslizar a `Off` y
+  volver; `tailscaleOffChosenByUser` evita el rebote).
+- **Idle poco honesto:** con el interruptor «Tiempo» apagado (por defecto) la píldora sin hueco y la tarjeta muestran datos
+  demo `22° Despejado · Newcastle · H25 L15 · UV 3 · Viento 8 km/h · Humedad 54%` (`IdleItem` por defecto; `WeatherChanged`
+  se ignora si `pillWeatherEnabled` está apagado).
+- **Estilo de reposo:** «Widget en reposo» solo afecta a la tarjeta ampliada; la píldora compacta con hueco sigue mostrando
+  reloj+batería y sin hueco reloj+temperatura aunque el estilo sea «Tiempo». En estilo «Reloj» el fondo sigue usando tono de
+  tiempo/sol; en «Tiempo» se mantiene la fecha arriba.
+- **Fecha/hora:** `updateIdleClock()` usa `Locale.US` y 12 h sin AM/PM: en pantalla aparece `Tue, 29 Dec` y `12:16`/`9:41`.
+- **Prioridades (texto vs realidad):** Inicio dice «Llamada › Carga › Linterna › Música › Volumen › Mensajes», pero el orden
+  real de `IslandKind.rank` es: Llamada 0, Navegación 10, Tailscale conectado 19, Carga 20, Linterna 21, Grabación 22,
+  Temporizador 23, Volumen 24, Controles 26, Código/QR 27, Música 30, Transferencia 40, Notificación 50, Notas 55,
+  Búsqueda 56, Idle 60, Tailscale desconectado 61. Volumen va por encima de Música (al revés que el texto) y faltan 9 tipos.
+  El interruptor «Navegación» solo filtra notificaciones Maps/Waze como `NotificationItem` genérico (rank 50), no usa
+  `NavigationItem` (rank 10, solo Demo/Lab); Navegación/Controles/Grabación/Temporizador/Código/Transferencia/Notas/Búsqueda
+  son de Demo/Lab.
+- **Volumen vs linterna:** `showLive()` solo fuerza el frente sobre **carga** (`takesFrontOverCharging = VolumeItem ||
+  FlashlightItem`). Con linterna activa (21), el HUD de volumen (24) queda en cola y `scheduleVolumeHide` lo elimina a los
+  4,2 s sin mostrarse; igual con grabación/temporizador.
+- **Notificaciones vs principales:** con carga/música/linterna activas, `Show(NotificationItem)` (rank 50) queda en cola y
+  `scheduleNotificationHide` lo autodestruye a los 6,5 s; solo se ve el pulso breve, sin vista previa/respuesta salvo swipe
+  rápido. En el Nothing, con carga activa, la cola real era `queue=[notification:com.whatsapp, tailscale(off)]`.
+- **Textos EN reales mezclados con ES:** `Charging · 46%`, `24.0 W · 103 min left`, tarjeta `Charging`/`Not charging`,
+  pila `Charging · X%`/`Playing`/`Paused`/`Flashlight`, `1 msg/msgs`, `Phone speaker`, `Search apps`, etc.; Demo/Lab casi
+  todo en inglés.
+- **Pulido UI/Ajustes:** la píldora de vista previa superior se superpone al título «Ajustes de la isla» y zona de la X;
+  dos `HorizontalDivider` consecutivos tras «Velocidad de animación» (`IslandSettingsSheet` líneas 462 y 467); «Avisos de
+  estado del sistema» duplicado en Inicio (con lista por estado) y Ajustes → Avisos (sin lista); la tarjeta de estado dice
+  «Isla flotante activa» mientras la isla se oculta por estar Luma en primer plano; Idle sin hueco con `10:05` + temperatura
+  va muy justo en 90 dp (sin golden específico).
+
+### Añadido posterior del usuario (prioridad delante de las etapas de auditoría)
+> «Añade delante de estas etapas: — Mejorar ventana actualización app. Quiero que la ventana de actualización de la app se
+> vea mejor, más estética y se puedan revisar bien las notas sin que esté demasiado colapsado todo, mostrando iconos si los
+> trae. También al abrir la app tras una actualización mostrará un modal con las nuevas notas del parche, bien indentado,
+> con iconos si los trae, etc. Esta primera, después: Actualiza la documentación del repositorio. Queremos agregar readme en
+> inglés, español, francés y portugués para poder seleccionarlo desde el propio readme. El readme.md por defecto será en
+> inglés, pudiendo elegir los demás en el mismo. Las notas de release serán en inglés, las notas de las nuevas releases no
+> incluirán las notas de todas las versiones anteriores, solo las de su versión. Y después: Internacionalización de la app,
+> vamos a agregar la traducción de la app completa a español, inglés, francés y portugués. Detectando automáticamente cada
+> uno de estos idiomas del sistema; si el sistema tiene otro idioma que no tenemos, usará el inglés por defecto. Mira todos
+> los detalles para que esté perfectamente encajado al idioma, cuidando la UI. Y posteriormente las anteriores definidas.»
+
+### Plan por etapas (orden actualizado)
+
+Cada etapa cierra con tests (`:island-core:test` + `:app:testDebugUnitTest`), `assembleDebug`/`assembleRelease`,
+`connectedDebugAndroidTest` (goldens) y verificación en emulador + Nothing A065. **No se publica release hasta que el
+usuario lo pida.** El trabajo WIP de la antigua E1 (Tailscale/swipe) quedó aparcado en el stash `WIP old E1 Tailscale swipe +
+Idle rotation` y se retomará en E4.
+
+#### Etapa E1 (nueva, primera) — Ventana de actualización y modal de novedades (N25 · futura R56)
+- **Pedido:** mejorar la ventana de actualización de la app: más estética, notas revisables sin que todo quede demasiado
+  colapsado, mostrando iconos si las notas los traen; al abrir la app tras una actualización, mostrar un modal con las notas
+  del parche de la nueva versión, bien indentadas, con iconos si vienen, etc.
+- **Alcance:** rediseñar el diálogo/flujo de actualización (`AboutVersionDialog`/hoja de versión y descarga) con mejor
+  jerarquía visual, scroll cómodo y notas desplegadas o expandibles sin colapsar todo; renderizar Markdown/estructura de las
+  notas de GitHub Releases (títulos, listas, negritas, iconos/emojis si existen); detectar en `DataStore` la última versión
+  vista (`lastSeenVersionCode`/`versionName`) y mostrar un modal de novedades al abrir la app tras subir de versión, una
+  sola vez por versión, con indentación y soporte de iconos; no mostrar el modal en instalación limpia salvo decisión;
+  tests y verificación visual en emulador + Nothing.
+- **DoD E1:** [ ] diálogo de actualización rediseñado y estético; [ ] notas legibles sin colapsar y con iconos/emojis si
+  vienen; [ ] modal post-actualización con notas de la versión, bien indentado, una vez por actualización; [ ] probado con
+  notas reales de release (incluyendo iconos si existen); tests/goldens; docs; sin release.
+
+#### Etapa E2 (nueva, segunda) — Documentación multilingüe y release notes en inglés (N26 · futura R57)
+- **Pedido:** README en inglés (por defecto), español, francés y portugués, seleccionable desde el propio README; notas de
+  release en inglés y cada release nueva solo con las notas de su versión (sin acumular versiones anteriores).
+- **Alcance:** `README.md` por defecto en inglés con selector visible (English · Español · Français · Português) que enlace a
+  `README.es.md`, `README.fr.md`, `README.pt.md` (y enlaces de vuelta al inglés); actualizar `releases/RELEASE_NOTES.md` y el
+  proceso de publicación para que las notas sean en inglés y solo contengan la versión actual (mover histórico si hace
+  falta, sin acumulados); mantener coherencia con el README actual y no romper enlaces.
+- **DoD E2:** [ ] README.md en inglés con selector a ES/FR/PT; [ ] README.es/fr/pt completos y enlazados entre sí; [ ] notas
+  de release en inglés y solo de su versión; [ ] proceso/documentación actualizada; sin release.
+
+#### Etapa E3 (nueva, tercera) — Internacionalización completa ES/EN/FR/PT (N27 · futura R58; absorbe N23)
+- **Pedido:** traducir la app completa a español, inglés, francés y portugués; detectar automáticamente el idioma del
+  sistema para esos cuatro y usar inglés por defecto para cualquier otro; cuidar el encaje de la UI en cada idioma.
+- **Alcance:** migrar los textos hardcodeados a recursos Android (`values/strings.xml` EN por defecto, `values-es`, `values-fr`,
+  `values-pt`), incluyendo Inicio, hoja de Ajustes, píldoras, tarjetas, avisos, notificaciones, permisos, Demo/Lab, textos
+  reales hoy en inglés (`Charging`, `min left`, `1 msg`, etc.) y textos de prueba; aplicar locale del sistema con fallback
+  a inglés (AppCompat/`LocaleManager` / recursos por calidad de configuración); revisar truncados, tamaños, plurales, fechas
+  y horas por idioma; actualizar tests/goldens de textos y verificar en los 4 idiomas (emulador cambiando locale + Nothing).
+  Esta etapa absorbe la antigua E4/N23 (limpieza de textos ES y Demo/Lab).
+- **DoD E3:** [ ] toda la app traducida en ES/EN/FR/PT; [ ] autodetección del idioma del sistema y fallback EN para idiomas
+  no soportados; [ ] UI revisada sin cortes en los 4 idiomas; [ ] tests/goldens actualizados; verificado en emulador y
+  Nothing; docs; sin release.
+
+#### Etapa E4 (antes E1) — Tailscale conectado, swipe y acceso a la hora (N20 · futura R59)
+- **Alcance:** eliminar el rebote de Tailscale conectado al deslizar; respetar la píldora elegida por el usuario; promover
+  Tailscale conectado solo en la transición real desconectado → conectado; incluir **Idle** en la rotación del swipe cuando
+  `idlePillEnabled` esté activo; mantener rank 19 de Tailscale conectado (D1). Ya existe un WIP en stash con reducer/ ciclo
+  con Idle y `pendingConnectedTailscalePromotion`; retomar y verificar en Nothing con Tailscale real.
+- **Decisión D1 tomada:** mantener rank 19 + arreglar rebote + Idle en la rotación.
+- **DoD E4:** [ ] swipe desde Tailscale conectado permanece en la píldora elegida; [ ] con Idle activado se llega a la hora
+  deslizando; [ ] tests puros de reducer/rotación + verificación real en Nothing conectando/desconectando Tailscale;
+  [ ] docs actualizadas; sin release.
+
+#### Etapa E5 (antes E2) — Idle honesto, estilos y fecha/hora (N21 · futura R60)
+- **Alcance:** `IdleItem`/overlay con tiempo opcional (`WeatherReading?`) sin datos demo cuando `pillWeatherEnabled` está
+  apagado o no hay lectura: ocultar tiempo/bloques y tono de tiempo, sin «Abrir app del tiempo» sin datos (D2); la píldora
+  compacta sigue el estilo de reposo Reloj/Tiempo/Both (D3); fecha en español y hora 24 h (D4); tests y goldens nuevos
+  (Idle sin tiempo, estilos, `10:05` sin hueco).
+- **Decisiones D2–D4 tomadas:** ocultar tiempo/bloques; píldora compacta sigue el estilo; español + 24 h.
+- **DoD E5:** [ ] con Tiempo apagado no aparece `22°`/`Newcastle` ni fondo/tono falso; [ ] con Tiempo activado sin lectura se
+  ve estado vacío claro y se rellena al llegar `WeatherChanged`; [ ] estilo de reposo coherente en píldora y tarjeta;
+  [ ] fecha/hora ES + 24 h; tests/goldens; verificado en emulador/Nothing; docs; sin release.
+
+#### Etapa E6 (antes E3) — Prioridades y convivencia de píldoras (N22 · futura R61)
+- **Alcance:** alinear el texto de Inicio con la tabla real de prioridades (o simplificar la explicación); las notificaciones
+  toman el frente brevemente sobre principales con `FocusKeeping` (y vuelven tras su hold) manteniendo principales en cola
+  (D5); HUD de volumen siempre visible por encima de linterna/grabación/temporizador (D6); aclarar alcance real de
+  «Navegación»/«Navegador» o conectar Maps/Waze a tarjeta/prioridad de navegación.
+- **Decisiones D5–D6 tomadas:** notificaciones toman el frente brevemente; HUD de volumen siempre visible encima.
+- **DoD E6:** [ ] texto de Inicio = orden real; [ ] notificaciones visibles/legibles con principales activas; [ ] HUD de
+  volumen visible con linterna activa; [ ] tests de reducer/política + verificación con linterna y notificación de prueba
+  (sin apps reales); docs; sin release.
+
+#### Etapa E7 (antes E5) — Pulido UI Home/Ajustes (N24 · futura R62)
+- **Alcance:** reservar franja/offset en la hoja de Ajustes para que la píldora de vista previa no tape el título ni la X;
+  eliminar el doble divisor; unificar «Avisos de estado del sistema» (Inicio con lista vs Ajustes); aclarar el estado
+  «activa · oculta mientras Luma está en primer plano»; golden de Idle sin hueco con `10:05`.
+- **DoD E7:** [ ] título/X visibles con vista previa activa; [ ] sin divisores duplicados ni ajuste duplicado; [ ] copy de
+  estado claro; [ ] golden `10:05` sin hueco OK; verificación en emulador/Nothing; docs; sin release.
+
+### Decisiones tomadas por el usuario (registradas)
+- **D1 (E4 Tailscale):** mantener rank 19 y arreglar el rebote del swipe + incluir Idle en la rotación para ver la hora.
+- **D2 (E5 Idle sin datos):** ocultar tiempo y bloques de tiempo si «Tiempo» está apagado o no hay lectura real.
+- **D3 (E5 estilo):** la píldora compacta sigue el estilo «Widget en reposo» (Reloj+Tiempo / Reloj / Tiempo).
+- **D4 (E5 fecha/hora):** español + hora 24 h.
+- **D5 (E6 notificaciones):** tomar el frente brevemente sobre las principales con `FocusKeeping` y volver tras su hold.
+- **D6 (E6 volumen):** el HUD de volumen se muestra siempre por encima de linterna/grabación/temporizador.
+- **D7 (sustituida por el nuevo añadido):** la limpieza de textos ES y Demo/Lab queda absorbida por la nueva **E3 de
+  internacionalización completa ES/EN/FR/PT** (N27); ya no hay etapa separada solo de español.

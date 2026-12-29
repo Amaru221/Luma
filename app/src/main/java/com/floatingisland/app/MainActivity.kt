@@ -7,17 +7,21 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.floatingisland.app.overlay.OverlayState
 import com.floatingisland.app.ui.demo.DemoScreen
 import com.floatingisland.app.ui.home.HomeScreen
+import com.floatingisland.app.ui.settings.WhatsNewDialog
 import com.floatingisland.app.ui.theme.FloatingIslandTheme
+import com.floatingisland.app.update.UpdateManager
 
 class MainActivity : ComponentActivity() {
 
@@ -74,12 +78,18 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AppRoot(onImmersiveChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val whatsNew by UpdateManager.whatsNew.collectAsState()
     var showDemo by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(showDemo) { onImmersiveChange(showDemo) }
+    LaunchedEffect(Unit) { UpdateManager.checkWhatsNew(context) }
     if (showDemo) {
         BackHandler { showDemo = false }
         DemoScreen(onBack = { showDemo = false })
     } else {
         HomeScreen(onOpenDemo = { showDemo = true })
+    }
+    whatsNew?.let { release ->
+        WhatsNewDialog(release = release, onDismiss = { UpdateManager.dismissWhatsNew() })
     }
 }

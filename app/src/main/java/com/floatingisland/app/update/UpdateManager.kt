@@ -66,11 +66,73 @@ object UpdateManager {
     private val _state = MutableStateFlow(UpdateUiState())
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
 
+    private val _whatsNew = MutableStateFlow<RemoteRelease?>(null)
+    /** Release notes of the version that was just installed, shown once by the post-update modal. */
+    val whatsNew: StateFlow<RemoteRelease?> = _whatsNew.asStateFlow()
+
     private var appContext: Context? = null
     private var checking = false
     private var pendingFile: File? = null
+    private var whatsNewChecked = false
 
     private fun ctx(context: Context): Context = context.applicationContext.also { appContext = it }
+
+    private const val WHATS_NEW_PREFS = "luma_whats_new"
+    private const val KEY_LAST_SEEN_VERSION = "last_seen_version_code"
+
+    /**
+     * Called when the app UI starts: if Luma was updated since the last launch (same prefs kept by
+     * Android), fetch the GitHub release notes of the installed version and publish them for the
+     * "what's new" modal. A clean install only records the current version and shows nothing.
+     */
+    fun checkWhatsNew(context: Context) {
+        if (whatsNewChecked) return
+        whatsNewChecked = true
+        val c = ctx(context)
+        scope.launch {
+            val prefs = c.getSharedPreferences(WHATS_NEW_PREFS, Context.MODE_PRIVATE)
+            val lastSeen = prefs.getInt(KEY_LAST_SEEN_VERSION, 0)
+            val current = BuildConfig.VERSION_CODE
+            val packageInfo = runCatching { c.packageManager.getPackageInfo(c.packageName, 0) }.getOrNull()
+            val show = if (lastSeen > 0) {
+                UpdateTracker.shouldShowWhatsNew(lastSeen, current)
+            } else {
+                // Updating from a version that did not have this pref yet: distinguish an update from a
+                // clean install using Android's install/update timestamps.
+                packageInfo != null && UpdateTracker.looksLikeUpdate(
+                    firstInstallTime = packageInfo.firstInstallTime,
+                    lastUpdateTime = packageInfo.lastUpdateTime,
+                )
+            }
+            if (!show) {
+                if (lastSeen != current) prefs.edit().putInt(KEY_LAST_SEEN_VERSION, current).apply()
+                return@launch
+            }
+            // Mark as seen before the network call so a failed fetch never spams the modal on every open.
+            prefs.edit().putInt(KEY_LAST_SEEN_VERSION, current).apply()
+            val release = runCatching {
+                withContext(Dispatchers.IO) {
+                    val json = fetchReleases()
+                    UpdatePolicy.parseReleases(json).firstOrNull { it.versionName == BuildConfig.VERSION_NAME }
+                }
+            }.onFailure { Log.w(TAG, "what's new notes fetch failed", it) }.getOrNull()
+            _whatsNew.value = release ?: RemoteRelease(
+                tagName = "v${BuildConfig.VERSION_NAME}",
+                versionName = BuildConfig.VERSION_NAME,
+                title = "Luma ${BuildConfig.VERSION_NAME}",
+                notes = "No se pudieron cargar las notas de esta versión desde GitHub. Puedes revisarlas en la página de releases.",
+                htmlUrl = UpdateSource.RELEASES_PAGE,
+                publishedAt = "",
+                apkUrl = "",
+                apkSize = 0L,
+                apkSha256 = null,
+            )
+        }
+    }
+
+    fun dismissWhatsNew() {
+        _whatsNew.value = null
+    }
 
     /** True when Android allows Luma to install packages (Settings → Install unknown apps → Luma). */
     fun canInstallPackages(context: Context): Boolean =
