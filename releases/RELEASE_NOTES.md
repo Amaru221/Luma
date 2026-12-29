@@ -98,3 +98,9 @@ adb shell am start -n com.floatingisland.app/.MainActivity
 ```
 
 Signing configuration is read from `signing/keystore.properties`; if that file does not exist, the build produces an unsigned release APK (`app-release-unsigned.apk`).
+
+---
+
+## 📄 License
+
+Starting with the current repository state, Luma is distributed under the **MIT License** plus the **Commons Clause License Condition v1.0** (source-available, not OSI open source). You may use, modify and share the code for personal, educational or internal purposes; **selling** the Software or products/services substantially derived from its functionality is not permitted. Only the author (Amaru221) may sell it or grant commercial licenses. Full terms: [`LICENSE`](../LICENSE). Releases published before this license was added remain under the terms they were distributed with.

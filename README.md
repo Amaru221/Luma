@@ -361,4 +361,14 @@ Luma/
 - Visual language and feature inspiration: **Material Capsules: Island-Style** by Pryshedko Apps.
 - Typography: system font family (Roboto / Material 3).
 
+---
+
+## 📄 License
+
+Luma is **source-available**, not OSI-approved open source. The code is licensed under the **MIT License** together with the **Commons Clause License Condition v1.0**:
+
+- You may view, use, copy, modify and share the code for personal, educational or internal purposes under the terms of MIT.
+- **You may not sell** the Software, nor offer a product or service whose value derives entirely or substantially from Luma's functionality (resale, paid hosting/SaaS, or paid consulting/support around the Software). Only the author (Amaru221) may sell it or grant commercial licenses.
+- Full terms: [`LICENSE`](LICENSE).
+
 <p align="center"><sub>Made with love, lots of springs and a Nothing Phone as a guinea pig.</sub></p>
