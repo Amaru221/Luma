@@ -2,6 +2,7 @@ package com.floatingisland.app.ui.settings
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
@@ -29,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -67,6 +69,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -79,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.floatingisland.app.data.EntranceEffect
 import com.floatingisland.app.data.IconColorOption
 import com.floatingisland.app.data.IconEditTarget
 import com.floatingisland.app.data.IconOption
@@ -108,16 +112,24 @@ import com.floatingisland.app.data.messageContactKeyForBrand
 import com.floatingisland.app.data.pillCustomization
 import com.floatingisland.app.data.pillCustomKey
 import com.floatingisland.app.data.resetPillCustomization
+import com.floatingisland.app.data.resetPillEntrance
 import com.floatingisland.app.data.resetSlot
 import com.floatingisland.app.data.resetTick
+import com.floatingisland.app.data.resolvedEntranceColor
+import com.floatingisland.app.data.resolvedEntranceEffect
 import com.floatingisland.app.data.tickStyleFor
 import com.floatingisland.app.data.withMessageContactDisplay
+import com.floatingisland.app.data.withPillEntranceColor
+import com.floatingisland.app.data.withPillEntranceEffect
 import com.floatingisland.app.data.withPillSide
 import com.floatingisland.app.data.withTickStyle
+import com.floatingisland.app.i18n.L10n
+import com.floatingisland.app.i18n.LocalAppLanguage
 import com.floatingisland.app.i18n.Text
 import com.floatingisland.app.ui.island.BrandGlyph
 import com.floatingisland.app.ui.island.brandTint
 import com.floatingisland.app.ui.island.ChargingRing
+import com.floatingisland.app.ui.island.ENTRANCE_EFFECT_DURATION_MS
 import com.floatingisland.app.ui.island.PREVIEW_CONTACT_PHOTO_ID
 import com.floatingisland.app.ui.island.ensurePreviewContactPhoto
 import com.floatingisland.app.ui.island.IslandAlertPillContent
@@ -125,9 +137,12 @@ import com.floatingisland.app.ui.island.IslandHoleAlertPillContent
 import com.floatingisland.app.ui.island.IslandHolePillContent
 import com.floatingisland.app.ui.island.IslandPillContent
 import com.floatingisland.app.ui.island.PillCustomizationProvider
+import com.floatingisland.app.ui.island.drawEntranceEffect
 import com.floatingisland.app.ui.island.drawLiquidGlassBase
 import com.floatingisland.app.ui.island.drawLiquidGlassOverlay
 import com.floatingisland.app.ui.island.effectiveMessageOption
+import com.floatingisland.app.ui.island.entranceEffectColors
+import com.floatingisland.app.ui.island.entranceEffectDescription
 import com.floatingisland.app.ui.island.effectiveTickLook
 import com.floatingisland.app.ui.island.isMessageBrandOptionId
 import com.floatingisland.app.ui.island.messageBrandForTick
@@ -165,6 +180,7 @@ private enum class PanelTab(val label: String, val icon: ImageVector) {
     Icon("Icono", Icons.Rounded.AutoAwesome),
     Color("Color", Icons.Rounded.Palette),
     Style("Estilo", Icons.Rounded.Bolt),
+    Entrance("Entrada", Icons.Rounded.Celebration),
 }
 
 /** What the hero preview shows for a Home row: its real compact pill and/or its alert pulse. */
@@ -335,7 +351,7 @@ fun PillCustomizationPanel(
     val title = target.slot?.label ?: "Tic derecho"
     val subtitle = when {
         target.slot != null && target.tickSlot != null -> "Personaliza ambos lados de esta píldora."
-        target.slot != null -> "Personaliza esta píldora: contenido, icono, color y estilo."
+        target.slot != null -> "Personaliza esta píldora: contenido, icono, color, estilo y entrada."
         target.tickSlot != null -> "Tic derecho solo para ${target.tickSlot.label}."
         else -> ""
     }
@@ -353,6 +369,18 @@ fun PillCustomizationPanel(
 
     fun selectContactDisplay(display: MessageContactDisplay) {
         onUpdate { current -> current.withMessageContactDisplay(key, display) }
+    }
+
+    fun selectEntranceEffect(effect: EntranceEffect?) {
+        onUpdate { current -> current.withPillEntranceEffect(key, effect) }
+    }
+
+    fun selectEntranceColor(color: IconColorOption) {
+        onUpdate { current -> current.withPillEntranceColor(key, color) }
+    }
+
+    fun resetEntrance() {
+        onUpdate { current -> current.resetPillEntrance(key) }
     }
 
     fun selectLeftGlyph(slot: IconSlot, optionId: String) {
@@ -561,6 +589,13 @@ fun PillCustomizationPanel(
                                 onUpdate = { transform -> updateSide(transform) },
                                 onSelectTickShape = { tick, shape -> selectRightTickShape(tick, shape) },
                             )
+                            PanelTab.Entrance -> PanelEntranceTab(
+                                globalEffect = settings.entranceEffect,
+                                customization = customization,
+                                onSelectEffect = { effect -> selectEntranceEffect(effect) },
+                                onSelectColor = { color -> selectEntranceColor(color) },
+                                onReset = { resetEntrance() },
+                            )
                         }
                     }
                 }
@@ -656,6 +691,11 @@ private fun PillHeroPreview(
     }
     val item = spec.item
     val alert = spec.alert
+    // Per-pill entrance override (or the global Home choice) is shown around the sample alert / card
+    // preview, right where the real overlay plays it when that pill enters the stage.
+    val entranceEffect = settings.resolvedEntranceEffect(key)
+    val entranceColor = settings.resolvedEntranceColor(key)
+    val hasEntrance = entranceEffect != EntranceEffect.None
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -708,7 +748,8 @@ private fun PillHeroPreview(
                     onClick = { onSideChange(PillSide.Left) },
                 )
                 LightPreviewPanel(
-                    modifier = Modifier.weight(1f).height(74.dp),
+                    modifier = Modifier.weight(1f).height(96.dp),
+                    spotlight = alert == null && hasEntrance,
                 ) {
                     key(replay, side) {
                         RealPillPreview(
@@ -718,6 +759,10 @@ private fun PillHeroPreview(
                             item = item,
                             alert = null,
                             pop = pop.value,
+                            entranceEffect = entranceEffect,
+                            entranceColor = entranceColor,
+                            replay = replay,
+                            playEntrance = alert == null,
                             modifier = Modifier.fillMaxSize().padding(horizontal = 5.dp),
                         )
                     }
@@ -733,8 +778,9 @@ private fun PillHeroPreview(
             // Alert-only rows (full charge, low battery, lock, status pulses): true-size alert in the full
             // width panel; selectors sit right below it so the whole capsule and its wings stay visible.
             LightPreviewPanel(
-                modifier = Modifier.fillMaxWidth().height(80.dp),
+                modifier = Modifier.fillMaxWidth().height(100.dp),
                 highlighted = eventActive,
+                spotlight = hasEntrance,
             ) {
                 key(replay, side) {
                     RealPillPreview(
@@ -744,6 +790,10 @@ private fun PillHeroPreview(
                         item = null,
                         alert = alert ?: previewAlertForTick(TickSlot.FullCharge),
                         pop = pop.value,
+                        entranceEffect = entranceEffect,
+                        entranceColor = entranceColor,
+                        replay = replay,
+                        playEntrance = true,
                         modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
                     )
                 }
@@ -786,8 +836,9 @@ private fun PillHeroPreview(
             }
             Spacer(Modifier.height(4.dp))
             LightPreviewPanel(
-                modifier = Modifier.fillMaxWidth().height(74.dp),
+                modifier = Modifier.fillMaxWidth().height(96.dp),
                 highlighted = eventActive,
+                spotlight = hasEntrance,
             ) {
                 key(replay, side) {
                     RealPillPreview(
@@ -797,6 +848,10 @@ private fun PillHeroPreview(
                         item = null,
                         alert = alert,
                         pop = pop.value,
+                        entranceEffect = entranceEffect,
+                        entranceColor = entranceColor,
+                        replay = replay,
+                        playEntrance = true,
                         modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
                     )
                 }
@@ -832,10 +887,16 @@ private fun PillHeroPreview(
 private fun LightPreviewPanel(
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
+    /** Mini dark stage so the chosen entrance flourish pops while it plays around the capsule. */
+    spotlight: Boolean = false,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
     val border by animateColorAsState(
-        targetValue = if (highlighted) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.55f),
+        targetValue = when {
+            highlighted -> MaterialTheme.colorScheme.primary
+            spotlight -> Color.White.copy(alpha = 0.22f)
+            else -> Color.White.copy(alpha = 0.55f)
+        },
         label = "previewPanelBorder",
     )
     Box(
@@ -843,7 +904,11 @@ private fun LightPreviewPanel(
             .clip(RoundedCornerShape(18.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFFF2F6FD), Color(0xFFC4D3EA))
+                    if (spotlight) {
+                        listOf(Color(0xFF2A3A70), Color(0xFF121A3A), Color(0xFF080B18))
+                    } else {
+                        listOf(Color(0xFFF2F6FD), Color(0xFFC4D3EA))
+                    }
                 )
             )
             .border(if (highlighted) 2.dp else 1.dp, border, RoundedCornerShape(18.dp)),
@@ -866,11 +931,27 @@ private fun RealPillPreview(
     item: IslandItem?,
     alert: IslandAlert?,
     pop: Float,
+    entranceEffect: EntranceEffect,
+    entranceColor: IconColorOption,
+    replay: Int,
+    playEntrance: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalIslandPalette.current
     if (item is NotificationItem && item.avatarPhotoId == PREVIEW_CONTACT_PHOTO_ID) {
         remember { ensurePreviewContactPhoto() }
+    }
+    val previewAccent = alert?.let { Color(it.accent) } ?: palette.primary
+    // Same duration and draw-phase flourish as the real overlay, replayed when the effect/tint changes
+    // and when "Mostrar evento" (replay) fires. Only the sample alert (or item-only pills) plays it.
+    val entranceProgress = remember { Animatable(1f) }
+    LaunchedEffect(replay, entranceEffect, entranceColor, playEntrance) {
+        if (!playEntrance || entranceEffect == EntranceEffect.None) {
+            entranceProgress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        entranceProgress.snapTo(0f)
+        entranceProgress.animateTo(1f, tween(ENTRANCE_EFFECT_DURATION_MS, easing = LinearEasing))
     }
     // Grow the capsule to fit the sender's name exactly like the real overlay does for this pill.
     val shownItem = if (item is NotificationItem) {
@@ -895,6 +976,34 @@ private fun RealPillPreview(
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val available = maxWidth.value
         val fit = if (available > 0f && widthDp > available) (available / widthDp).coerceAtLeast(0.5f) else 1f
+        Canvas(Modifier.matchParentSize()) {
+            val t = entranceProgress.value
+            if (!playEntrance || entranceEffect == EntranceEffect.None || t <= 0f || t >= 1f) return@Canvas
+            val scale = fit * pop
+            val w = widthDp.dp.toPx() * scale
+            val h = heightDp.dp.toPx() * scale
+            val left = (size.width - w) / 2f
+            val top = (size.height - h) / 2f
+            val rect = Rect(left, top, left + w, top + h)
+            val colors = entranceEffectColors(
+                effect = entranceEffect,
+                accent = previewAccent,
+                primary = palette.primary,
+                secondary = palette.secondary,
+                tertiary = palette.tertiary,
+                colorChoice = entranceColor,
+            )
+            drawEntranceEffect(
+                effect = entranceEffect,
+                t = t,
+                rect = rect,
+                radius = radiusDp.dp.toPx() * scale,
+                accent = colors.accent,
+                primary = colors.primary,
+                secondary = colors.secondary,
+                tertiary = colors.tertiary,
+            )
+        }
         Box(
             modifier = Modifier
                 .graphicsLayer {
@@ -1290,54 +1399,16 @@ private fun PanelColorTab(
         }
     }
     SectionLabel("Color")
-    ChoiceCarousel(spacing = 8.dp) {
-        IconColorOption.entries.forEach { option ->
-            val active = option == selected
-            val fill: Brush = if (option == IconColorOption.Auto) {
-                Brush.sweepGradient(listOf(palette.primary, IslandColors.Sky, IslandColors.Violet, palette.primary))
-            } else {
-                SolidColor(Color(option.argb ?: 0xFFFFFFFF))
+    ColorSwatchCarousel(
+        selected = selected,
+        onSelect = { option ->
+            when {
+                side == PillSide.Left && target.slot != null -> onSelectLeftColor(target.slot, option)
+                side == PillSide.Right && target.tickSlot != null -> onSelectTickColor(target.tickSlot, option)
+                else -> onSelectPlainColor(option)
             }
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(fill)
-                    .border(
-                        width = if (active) 2.5.dp else 1.dp,
-                        color = if (active) Color.White else Color.White.copy(alpha = 0.22f),
-                        shape = CircleShape,
-                    )
-                    .semantics {
-                        contentDescription = if (option == IconColorOption.Auto) "Automático" else "Color ${option.label}"
-                        this.selected = active
-                    }
-                    .clickable(role = Role.RadioButton) {
-                        when {
-                            side == PillSide.Left && target.slot != null -> onSelectLeftColor(target.slot, option)
-                            side == PillSide.Right && target.tickSlot != null -> onSelectTickColor(target.tickSlot, option)
-                            else -> onSelectPlainColor(option)
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                when {
-                    option == IconColorOption.Auto -> Text(
-                        text = "A",
-                        color = Color(0xFF0B0D12),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Black,
-                    )
-                    active -> Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = Color(0xFF0B0D12),
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-            }
-        }
-    }
+        },
+    )
     Text(
         text = "El color se aplica al icono o al tic del lado seleccionado; el otro lado conserva el suyo.",
         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
@@ -1522,6 +1593,143 @@ private fun PanelStyleTab(
                     fontSize = 9.5.sp,
                     maxLines = 1,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelEntranceTab(
+    globalEffect: EntranceEffect,
+    customization: PillCustomization,
+    onSelectEffect: (EntranceEffect?) -> Unit,
+    onSelectColor: (IconColorOption) -> Unit,
+    onReset: () -> Unit,
+) {
+    val selectedEffect = customization.entranceEffect
+    val resolved = selectedEffect ?: globalEffect
+    val context = LocalContext.current
+    val language = LocalAppLanguage.current
+    fun tr(text: String): String = L10n.translate(context, language, text)
+    PanelInfoCard(
+        icon = Icons.Rounded.Celebration,
+        title = "Animación de entrada",
+        body = "Elige el efecto que rodea a esta píldora al entrar un aviso o abrir su tarjeta. Se guarda solo para esta píldora.",
+    )
+    SectionLabel("Efecto")
+    ChoiceCarousel {
+        FilterChip(
+            selected = selectedEffect == null,
+            onClick = { onSelectEffect(null) },
+            label = { Text("Global", fontSize = 12.sp) },
+        )
+        EntranceEffect.entries.forEach { effect ->
+            FilterChip(
+                selected = selectedEffect == effect,
+                onClick = { onSelectEffect(effect) },
+                label = { Text(effect.label, fontSize = 12.sp) },
+            )
+        }
+    }
+    Text(
+        text = if (selectedEffect == null) {
+            tr("Global usa «{0}»: {1}")
+                .replace("{0}", tr(globalEffect.label))
+                .replace("{1}", tr(entranceEffectDescription(globalEffect)))
+        } else {
+            tr(entranceEffectDescription(resolved))
+        },
+        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+    )
+    when {
+        resolved == EntranceEffect.Vice -> PanelInfoCard(
+            icon = Icons.Rounded.Palette,
+            title = "Colores fijos de Vice City",
+            body = "Vice City conserva su paleta rosa, cian y naranja; no admite otro color.",
+        )
+        resolved == EntranceEffect.None -> Text(
+            text = "Elige un efecto distinto de Ninguna para poder elegir el color de la animación.",
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
+        )
+        else -> {
+            SectionLabel("Color de la animación")
+            ColorSwatchCarousel(
+                selected = customization.entranceColor,
+                onSelect = onSelectColor,
+            )
+            Text(
+                text = if (customization.entranceColor == IconColorOption.Auto) {
+                    tr("Automático usa el color del aviso o del tema para toda la animación.")
+                } else {
+                    tr("Color {0}: tiñe toda la animación de entrada; los brillos blancos se mantienen.")
+                        .replace("{0}", tr(customization.entranceColor.label))
+                },
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+            )
+        }
+    }
+    if (selectedEffect != null || customization.entranceColor != IconColorOption.Auto) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(
+                onClick = onReset,
+                modifier = Modifier.height(30.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            ) {
+                Text("Restablecer entrada", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Shared Auto + 15-colour swatch carousel used by the Color and Entrada tabs. */
+@Composable
+private fun ColorSwatchCarousel(
+    selected: IconColorOption,
+    onSelect: (IconColorOption) -> Unit,
+) {
+    val palette = LocalIslandPalette.current
+    ChoiceCarousel(spacing = 8.dp) {
+        IconColorOption.entries.forEach { option ->
+            val active = option == selected
+            val fill: Brush = if (option == IconColorOption.Auto) {
+                Brush.sweepGradient(listOf(palette.primary, IslandColors.Sky, IslandColors.Violet, palette.primary))
+            } else {
+                SolidColor(Color(option.argb ?: 0xFFFFFFFF))
+            }
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(fill)
+                    .border(
+                        width = if (active) 2.5.dp else 1.dp,
+                        color = if (active) Color.White else Color.White.copy(alpha = 0.22f),
+                        shape = CircleShape,
+                    )
+                    .semantics {
+                        contentDescription = if (option == IconColorOption.Auto) "Automático" else "Color ${option.label}"
+                        this.selected = active
+                    }
+                    .clickable(role = Role.RadioButton) { onSelect(option) },
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    option == IconColorOption.Auto -> Text(
+                        text = "A",
+                        color = Color(0xFF0B0D12),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black,
+                    )
+                    active -> Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = Color(0xFF0B0D12),
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
             }
         }
     }

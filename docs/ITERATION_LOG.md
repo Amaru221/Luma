@@ -1599,3 +1599,25 @@ Wi‑Fi on, avión off).
   SHA-256; se indica que la app está limpia (sin rastreadores, anuncios ni conexiones ocultas) y que puede analizarse con un agente de IA de
   confianza antes de instalar.
 - **Alcance:** sin cambios de código de la app ni nueva release; los binarios de 1.7.0 no cambian.
+
+
+## Ronda 73 - Animaciones de entrada por píldora con color
+
+- **Modelo y persistencia:** `PillCustomization` añade `entranceEffect: EntranceEffect?` (null = hereda el efecto global de Inicio; un
+  valor explícito, incluido `None`, lo sobrescribe) y `entranceColor: IconColorOption` (Auto por defecto). Helpers
+  `withPillEntranceEffect`, `withPillEntranceColor`, `resetPillEntrance`, `resolvedEntranceEffect` y `resolvedEntranceColor`; al elegir
+  Vice City o Ninguna el color se normaliza a Auto. La codificación de DataStore añade dos campos compatibles con entradas antiguas
+  (3/4 campos → sin override + Auto).
+- **Motor de escena (`IslandStage` + `IslandEntranceEffect`):** el efecto y el tinte se resuelven por la píldora del aviso o la tarjeta
+  activa (`alertPillCustomKey` / `item.pillCustomKey()`); las píldoras sin personalizar siguen heredando el ajuste global. Nuevo
+  `entranceEffectColors`: con color explícito tiñe toda la animación con variantes tonales (los brillos blancos se mantienen); con Auto
+  conserva el acento del aviso y la paleta del tema; Vice City ignora el color y mantiene su paleta fija rosa/cian/naranja.
+- **Panel de personalización:** nueva pestaña **Entrada** (icono Celebración) en `PillCustomizationPanel`: informa de que se guarda solo
+  para esa píldora, chips Global/Ninguna/7 efectos con descripción compartida, carrusel de color (Automático + 15 colores) compartido con
+  la pestaña Color, aviso específico para Vice City y botón Restablecer entrada. La vista previa fiel reproduce `drawEntranceEffect` real
+  detrás de la cápsula (misma duración y geometría) en un mini escenario azul oscuro cuando hay animación activa, y se relanza al elegir
+  efecto/color, al abrir el panel o al pulsar Mostrar evento. El subtítulo del panel y la descripción de Inicio se actualizaron.
+- **i18n y pruebas:** 13 cadenas nuevas traducidas en ES/EN/FR/PT (incluidas plantillas con etiquetas traducidas). `PillCustomizationTest`
+  cubre fallback global, override/opt-out, color por píldora, Vice City fijo, reset, round-trip y compatibilidad con entradas antiguas,
+  además de la resolución de colores. **238 tests unitarios OK** (70 core + 168 app), **98 goldens OK** sin cambios, debug y release
+  compilados; verificado en emulador (pestaña Entrada, Chispas con color Verde en la previsualización).

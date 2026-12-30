@@ -106,6 +106,7 @@ import com.floatingisland.app.ui.island.EntranceEffectPreview
 import com.floatingisland.app.ui.island.BrandGlyph
 import com.floatingisland.app.ui.island.brandDrawable
 import com.floatingisland.app.ui.island.brandTint
+import com.floatingisland.app.ui.island.entranceEffectDescription
 import com.floatingisland.app.ui.island.PillStylePreview
 import com.floatingisland.app.ui.island.slotVectorFor
 import com.floatingisland.app.ui.settings.AboutVersionDialog
@@ -701,8 +702,9 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
 
             SectionTitle("Animación de entrada")
             Text(
-                text = "Efecto que rodea a la píldora cuando entra un aviso o se abre una tarjeta. El tic y el " +
-                    "morph siguen funcionando igual con cualquier opción.",
+                text = "Efecto por defecto que rodea a la píldora cuando entra un aviso o se abre una tarjeta. " +
+                    "Cada píldora puede elegir su propia animación de entrada y su color en su panel de " +
+                    "personalización; el tic y el morph siguen funcionando igual.",
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
                 style = TextStyle(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -874,16 +876,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-private fun entranceEffectDescription(effect: EntranceEffect): String = when (effect) {
-    EntranceEffect.None -> "Ninguna: solo el morph de siempre, como hasta ahora."
-    EntranceEffect.Sparks -> "Chispas: estallido de brasas con cola, halo, destellos en cruz y polvo que sube desde la cápsula."
-    EntranceEffect.Radar -> "Radar: anillos que se expanden, haz barrido con estela, aguja luminosa y ecos que se encienden a su paso."
-    EntranceEffect.Wave -> "Ondulado: olas sinusoidales con halo, brillo en las crestas y cuentas de luz que se alejan por arriba y por abajo."
-    EntranceEffect.Halo -> "Halo: halos de luz suaves con un anillo fino que respiran hacia fuera."
-    EntranceEffect.Pixels -> "Pixels: polvo de píxeles que sale empujado desde los bordes de la píldora."
-    EntranceEffect.Vice -> "Vice City: neón rosa y cian, resplandor atardecer y estelas de velocidad ochenteras."
-    EntranceEffect.Halftone -> "Halftone: trama de puntos tipo cómic, más grandes cerca de la cápsula y difuminados hacia fuera."
-}
+
 
 /**
  * Per-status switches under «Avisos de estado del sistema»: every [SystemStatus] (Wi‑Fi, auriculares,

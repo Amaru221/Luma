@@ -1,5 +1,7 @@
 package com.floatingisland.app.data
 
+import androidx.compose.ui.graphics.Color
+import com.floatingisland.app.ui.island.entranceEffectColors
 import com.floatingisland.app.ui.island.isMessageBrandOptionId
 import com.floatingisland.app.ui.island.messageBrandForTick
 import com.floatingisland.app.ui.island.messageBrandOptionId
@@ -20,6 +22,7 @@ import com.floatingisland.core.model.TickSlot
 import com.floatingisland.core.model.VolumeItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -319,5 +322,87 @@ class PillCustomizationTest {
         // Invalid targets never open the panel; the preview builder still falls back to the Idle pill.
         assertNotNull(previewSpecFor(IconEditTarget()).item)
         assertNull(previewSpecFor(IconEditTarget()).alert)
+    }
+
+    @Test
+    fun `entrance animation is per pill with global fallback, tint and safe persistence`() {
+        val waKey = pillCustomKey(IconSlot.Message, TickSlot.WhatsAppMessages)
+        val sigKey = pillCustomKey(IconSlot.Message, TickSlot.SignalMessages)
+        val global = IslandSettings.DEFAULTS.copy(entranceEffect = EntranceEffect.Halo)
+        assertEquals(EntranceEffect.Halo, global.resolvedEntranceEffect(waKey))
+        assertEquals(IconColorOption.Auto, global.resolvedEntranceColor(waKey))
+        assertNull(global.pillCustomization(waKey).entranceEffect)
+
+        val custom = global
+            .withPillEntranceEffect(waKey, EntranceEffect.Sparks)
+            .withPillEntranceColor(waKey, IconColorOption.Pink)
+        assertEquals(EntranceEffect.Sparks, custom.resolvedEntranceEffect(waKey))
+        assertEquals(IconColorOption.Pink, custom.resolvedEntranceColor(waKey))
+        // Other pills keep inheriting the global effect and automatic tint.
+        assertEquals(EntranceEffect.Halo, custom.resolvedEntranceEffect(sigKey))
+        assertEquals(IconColorOption.Auto, custom.resolvedEntranceColor(sigKey))
+        // Explicit None opts this pill out even when Home has a global flourish.
+        val optedOut = custom.withPillEntranceEffect(sigKey, EntranceEffect.None)
+        assertEquals(EntranceEffect.None, optedOut.resolvedEntranceEffect(sigKey))
+        assertFalse(optedOut.pillCustomization(sigKey).isDefault)
+
+        // Vice City ignores tint: switching to it clears any stored colour and further picks are ignored.
+        val vice = custom.withPillEntranceEffect(waKey, EntranceEffect.Vice)
+        assertEquals(EntranceEffect.Vice, vice.resolvedEntranceEffect(waKey))
+        assertEquals(IconColorOption.Auto, vice.pillCustomization(waKey).entranceColor)
+        assertEquals(IconColorOption.Auto, vice.resolvedEntranceColor(waKey))
+        assertEquals(vice, vice.withPillEntranceColor(waKey, IconColorOption.Green))
+
+        // Resetting only the entrance keeps the side styling; a pure entrance entry clears completely.
+        val withSide = custom.withPillSide(waKey, PillSide.Left) { it.copy(color = IconColorOption.Mint) }
+        val reset = withSide.resetPillEntrance(waKey)
+        assertEquals(EntranceEffect.Halo, reset.resolvedEntranceEffect(waKey))
+        assertEquals(IconColorOption.Auto, reset.resolvedEntranceColor(waKey))
+        assertFalse(reset.pillCustomization(waKey).isDefault)
+        val onlyEntrance = IslandSettings.DEFAULTS.withPillEntranceEffect(waKey, EntranceEffect.Radar)
+        assertTrue(onlyEntrance.pillCustomizations.containsKey(waKey))
+        assertTrue(onlyEntrance.resetPillEntrance(waKey).pillCustomizations.isEmpty())
+
+        // Round-trip including the two new fields.
+        val encoded = encodePillCustomizations(custom.pillCustomizations)
+        assertEquals(custom.pillCustomizations, decodePillCustomizations(encoded))
+        // Entries saved before entrance effects (only 4 fields) decode as inherit + Auto.
+        val oldKey = pillCustomKey(IconSlot.Flashlight, null)
+        val old = "$oldKey,lightbulb|Amber|Filled|Diamond|Glow|Pulse|1.50,|Auto|Toned|Circle|None|Static|1.00,Photo"
+        val decoded = decodePillCustomizations(old).getValue(oldKey)
+        assertNull(decoded.entranceEffect)
+        assertEquals(IconColorOption.Auto, decoded.entranceColor)
+        // Corrupt/unknown entrance values fall back cleanly; Vice normalizes its colour to Auto.
+        assertTrue(decodePillCustomizations("$oldKey,,,Count,Nope,Nope").isEmpty())
+        val viceDecoded = decodePillCustomizations("$oldKey,,,Count,Vice,Green").getValue(oldKey)
+        assertEquals(EntranceEffect.Vice, viceDecoded.entranceEffect)
+        assertEquals(IconColorOption.Auto, viceDecoded.entranceColor)
+    }
+
+    @Test
+    fun `explicit entrance colours tint the flourish while Auto and Vice keep the designed palette`() {
+        val accent = Color(0xFF25D366)
+        val primary = Color(0xFF112233)
+        val secondary = Color(0xFF445566)
+        val tertiary = Color(0xFF778899)
+        val auto = entranceEffectColors(EntranceEffect.Sparks, accent, primary, secondary, tertiary, IconColorOption.Auto)
+        assertEquals(accent, auto.accent)
+        assertEquals(primary, auto.primary)
+        assertEquals(secondary, auto.secondary)
+        assertEquals(tertiary, auto.tertiary)
+
+        val pink = Color(0xFFFFB3D1)
+        val tinted = entranceEffectColors(EntranceEffect.Sparks, accent, primary, secondary, tertiary, IconColorOption.Pink)
+        assertEquals(pink, tinted.accent)
+        assertEquals(pink, tinted.primary)
+        assertNotEquals(primary, tinted.secondary)
+        assertNotEquals(primary, tinted.tertiary)
+
+        // Vice City always keeps its fixed sunset palette, whatever colour the user picked.
+        val vice = entranceEffectColors(EntranceEffect.Vice, accent, primary, secondary, tertiary, IconColorOption.Pink)
+        assertEquals(accent, vice.accent)
+        assertEquals(primary, vice.primary)
+        assertEquals(secondary, vice.secondary)
+        assertEquals(tertiary, vice.tertiary)
     }
 }

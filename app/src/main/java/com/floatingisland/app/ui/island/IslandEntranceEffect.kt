@@ -20,8 +20,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.unit.dp
 import com.floatingisland.app.data.EntranceEffect
+import com.floatingisland.app.data.IconColorOption
 import com.floatingisland.core.motion.IslandDimens
 import kotlin.math.PI
 import kotlin.math.abs
@@ -92,6 +94,53 @@ internal fun IslandEntranceEffect(
         ).dp.toPx()
         drawEntranceEffect(effect, t, rect, radius, accent, primary, secondary, tertiary)
     }
+}
+
+/** Resolved four-colour palette of an entrance flourish. */
+internal data class EntranceColors(
+    val accent: Color,
+    val primary: Color,
+    val secondary: Color,
+    val tertiary: Color,
+)
+
+/**
+ * Resolves the palette for one entrance effect. [IconColorOption.Auto] keeps the alert's own accent
+ * (or the theme primary for cards) and the palette's secondary/tertiary tones; an explicit colour tints
+ * the whole flourish with tonal variants so gradients keep depth. Vice City ignores the choice and
+ * always keeps its fixed pink/cyan/orange/purple palette.
+ */
+internal fun entranceEffectColors(
+    effect: EntranceEffect,
+    accent: Color,
+    primary: Color,
+    secondary: Color,
+    tertiary: Color,
+    colorChoice: IconColorOption,
+): EntranceColors {
+    val argb = colorChoice.argb
+    if (effect == EntranceEffect.Vice || colorChoice == IconColorOption.Auto || argb == null) {
+        return EntranceColors(accent, primary, secondary, tertiary)
+    }
+    val base = Color(argb)
+    return EntranceColors(
+        accent = base,
+        primary = base,
+        secondary = base.lighten(0.32f),
+        tertiary = lerpColor(base, Color.Black, 0.22f),
+    )
+}
+
+/** Short human description shared by the Home selector and the per-pill entrance tab. */
+internal fun entranceEffectDescription(effect: EntranceEffect): String = when (effect) {
+    EntranceEffect.None -> "Ninguna: solo el morph de siempre, como hasta ahora."
+    EntranceEffect.Sparks -> "Chispas: estallido de brasas con cola, halo, destellos en cruz y polvo que sube desde la cápsula."
+    EntranceEffect.Radar -> "Radar: anillos que se expanden, haz barrido con estela, aguja luminosa y ecos que se encienden a su paso."
+    EntranceEffect.Wave -> "Ondulado: olas sinusoidales con halo, brillo en las crestas y cuentas de luz que se alejan por arriba y por abajo."
+    EntranceEffect.Halo -> "Halo: halos de luz suaves con un anillo fino que respiran hacia fuera."
+    EntranceEffect.Pixels -> "Pixels: polvo de píxeles que sale empujado desde los bordes de la píldora."
+    EntranceEffect.Vice -> "Vice City: neón rosa y cian, resplandor atardecer y estelas de velocidad ochenteras."
+    EntranceEffect.Halftone -> "Halftone: trama de puntos tipo cómic, más grandes cerca de la cápsula y difuminados hacia fuera."
 }
 
 internal fun DrawScope.drawEntranceEffect(

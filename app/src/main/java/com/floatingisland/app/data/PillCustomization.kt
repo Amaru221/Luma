@@ -100,8 +100,21 @@ data class PillCustomization(
     val right: PillSideStyle = PillSideStyle(),
     /** Message rows only: count ("1 msg") by default, or the sender's name / contact photo. */
     val contactDisplay: MessageContactDisplay = MessageContactDisplay.Count,
+    /**
+     * Entrance flourish for this pill: null inherits the global Home choice, an explicit value
+     * (including [EntranceEffect.None]) overrides it just for this pill.
+     */
+    val entranceEffect: EntranceEffect? = null,
+    /**
+     * Tint for this pill's entrance effect. [IconColorOption.Auto] keeps the alert's own accent (or the
+     * theme primary for cards). Vice City ignores it and always keeps its fixed sunset palette.
+     */
+    val entranceColor: IconColorOption = IconColorOption.Auto,
 ) {
-    val isDefault: Boolean get() = left.isDefault && right.isDefault && contactDisplay == MessageContactDisplay.Count
+    val isDefault: Boolean
+        get() = left.isDefault && right.isDefault &&
+            contactDisplay == MessageContactDisplay.Count &&
+            entranceEffect == null && entranceColor == IconColorOption.Auto
 
     fun side(side: PillSide): PillSideStyle = if (side == PillSide.Left) left else right
 
@@ -177,6 +190,55 @@ fun IslandSettings.withPillSide(
 fun IslandSettings.resetPillCustomization(key: String): IslandSettings =
     copy(pillCustomizations = pillCustomizations - key)
 
+/**
+ * Stores this pill's entrance effect. Vice City keeps its fixed colours, so switching to it clears any
+ * custom tint; a fully default customization clears the entry to keep prefs tidy.
+ */
+fun IslandSettings.withPillEntranceEffect(key: String, effect: EntranceEffect?): IslandSettings {
+    val current = pillCustomization(key)
+    val next = current.copy(
+        entranceEffect = effect,
+        entranceColor = if (effect == EntranceEffect.Vice || effect == EntranceEffect.None) {
+            IconColorOption.Auto
+        } else {
+            current.entranceColor
+        },
+    )
+    return copy(
+        pillCustomizations = if (next.isDefault) pillCustomizations - key else pillCustomizations + (key to next),
+    )
+}
+
+/** Stores this pill's entrance tint; Vice City always resolves to Auto (fixed colours). */
+fun IslandSettings.withPillEntranceColor(key: String, color: IconColorOption): IslandSettings {
+    val current = pillCustomization(key)
+    if (current.entranceEffect == EntranceEffect.Vice && color != IconColorOption.Auto) return this
+    val next = current.copy(entranceColor = color)
+    return copy(
+        pillCustomizations = if (next.isDefault) pillCustomizations - key else pillCustomizations + (key to next),
+    )
+}
+
+/** Clears the entrance override of this pill (back to the global Home choice and automatic tint). */
+fun IslandSettings.resetPillEntrance(key: String): IslandSettings {
+    val next = pillCustomization(key).copy(entranceEffect = null, entranceColor = IconColorOption.Auto)
+    return copy(
+        pillCustomizations = if (next.isDefault) pillCustomizations - key else pillCustomizations + (key to next),
+    )
+}
+
+/** Effective entrance effect for a pill: its own override, or the global Home choice. */
+fun IslandSettings.resolvedEntranceEffect(key: String?): EntranceEffect =
+    if (key == null) entranceEffect else pillCustomization(key).entranceEffect ?: entranceEffect
+
+/** Effective entrance tint for a pill; Vice City always keeps its fixed palette (Auto). */
+fun IslandSettings.resolvedEntranceColor(key: String?): IconColorOption {
+    if (key == null) return IconColorOption.Auto
+    val custom = pillCustomization(key)
+    if (resolvedEntranceEffect(key) == EntranceEffect.Vice) return IconColorOption.Auto
+    return custom.entranceColor
+}
+
 /** Stores the message value display (count / name / photo) for [key]; clears the entry when default. */
 fun IslandSettings.withMessageContactDisplay(key: String, display: MessageContactDisplay): IslandSettings {
     val next = pillCustomization(key).copy(contactDisplay = display)
@@ -201,7 +263,8 @@ fun IslandSettings.messageContactDisplayFor(key: String?): MessageContactDisplay
 /** Encodes every pill customization into one compact DataStore string. */
 fun encodePillCustomizations(map: Map<String, PillCustomization>): String =
     map.filterValues { !it.isDefault }.entries.joinToString(";") { (key, custom) ->
-        "$key,${encodeSide(custom.left)},${encodeSide(custom.right)},${custom.contactDisplay.name}"
+        "$key,${encodeSide(custom.left)},${encodeSide(custom.right)},${custom.contactDisplay.name}," +
+            "${custom.entranceEffect?.name.orEmpty()},${custom.entranceColor.name}"
     }
 
 private fun encodeSide(s: PillSideStyle): String = listOf(
@@ -230,7 +293,15 @@ fun decodePillCustomizations(raw: String): Map<String, PillCustomization> {
         val contactDisplay = parts.getOrNull(3)
             ?.let { name -> MessageContactDisplay.entries.firstOrNull { it.name == name } }
             ?: MessageContactDisplay.Count
-        val custom = PillCustomization(left, right, contactDisplay)
+        // Entries saved before per-pill entrance effects have no fields 4/5: inherit global + Auto.
+        val entranceEffect = parts.getOrNull(4)
+            ?.takeIf { it.isNotEmpty() && it != "Inherit" }
+            ?.let { name -> EntranceEffect.entries.firstOrNull { it.name == name } }
+        val entranceColor = parts.getOrNull(5)
+            ?.let { name -> IconColorOption.entries.firstOrNull { it.name == name } }
+            ?.takeIf { entranceEffect != EntranceEffect.Vice }
+            ?: IconColorOption.Auto
+        val custom = PillCustomization(left, right, contactDisplay, entranceEffect, entranceColor)
         if (!custom.isDefault) out[key] = custom
     }
     return out

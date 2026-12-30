@@ -65,6 +65,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.data.cameraHoleActive
 import com.floatingisland.app.data.pillCustomKey
+import com.floatingisland.app.data.resolvedEntranceColor
+import com.floatingisland.app.data.resolvedEntranceEffect
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandPalette
 import com.floatingisland.core.machine.DismissTarget
@@ -244,19 +246,36 @@ fun IslandStage(
         is IslandState.Dismissing -> "dismissing:${state.target}:${state.active?.key}:${state.nextActive?.key}"
     }
 
-    // Entrance flourish (settings → Animación de entrada): replays when an alert pulse or a card comes
-    // on stage. Payload refreshes keep the same key, so timers/seek never restart the effect. The accent
-    // follows the alert's own colour (or the theme primary for cards).
+    // Entrance flourish: each pill can override the global Home choice with its own effect and tint.
+    // It replays when an alert pulse or a card comes on stage; payload refreshes keep the same key,
+    // so timers/seek never restart the effect. With Automatic colour the accent follows the alert's own
+    // colour (or the theme primary for cards); an explicit colour tints the whole flourish, except
+    // Vice City which always keeps its fixed sunset palette.
     val palette = LocalIslandPalette.current
     val effectTrigger: String? = when (val s = state) {
         is IslandState.Alert -> "alert:${s.alert.contentKey}"
         is IslandState.Expanded -> "expanded:${s.active.key}"
         else -> null
     }
+    val effectPillKey: String? = when (val s = state) {
+        is IslandState.Alert -> alertPillCustomKey(s.alert, settings)
+        is IslandState.Expanded -> s.active.pillCustomKey()
+        else -> null
+    }
+    val effect: com.floatingisland.app.data.EntranceEffect = settings.resolvedEntranceEffect(effectPillKey)
+    val effectColorChoice = settings.resolvedEntranceColor(effectPillKey)
     val effectAccent: Color = when (val s = state) {
         is IslandState.Alert -> Color(s.alert.accent)
         else -> palette.primary
     }
+    val effectColors = entranceEffectColors(
+        effect = effect,
+        accent = effectAccent,
+        primary = palette.primary,
+        secondary = palette.secondary,
+        tertiary = palette.tertiary,
+        colorChoice = effectColorChoice,
+    )
     val glassAccent: Color? = (state as? IslandState.Alert)?.alert?.let { Color(it.accent) }
 
     // Orchestrates the motion channels for every state change. Content payload updates (same visualKey) do not
@@ -334,15 +353,15 @@ fun IslandStage(
         // capsule while the shell keeps its crisp silhouette. Zero cost once the animation is over.
         if (!scrubbing) {
             IslandEntranceEffect(
-                effect = settings.entranceEffect,
+                effect = effect,
                 trigger = effectTrigger,
                 controller = controller,
                 topMarginDp = topMarginDp,
                 expandedWidthDp = expandedWidthDp,
-                accent = effectAccent,
-                primary = palette.primary,
-                secondary = palette.secondary,
-                tertiary = palette.tertiary,
+                accent = effectColors.accent,
+                primary = effectColors.primary,
+                secondary = effectColors.secondary,
+                tertiary = effectColors.tertiary,
                 modifier = Modifier.fillMaxSize(),
                 offsetXDp = stageOffsetXDp,
                 offsetYDp = stageOffsetYDp,
