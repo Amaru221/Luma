@@ -11,7 +11,7 @@
   <p>
     <img alt="236 unit tests" src="https://img.shields.io/badge/tests-236%20passing-2EA043?style=flat-square">
     <img alt="98 goldens" src="https://img.shields.io/badge/goldens-98-2EA043?style=flat-square">
-    <img alt="Release APK 1.7 MB" src="https://img.shields.io/badge/release%20APK-1.7%20MB-7C5CFF?style=flat-square">
+    <img alt="Release APK 1.9 MB" src="https://img.shields.io/badge/release%20APK-1.9%20MB-7C5CFF?style=flat-square">
     <img alt="Consumption ≈ 0.10 %/h" src="https://img.shields.io/badge/consumption-≈%200.10%20%25%2Fh-7C5CFF?style=flat-square">
   </p>
 </div>
@@ -51,6 +51,14 @@ adb install -r releases\luma-1.7.0.apk
 
 > **Coming from a debug APK?** The release is signed with Luma's key, not the debug key: Android will not update over a different signature (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Uninstall the previous version first (its settings are lost) and install this APK; future releases with the same key will install on top.
 
+### ⚠️ Play Protect or "Restricted settings" blocked the install? (friendly heads-up)
+
+Luma is distributed **outside Google Play**, signed with its own distribution key (SHA-256 above) and asks for sensitive permissions (accessibility, overlay, notification access). Android and Play Protect may therefore show a warning or block the install. **The app is clean**: it has no trackers, no ads and no hidden network calls; the full source is in this repository and the APK matches the published SHA-256.
+
+- **Play Protect says the app is unsafe or blocks the install:** open **Play Store → profile → Play Protect → gear icon**, temporarily turn off **Scan apps with Play Protect**, install `luma-1.7.0.apk` **from Files or your browser** (the in-app updater cannot always show the "Install anyway" bypass), then turn Play Protect back on. If **More details → Install anyway** appears, use it.
+- **"Access denied" when enabling Accessibility (Android 13+ restricted settings):** open **Settings → Apps → See all apps → Luma → ⋮ → Allow restricted settings** and confirm with your PIN/fingerprint, then enable **Accessibility → Downloaded apps → Luma**. If the menu is hidden, try enabling Accessibility once so the denial appears, then repeat.
+- **Verify it yourself:** compare the APK SHA-256 with `releases/SHA256SUMS.txt`, or let your **trusted AI agent** inspect the repository/source and the APK before installing. No hard feelings — checking is always a good idea.
+
 ---
 
 ## ✨ What makes Luma special
@@ -59,11 +67,11 @@ adb install -r releases\luma-1.7.0.apk
 - **Real accessibility overlay.** Draws **above the status bar**, the lock screen and fullscreen apps; touches outside the island pass through to the app below.
 - **Two fixed-bounds windows.** A compact one around the hole and a fullscreen one for cards, alerts and morphing. Neither changes size or position: no more Android 16 shake.
 - **Alerts that do not interrupt.** Alerts are visible but **not touchable**; only the open card captures touches. The island hides itself with the notification shade or when the status bar disappears (games, fullscreen video).
-- **Real integrations.** Notifications with inline reply, **music and video media** (YouTube, Flow…), flashlight, volume, battery, phone calls, **WhatsApp** and **Telegram** (messages with their **brand logo by default** in the pill, card and alert, plus VoIP calls), Tailscale, weather and system status alerts.
-- **Icons your way, pill by pill.** Tap the icon bubble (with pencil) on each Home row to choose the glyph and color of **that** pill or alert and, when it has a tick, its right-hand tick (8 icons: check, sparkle, star, heart, bolt, bell, double check and thumbs up; 5 frames: circle, rounded square, square, diamond or none; 15 colors + Auto). All **29 icons** for pills, alerts and cards remain available; Demo/Lab ones live in Settings → Icons → “Other icons”.
+- **Real integrations.** Notifications with inline reply, **music and video media** (YouTube, Flow…), flashlight, volume, battery, phone calls, **WhatsApp, Telegram, Signal and Discord** (messages with their **own brand icon by default**, contact name/photo, inline reply and VoIP calls), Tailscale, **weather with Open-Meteo fallback and a night landscape**, and system status alerts.
+- **Every pill, your way.** Tap the icon bubble (with pencil) on any Home row to open its **customization panel**: faithful live preview of the real pill, left/right sides, content animation and variants, **contact name or photo**, **each app's own brand icon**, 16 colors per side, fill, 5 shapes, 4 effects and the right-hand tick (8 icons, 5 frames, 15 colors + Auto). 29 icons for pills, alerts and cards remain available; Demo/Lab ones live in Settings → Icons → “Other icons”.
 - **Two capsule finishes.** **Normal** (classic black) or **Liquid Glass** (translucent glass with colored caustics, liquid sheen and luminous rim), with live preview and instant switching.
 - **Adjustable camera hole.** Red guide with white ring over the real pill while you move the width and height sliders; height grows the capsule (up to 38 dp) and the ↑ ↓ ← → arrows move the island in 2 dp steps, always with **Reset**.
-- **Fast and light.** R8 release APK of **~1.7 MB**; cold start of **273.7 ms** with Baseline Profile on a Nothing A065; **≈ 0.10 %/h** battery measured in real use.
+- **Fast and light.** R8 release APK of **~1.9 MB**; cold start of **273.7 ms** with Baseline Profile on a Nothing A065; **≈ 0.10 %/h** battery measured in real use.
 
 ---
 
@@ -72,10 +80,10 @@ adb install -r releases\luma-1.7.0.apk
 ### Pills
 
 <p align="center">
-  <img src="docs/readme/pills.png" width="620" alt="Luma pills: music, charging, notification, controls, clock and download" />
+  <img src="docs/readme/pills.png" width="620" alt="Luma pills on a Nothing Phone 2: charging, Signal message with name, Discord message, call and Idle clock" />
 </p>
 
-<p align="center"><sub>Left, with the camera hole integrated; right, equivalent capsule. Music, charging with green ring, grouped notification, quick controls, clock with battery and transfer.</sub></p>
+<p align="center"><sub>Pills captured on a real Nothing Phone 2 (A065) with Luma 1.7.0: charging ring, Signal message with the contact name, Discord message, Signal call, call pill and Idle clock.</sub></p>
 
 ### Cards
 
@@ -86,24 +94,30 @@ adb install -r releases\luma-1.7.0.apk
 ### Messages and calls
 
 <p align="center">
-  <img src="docs/readme/telegram.jpg" width="860" alt="Luma with Telegram: message pill, inline reply card and incoming call" />
+  <img src="docs/readme/messages.png" width="860" alt="Luma on Nothing Phone 2: Signal incoming call card, Discord message card and Signal/Discord pills with their brand icons" />
 </p>
 
 ### On the phone
 
 | Home | Settings in Spanish | Overlay on launcher | Lock screen |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/readme/home.jpg" width="190" alt="Luma Home" /> | <img src="docs/readme/settings.jpg" width="190" alt="Settings sheet in Spanish" /> | <img src="docs/readme/overlay.jpg" width="190" alt="Location pulse over the launcher" /> | <img src="docs/readme/lock.jpg" width="190" alt="Lock alert with padlock and tick" /> |
+| <img src="docs/readme/home.jpg" width="190" alt="Luma Home" /> | <img src="docs/readme/settings.jpg" width="190" alt="Settings sheet in Spanish" /> | <img src="docs/readme/overlay.jpg" width="190" alt="Signal pill over the launcher" /> | <img src="docs/readme/lock.jpg" width="190" alt="Lock alert with padlock and tick" /> |
 
-### Icons your way
+### Per-pill customization (Nothing Phone 2)
 
 <p align="center">
-  <img src="docs/screenshots/188_emulator_home_inline_icons.png" width="300" alt="Home switch rows with icon bubble and pencil to edit each pill" />
-  <img src="docs/screenshots/189_emulator_inline_icon_editor.png" width="300" alt="Pill icon and tick editor opened from its Home row" />
-  <img src="docs/screenshots/192_emulator_tick_editor.png" width="300" alt="Right-hand tick editor with alert preview" />
+  <img src="docs/readme/customization.png" width="860" alt="Per-pill customization panel on Nothing Phone 2: contact name and photo, and brand icon options" />
 </p>
 
-<p align="center"><sub>Per-pill icons: each Home row has its own bubble with pencil (left); tapping it opens that pill's editor with its glyphs, color and right-hand tick (center); rows with an alert but no icon of their own open the tick editor (right).</sub></p>
+<p align="center"><sub>Real panel on a Nothing Phone 2: faithful live preview of the pill and sample alert, <b>Counter / Name / Photo</b> for the contact on the pill (left and centre), and the app's own brand icon as the default option in the Icon tab (right).</sub></p>
+
+### Weather: night landscape and Open-Meteo (Nothing Phone 2)
+
+<p align="center">
+  <img src="docs/readme/weather.png" width="860" alt="Night weather card with crescent moon and Open-Meteo IP location notice on Nothing Phone 2" />
+</p>
+
+<p align="center"><sub>Left: real Idle weather card at night on a Nothing Phone 2 (deep sky, crescent moon, stars, rain) instead of the daytime landscape. Right: Home shows the Open-Meteo source, the approximate IP location badge, a clear notice and <b>Refresh / Allow GPS</b>.</sub></p>
 
 ### Tailscale card
 
@@ -139,20 +153,21 @@ More than 200 screenshots of the process (emulator and Nothing A065) in [`docs/s
 | **Capsule and cards** | Compact capsule with camera hole + **14 cards**: Music, Charging, Flashlight, Notification, Recording, Timer, Quick controls, Volume, Transfer, Barcode, Notes, Navigation, App search and Idle (clock + weather). Card stack with promotable mini-cards, horizontal swipe to cycle pills and drag gestures on seek/brightness. |
 | **Charging** | Luminous green ring that starts top-center, sweeps right and closes at 100 %; the charging pill stays while the phone is plugged in and lets music, notifications and the volume HUD pass above. **Fully charged** and **low battery** alerts. |
 | **Notifications** | Real `NotificationListenerService`: grouping by app, long text, direct actions, real dismissal and **inline reply** with `RemoteInput` (`ReplyActivity`). Compact pulses with only the sender. Per-category switches in Home. |
-| **WhatsApp and Telegram** | WhatsApp / Business and Telegram / X / Plus messages with their own color identity and inline reply. Voice and video **VoIP calls** via `Notification.CallStyle`: pill with the **app logo** (WhatsApp / Telegram) instead of “WA” / “TG”, card and real Answer / Decline / Hang up / Mute actions. |
+| **Chat apps: WhatsApp, Telegram, Signal and Discord** | WhatsApp / Business, Telegram / X / Plus, **Signal** and **Discord** messages with their own color identity, sender, preview and inline reply. Voice and video **VoIP calls** via `Notification.CallStyle`: pill with the **app's own logo**, card and real Answer / Decline / Hang up / Mute actions. Messages are on by default; calls are opt-in per app and have their own Home switches and tick slots. |
 | **Phone calls** | Dedicated pill and card with `TelephonyCallback`; Answer, Decline, Hang up and Mute; coexists with VoIP calls. |
 | **Music, video and volume** | `MediaSessionManager`: title, artist, real artwork, play/pause, previous/next and seek on the `MediaController`; `MediaSessionPolicy` also recognizes **videos** (YouTube, Flow…): `BUFFERING` or metadata-less sessions, with a media-key fallback if the app ignores transport. Real system volume with `AudioManager`, mute/unmute, physical key sync and **HUD** in the overlay. |
-| **WhatsApp and Telegram by default** | Messages show the **WhatsApp / Telegram logo** in the capsule (with and without hole), the card and the compact pulse, instead of the sender's initial; color and glyph still respect the “Message” icon customization. |
+| **Message pills: contact name or photo** | Choose **Counter / Name / Photo** for each chat app in the per-pill panel. **Name** replaces the right-wing counter with the sender's name in the app's brand colour; **Photo** uses the contact photo supplied by the notification (`MessagingStyle` sender icon or large icon) and falls back to the sender's initial. The capsule grows symmetrically so the camera hole stays centred, and the counter gets extra wing room so it no longer ellipsizes. |
 | **Liquid Glass** | Optional style (**Normal / Liquid Glass**) with live preview: light neutral iPhone/Astro-style glass drawn in Compose (alpha ~0.3–0.44, milky sheen, droplets, crisp white rim with halo, double refraction and bottom light); applied to pill, alerts, stacked pills and **all 16 cards** (translucent ~34 % backgrounds + glass frame) and stored in DataStore (`pill_style`). No native window blur to avoid locking the lock screen (introduced in withdrawn 1.3.4 and fixed in 1.3.5). |
 | **Flashlight, battery and clock** | Real flashlight with `CameraManager` (level brightness if the HAL supports it; Nothing A065 reports fixed brightness). Battery, charging and Idle with time, weather and battery. |
 | **System status** | Icon + animated tick alerts for lock/unlock (padlock closes on lock and opens with the reverse animation on unlock, also over the lock screen), Wi-Fi, headphones, Bluetooth, airplane mode, Do Not Disturb, location, USB, hotspot, NFC, battery saver, silent/vibrate and mobile data. In Home, **individual switches** (same style as all other switches, with each alert's icon) to choose which ones to show, with “Clear all / Mark all”, stored in DataStore. |
-| **Tailscale, weather and quick controls** | Pill with animated padlock and **100 dp minimalist card** (one-line “VPN connected / disconnected” status, Connect / Disconnect and discreet “Open app” chip). **With the VPN disconnected it does not cover the Idle pill**, but remains an active pill: **swipe sideways to see it** (or promote it from the stack) and connect it; when the queue empties Idle returns. Real weather from the phone's weather app (temperature, condition, feels like, H/L, UV, wind, humidity). Quick controls with Internet panel, Bluetooth, DND and flashlight. |
-| **Home, Demo, Lab and Live** | Home (Spanish for now; i18n ES/EN/FR/PT planned) with overlay status, permissions and persisted switches (DataStore) grouped by nature: Charging and battery, Island and rest, Messaging, Calls and notifications, Music/flashlight/volume, Network and weather, Lock and screen. Interactive Demo with 14 toggles; Lab with 0→1 scrub, stiffness, damping, slow-mo, HUD and replay; Live with each source's state and end-to-end tests. |
-| **Settings** | Material 3 sheet: **camera hole first**; opening the sheet pins the **real pill** at the top over the status bar with the hole highlighted in **red and a white ring**, adjusted live with width/height sliders (height grows the capsule up to 38 dp); **↑ ↓ ← → arrows** under the sliders move the island in 2 dp steps (window, camera hole and live preview move together) with **Reset**; expanded cards always stay centered on screen; own dialog that does not dismiss on scroll; appearance (Material You or 6 palettes), animation, auto-collapse, haptics, overlay, entrance effects, **Reset values** button with confirmation and more. |
-| **Customizable icons** | **Per-pill editing from Home:** each row's icon bubble (with pencil) opens that pill or alert's editor (glyphs and color) and its **individual right-hand tick** (each pill stores its own tick glyph, frame and color): 8 icons (check, sparkle, star, heart, bolt, bell, double check and thumbs up), 5 frames (circle, rounded square, square, diamond and none) and 15 colors + Auto. **29 icons** with 2–6 glyphs and their own color; animated preview and reset per icon or all. Settings → Icons only keeps **Other icons (Demo/Lab)** (ticks are no longer edited globally). All option selectors (ticks, icons, colors, styles, effects, palettes) use a horizontal **`ChoiceCarousel`**; everything is stored with DataStore. |
+| **Tailscale, weather and quick controls** | Pill with animated padlock and **100 dp minimalist card** (one-line "VPN connected / disconnected" status, Connect / Disconnect and discreet "Open app" chip). **With the VPN disconnected it does not cover the Idle pill**, but remains an active pill: **swipe sideways to see it** (or promote it from the stack) and connect it; when the queue empties Idle returns. **Weather:** real reading from the phone's weather app, or **Open-Meteo** fallback over the internet (no extra app or API key). Location comes from **GPS/network** when permission is granted, otherwise from a coarse **IP lookup**; Home and Live show the source, an **IP location (approx.) / GPS location / Phone notification** badge, a clear notice and **Refresh / Allow GPS** buttons. Temperature, condition, feels like, H/L, UV, wind and humidity. The Idle card uses a **night landscape with crescent moon** at night and the day landscape by day (`is_day` from Open-Meteo when available, otherwise the real 24 h clock: night 19:00–05:59); the weather chip shows a moon instead of the sun at night. Quick controls with Internet panel, Bluetooth, DND and flashlight. |
+| **Home, Demo, Lab and Live** | Home localized in **ES / EN / FR / PT** (automatic system language, English fallback) with overlay status, permissions and persisted switches (DataStore) grouped by nature: Charging and battery, Island and rest, Messaging, Calls and notifications, Music/flashlight/volume, Network and weather, Lock and screen. Interactive Demo with 14 toggles; Lab with 0–1 scrub, stiffness, damping, slow-mo, HUD and replay; Live with each source's state, the IP/GPS weather badge and end-to-end tests for WhatsApp, Telegram, Signal and Discord messages/calls, weather, media and replies. |
+| **Settings** | Material 3 sheet: **camera hole first**; opening the sheet pins the **real pill** at the top over the status bar with the hole highlighted in **red and a white ring**, adjusted live with width/height sliders (height grows the capsule up to 38 dp); **↑ ↓ ← → arrows** under the sliders move the island in 2 dp steps (window, camera hole and live preview move together) with **Reset**; expanded cards always stay centered on screen; own dialog that does not dismiss on scroll; appearance (Material You or 6 palettes), animation, auto-collapse, haptics, overlay, entrance effects, **Reset values** button with confirmation and more. The **Ready** footer stays above the gesture bar on Android 16 phones such as Nothing A065. |
+| **Per-pill customization panel** | Open it from the icon bubble (with pencil) on any Home pill: a **faithful live preview** of the real pill and a true-size sample alert (exact `IslandDimens` geometry, camera-hole split wings, dark cutout, charging ring, Liquid Glass, true size) with **Left / Right** selectors around the capsule. **Content:** animation (Still / Pulse / Shimmer), speed (0.5x–2x), content variant (Original / Compact / Highlighted) and **Contact on the pill** (Counter / Name / Photo) for message rows. **Icon:** per-pill glyph options, including each chat app's **own brand icon** (WhatsApp, Telegram, Signal, Discord) as the default choice for message rows. **Color:** 16 palettes per side (Auto + 15), synced with Home and the right-hand tick. **Style:** icon fill (Toned / Filled / Simple), 5 shapes and 4 effects (None / Glow / Halo / Shadow), applied consistently to Charging, Idle weather, brand icons, Tailscale, calls and alert pulses. **Show event** replays the sample alert; **Reset side / all** and DataStore persistence included; older saved customizations stay compatible. |
+| **Ticks and icon library** | Each pill stores its own right-hand tick (8 icons: check, sparkle, star, heart, bolt, bell, double check and thumbs up; 5 frames: circle, rounded square, square, diamond or none; 15 colors + Auto). The **29 icons** for pills, alerts and cards remain available; Demo/Lab ones live in Settings → Icons → "Other icons". All option selectors (ticks, icons, colors, styles, effects, palettes) use a horizontal **`ChoiceCarousel`** and are stored with DataStore. |
 | **Entrance and visual polish** | 8 entrance animations (None, renewed **Sparks, Radar and Wave**, Halo, Pixels, Vice City and Halftone) with **live preview** above the chips, customizable `AnimatedTick`, `AnimatedPadlock`, `WaveSlider`, charging ring, full-bleed cards around the hole and **pill unfolding from the center (the camera) to the sides** when the notification shade closes. |
 
-> The UI, system texts and alerts are currently in **Spanish**; full **ES/EN/FR/PT** localization is the next milestone. Some reference captures and Lab sample content keep English texts.
+> The UI, system texts and alerts are localized in **ES / EN / FR / PT** (automatic system language, English fallback). Some reference captures and Lab sample content keep English texts.
 
 ---
 
@@ -165,7 +180,7 @@ flowchart TB
         N["Notifications<br/>ListenerService · actions · RemoteInput"]
         M["MediaSession · Volume · Flashlight · Battery"]
         S["System status<br/>Wi-Fi · BT · DND · VPN · weather"]
-        C["Calls<br/>Phone · WhatsApp · Telegram"]
+        C["Calls<br/>Phone · WhatsApp · Telegram · Signal · Discord"]
     end
 
     subgraph core["island-core · pure Kotlin/JVM"]
@@ -257,7 +272,7 @@ adb shell pm grant com.floatingisland.app android.permission.POST_NOTIFICATIONS
 adb shell appops set com.floatingisland.app SYSTEM_ALERT_WINDOW allow
 ```
 
-The **Live** tab lets you post test notifications (inline reply, WhatsApp, Telegram with voice/video, weather, media…) and watch each source's state in real time.
+The **Live** tab lets you post test notifications (inline reply, WhatsApp, Telegram, Signal and Discord messages/calls with voice/video, weather, media…) and watch each source's state in real time.
 
 ### Tests, goldens and performance
 
@@ -309,7 +324,7 @@ Luma/
 ├── app/                          # Android + Jetpack Compose + Material 3
 │   └── src/main/java/com/floatingisland/app/
 │       ├── data/                 # IslandSettings, SettingsRepository (DataStore), IconCustomization
-│       ├── events/               # notifications, media, calls, WhatsApp/Telegram, weather, Tailscale…
+│       ├── events/               # notifications, media, calls, WhatsApp/Telegram/Signal/Discord, weather + Open-Meteo, Tailscale…
 │       ├── island/               # IslandCoordinator
 │       ├── overlay/              # IslandOverlaySession, AccessibilityService, SystemUiRules, OverlayState
 │       └── ui/
@@ -346,7 +361,7 @@ Luma/
 
 1. **Update experience:** redesigned update dialog with structured release notes and post-update “what's new” modal.
 2. **Documentation:** English README by default with Spanish, French and Portuguese versions; English release notes per version.
-3. **Internationalization:** full ES / EN / FR / PT app localization with automatic system language detection and English fallback.
+3. **Internationalization:** ES / EN / FR / PT app localization delivered in 1.7.0 (automatic system language, English fallback); keep new strings in sync across the four languages.
 4. **UX audit follow-ups:** Tailscale swipe/clock access, honest Idle without demo weather, priorities and volume HUD coherence, Home/Settings polish.
 5. **N6 — Guided permissions onboarding:** checklist with real state and first-run flow.
 6. **N18 — Demo at 60/90/120 fps:** optimize the continuous cost of the wallpaper and waveform.

@@ -11,7 +11,7 @@
   <p>
     <img alt="236 testes unitários" src="https://img.shields.io/badge/tests-236%20passando-2EA043?style=flat-square">
     <img alt="98 goldens" src="https://img.shields.io/badge/goldens-98-2EA043?style=flat-square">
-    <img alt="APK release 1,7 MB" src="https://img.shields.io/badge/APK%20release-1%2C7%20MB-7C5CFF?style=flat-square">
+    <img alt="APK release 1,9 MB" src="https://img.shields.io/badge/APK%20release-1%2C9%20MB-7C5CFF?style=flat-square">
     <img alt="Consumo ≈ 0,10 %/h" src="https://img.shields.io/badge/consumo-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
   </p>
 </div>
@@ -51,6 +51,14 @@ adb install -r releases\luma-1.7.0.apk
 
 > **Vindo de um APK debug?** A release é assinada com a chave do Luma, não com a chave debug: o Android não atualiza por cima de outra assinatura (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Desinstale primeiro a versão anterior (os ajustes são perdidos) e instale este APK; as próximas releases com a mesma chave serão instaladas por cima.
 
+### ⚠️ O Play Protect ou os « ajustes restritos » bloqueiam a instalação? (aviso amigável)
+
+O Luma é distribuído **fora do Google Play**, assinado com sua própria chave de distribuição (SHA-256 acima) e usa permissões sensíveis (acessibilidade, sobreposição e acesso a notificações). Por isso o Android e o Play Protect podem mostrar um aviso ou bloquear a instalação. **O app está limpo**: sem rastreadores, sem anúncios e sem conexões ocultas; todo o código está neste repositório e o APK corresponde ao SHA-256 publicado.
+
+- **O Play Protect diz que o app é perigoso ou bloqueia a instalação:** abra **Play Store → perfil → Play Protect → engrenagem**, desative temporariamente **Analisar apps com o Play Protect**, instale `luma-1.7.0.apk` **de Arquivos ou do navegador** (o atualizador interno nem sempre mostra o atalho «Instalar mesmo assim») e reative o Play Protect depois. Se aparecer **Mais detalhes → Instalar mesmo assim**, use essa opção.
+- **«Acesso negado» ao ativar Acessibilidade (ajustes restritos do Android 13+):** abra **Ajustes → Apps → Ver todos os apps → Luma → ⋮ → Permitir ajustes restritos** e confirme com PIN/biometria; depois ative **Acessibilidade → Apps baixados → Luma**. Se o menu não aparecer, tente ativar Acessibilidade uma vez para surgir a negação e repita.
+- **Verifique você mesmo:** compare o SHA-256 do APK com `releases/SHA256SUMS.txt` ou deixe seu **agente de IA de confiança** revisar o repositório e o APK antes de instalar. Conferir é sempre uma boa ideia, sem problema nenhum.
+
 ---
 
 ## ✨ O que torna o Luma especial
@@ -59,11 +67,11 @@ adb install -r releases\luma-1.7.0.apk
 - **Overlay real por acessibilidade.** Desenha **acima da barra de status**, da tela de bloqueio e de apps em tela cheia; os toques fora da ilha passam para o app de baixo.
 - **Duas janelas de limites fixos.** Uma compacta ao redor do recorte e outra em tela cheia para cartões, alertas e morphing. Nenhuma muda de tamanho ou posição: adeus tremor do Android 16.
 - **Alertas que não interrompem.** Os alertas são visíveis mas **não táteis**; só o cartão aberto captura toques. A ilha se esconde com a gaveta de notificações ou quando a barra de status desaparece (jogos, vídeo em tela cheia).
-- **Integrações de verdade.** Notificações com resposta inline, **mídia de música e vídeo** (YouTube, Flow…), lanterna, volume, bateria, chamadas telefônicas, **WhatsApp** e **Telegram** (mensagens com o **logo da marca por padrão** na pílula, no cartão e no alerta, e chamadas VoIP), Tailscale, clima e alertas de estado do sistema.
-- **Ícones do seu jeito, pílula por pílula.** Toque na bolha de ícone (com lápis) de cada linha em Início para escolher o desenho e a cor daquela pílula ou alerta e, quando tem tick, o tick direito (8 ícones: tick, brilho, estrela, coração, raio, sino, tick duplo e polegar; 5 molduras: redondo, quadrado arredondado, quadrado, losango ou sem moldura; e 15 cores + Automático). Os **29 ícones** de pílulas, alertas e cartões continuam disponíveis; os de Demo/Lab ficam em Ajustes → Ícones → «Outros ícones».
+- **Integrações de verdade.** Notificações com resposta inline, **mídia de música e vídeo** (YouTube, Flow…), lanterna, volume, bateria, chamadas telefônicas, **WhatsApp, Telegram, Signal e Discord** (mensagens com o **ícone próprio da marca por padrão**, nome ou foto do contato, resposta inline e chamadas VoIP), Tailscale, **clima com reserva Open-Meteo e paisagem noturna** e alertas de estado do sistema.
+- **Cada pílula do seu jeito.** Toque na bolha de ícone (com lápis) de qualquer linha do Início para abrir seu **painel de personalização**: pré-visualização fiel da pílula real, lados Esq./Dir., animação e variantes de conteúdo, **nome ou foto do contato**, **ícone próprio de cada app**, 16 cores por lado, preenchimento, 5 formas, 4 efeitos e o tick direito (8 ícones, 5 molduras, 15 cores + Automático). Os 29 ícones de pílulas, alertas e cartões continuam disponíveis; os de Demo/Lab ficam em Ajustes → Ícones → «Outros ícones».
 - **Dois acabamentos de cápsula.** **Normal** (preta clássica) ou **Liquid Glass** (vidro translúcido com cáusticas coloridas, brilho líquido e borda luminosa), com pré-visualização ao vivo e troca instantânea.
 - **Recorte da câmera ajustável.** Guia vermelha com anel branco sobre a pílula real enquanto você move os sliders de largura e altura; a altura aumenta a cápsula (até 38 dp) e as setas ↑ ↓ ← → movem a ilha em passos de 2 dp, sempre com **Redefinir**.
-- **Rápida e leve.** APK release com R8 de **~1,7 MB**; inicialização a frio de **273,7 ms** com Baseline Profile em um Nothing A065; **≈ 0,10 %/h** de bateria medidos em uso real.
+- **Rápida e leve.** APK release com R8 de **~1,9 MB**; inicialização a frio de **273,7 ms** com Baseline Profile em um Nothing A065; **≈ 0,10 %/h** de bateria medidos em uso real.
 
 ---
 
@@ -72,10 +80,10 @@ adb install -r releases\luma-1.7.0.apk
 ### Pílulas
 
 <p align="center">
-  <img src="docs/readme/pills.png" width="620" alt="Pílulas do Luma: música, carregamento, notificação, controles, relógio e download" />
+  <img src="docs/readme/pills.png" width="620" alt="Pílulas do Luma em um Nothing Phone 2: carregamento, mensagem do Signal com nome, mensagem do Discord, chamada e relógio em repouso" />
 </p>
 
-<p align="center"><sub>Esquerda, com o recorte da câmera integrado; direita, cápsula equivalente. Música, carregamento com anel verde, notificação agrupada, controles rápidos, relógio com bateria e transferência.</sub></p>
+<p align="center"><sub>Pílulas capturadas em um Nothing Phone 2 (A065) real com Luma 1.7.0: anel de carga, mensagem do Signal com o nome do contato, mensagem do Discord, chamada do Signal, pílula de chamada e relógio em repouso.</sub></p>
 
 ### Cartões
 
@@ -86,24 +94,30 @@ adb install -r releases\luma-1.7.0.apk
 ### Mensagens e chamadas
 
 <p align="center">
-  <img src="docs/readme/telegram.jpg" width="860" alt="Luma com Telegram: pílula de mensagem, cartão com resposta inline e chamada recebida" />
+  <img src="docs/readme/messages.png" width="860" alt="Luma no Nothing Phone 2: cartão de chamada recebida do Signal, cartão de mensagem do Discord e pílulas de Signal/Discord com seus ícones de marca" />
 </p>
 
 ### No celular
 
 | Início | Ajustes | Overlay no launcher | Tela de bloqueio |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/readme/home.jpg" width="190" alt="Início do Luma" /> | <img src="docs/readme/settings.jpg" width="190" alt="Folha de ajustes" /> | <img src="docs/readme/overlay.jpg" width="190" alt="Pulso de localização sobre o launcher" /> | <img src="docs/readme/lock.jpg" width="190" alt="Alerta de bloqueio com cadeado e tick" /> |
+| <img src="docs/readme/home.jpg" width="190" alt="Início do Luma" /> | <img src="docs/readme/settings.jpg" width="190" alt="Folha de ajustes" /> | <img src="docs/readme/overlay.jpg" width="190" alt="Pílula do Signal sobre o launcher" /> | <img src="docs/readme/lock.jpg" width="190" alt="Alerta de bloqueio com cadeado e tick" /> |
 
-### Ícones do seu jeito
+### Personalização por pílula (Nothing Phone 2)
 
 <p align="center">
-  <img src="docs/screenshots/188_emulator_home_inline_icons.png" width="300" alt="Linhas de interruptores do Início com bolha de ícone e lápis para editar cada pílula" />
-  <img src="docs/screenshots/189_emulator_inline_icon_editor.png" width="300" alt="Editor de ícone e tick de uma pílula aberto a partir da sua linha no Início" />
-  <img src="docs/screenshots/192_emulator_tick_editor.png" width="300" alt="Editor do tick direito com pré-visualização do alerta" />
+  <img src="docs/readme/customization.png" width="860" alt="Painel de personalização por pílula no Nothing Phone 2: nome e foto do contato e opções de ícone de marca" />
 </p>
 
-<p align="center"><sub>Ícones por pílula: cada linha do Início tem sua bolha com lápis (esquerda); ao tocar abre o editor daquela pílula com seus desenhos, cor e tick direito (centro); linhas com alerta mas sem ícone próprio abrem o editor do tick (direita).</sub></p>
+<p align="center"><sub>Painel real em um Nothing Phone 2: pré-visualização fiel da pílula e do alerta de exemplo, <b>Contador / Nome / Foto</b> para o contato na pílula (esquerda e centro) e o ícone próprio do app como opção padrão na aba Ícone (direita).</sub></p>
+
+### Clima: paisagem noturna e Open-Meteo (Nothing Phone 2)
+
+<p align="center">
+  <img src="docs/readme/weather.png" width="860" alt="Cartão de clima noturno com lua crescente e aviso de localização por IP da Open-Meteo no Nothing Phone 2" />
+</p>
+
+<p align="center"><sub>Esquerda: cartão Idle do clima real à noite em um Nothing Phone 2 (céu profundo, lua crescente, estrelas, chuva) em vez da paisagem diurna. Direita: o Início mostra a fonte Open-Meteo, o selo de localização aproximada por IP, um aviso claro e <b>Atualizar / Permitir GPS</b>.</sub></p>
 
 ### Cartão do Tailscale
 
@@ -139,20 +153,21 @@ Mais de 200 capturas do processo (emulador e Nothing A065) em [`docs/screenshots
 | **Cápsula e cartões** | Cápsula compacta com recorte da câmera + **14 cartões**: Música, Carregamento, Lanterna, Notificação, Gravação, Timer, Controles rápidos, Volume, Transferência, Código de barras, Notas, Navegação, Busca de apps e Idle (relógio + clima). Pilha de cartões com mini-cartões promovíveis, swipe horizontal para alternar pílulas e gestos de arrasto em seek/brilho. |
 | **Carregamento** | Anel verde luminoso que começa no topo central, varre para a direita e fecha em 100 %; a pílula de carregamento permanece enquanto o celular está conectado e deixa música, notificações e HUD de volume passarem por cima. Alertas de **carga completa** e **bateria fraca**. |
 | **Notificações** | `NotificationListenerService` real: agrupamento por app, texto longo, ações diretas, descarte real e **resposta inline** com `RemoteInput` (`ReplyActivity`). Pulsos compactos apenas com o remetente. Interruptores por tipo em Início. |
-| **WhatsApp e Telegram** | Mensagens de WhatsApp / Business e Telegram / X / Plus com identidade de cor própria e resposta inline. **Chamadas VoIP** de voz e vídeo via `Notification.CallStyle`: pílula com o **logo do app** (WhatsApp / Telegram) em vez de «WA» / «TG», cartão e ações reais Atender / Recusar / Desligar / Silenciar. |
+| **Chats: WhatsApp, Telegram, Signal e Discord** | Mensagens de WhatsApp / Business, Telegram / X / Plus, **Signal** e **Discord** com identidade de cor própria, remetente, pré-visualização e resposta inline. **Chamadas VoIP** de voz e vídeo via `Notification.CallStyle`: pílula com o **logo do app**, cartão e ações reais Atender / Recusar / Desligar / Silenciar. As mensagens vêm ativadas por padrão; as chamadas são opcionais por app, com interruptores próprios em Início e ticks próprios. |
 | **Chamadas telefônicas** | Pílula e cartão próprios com `TelephonyCallback`; Atender, Recusar, Desligar e Silenciar; convive com chamadas VoIP. |
 | **Música, vídeo e volume** | `MediaSessionManager`: título, artista, capa real, play/pause, anterior/próxima e seek no `MediaController`; `MediaSessionPolicy` também reconhece **vídeos** (YouTube, Flow…): sessões em `BUFFERING` ou sem metadados, com tecla de mídia de reserva se o app ignorar o transporte. Volume real do sistema com `AudioManager`, mudo/desmudo, sincronização com teclas físicas e **HUD** no overlay. |
-| **WhatsApp e Telegram por padrão** | As mensagens mostram o **logo do WhatsApp / Telegram** na cápsula (com e sem recorte), no cartão e no pulso compacto, em vez da inicial do remetente; cor e desenho continuam respeitando a personalização do ícone «Mensagem». |
+| **Pílulas de mensagem: nome ou foto do contato** | Escolha **Contador / Nome / Foto** para cada app de chat no painel da pílula. **Nome** substitui o contador da asa direita pelo nome de quem escreve na cor da marca do app; **Foto** usa a foto enviada pela notificação (ícone do remetente de `MessagingStyle` ou ícone grande) e, se faltar, mostra a inicial. A cápsula cresce de forma simétrica para manter o recorte centralizado, e o contador ganha espaço extra para não ser cortado. |
 | **Liquid Glass** | Estilo opcional (**Normal / Liquid Glass**) com pré-visualização ao vivo: vidro claro e neutro estilo iPhone/Astro desenhado em Compose (alfa ~0,3–0,44, brilho leitoso, gotas, borda branca nítida com halo, dupla refração e luz inferior); aplicado à pílula, alertas, pílulas empilhadas e **aos 16 cartões** (fundos translúcidos ~34 % + moldura de vidro), salvo em DataStore (`pill_style`). Sem blur nativo de janela para não bloquear a tela de bloqueio (introduzido na 1.3.4 retirada e corrigido na 1.3.5). |
 | **Lanterna, bateria e relógio** | Lanterna real com `CameraManager` (brilho por níveis se o HAL suportar; no Nothing A065 é indicado que o brilho é fixo). Bateria, carregamento e Idle com hora, clima e bateria. |
 | **Estado do sistema** | Alertas com ícone + tick animado para bloqueio/desbloqueio (o cadeado fecha ao bloquear e abre com a animação inversa ao desbloquear, também sobre a tela de bloqueio), Wi-Fi, fones, Bluetooth, modo avião, Não perturbe, localização, USB, roteador, NFC, economia de bateria, silencioso/vibração e dados móveis. Em Início, **interruptores individuais** (mesmo estilo dos demais, com o ícone de cada alerta) para escolher quais exibir, com «Desmarcar todos / Marcar todos», salvos em DataStore. |
-| **Tailscale, clima e controles rápidos** | Pílula com cadeado animado e **cartão minimalista de 100 dp** (estado em uma linha «VPN conectada / desconectada», Conectar / Desconectar e chip discreto «Abrir app»). **Com a VPN desconectada não cobre a pílula Idle**, mas continua sendo uma pílula ativa: **deslize lateralmente para vê-la** (ou promova-a da pilha) e conecte-a; quando a fila esvazia, o Idle volta. Clima real do app de clima do celular (temperatura, condição, sensação, máx/mín, UV, vento, umidade). Controles rápidos com painel de Internet, Bluetooth, Não perturbe e lanterna. |
-| **Início, Demo, Lab e Live** | Início com estado do overlay, permissões e interruptores persistidos (DataStore) agrupados por natureza: Carga e bateria, Ilha e repouso, Mensageria, Chamadas e notificações, Música/lanterna/volume, Rede e clima, Bloqueio e tela. Demo interativa com 14 alternadores; Lab com scrub 0→1, rigidez, amortecimento, slow-mo, HUD e replay; Live com o estado de cada fonte e testes de ponta a ponta. |
-| **Ajustes** | Folha Material 3: **recorte da câmera primeiro**; ao abrir a folha a **pílula real fica ancorada no topo sobre a barra de status** com o recorte destacado em **vermelho e anel branco**, ajustado ao vivo com os sliders de largura e altura (a altura aumenta a cápsula até 38 dp); **setas ↑ ↓ ← →** abaixo dos sliders movem a ilha em passos de 2 dp (janela, recorte da câmera e pré-visualização se movem juntos) com **Redefinir**; cartões expandidos sempre centralizados; diálogo próprio que não fecha ao rolar; aparência (Material You ou 6 paletas), animação, auto-recolhimento, hápticos, overlay, efeitos de entrada, botão **Redefinir valores** com confirmação e mais. |
-| **Ícones personalizáveis** | **Edição por pílula a partir do Início:** a bolha de ícone de cada linha (com lápis) abre o editor daquela pílula ou alerta (desenhos e cor) e seu **tick direito individual** (cada pílula guarda seu próprio desenho, moldura e cor de tick): 8 ícones (tick, brilho, estrela, coração, raio, sino, tick duplo e polegar), 5 molduras (redondo, quadrado arredondado, quadrado, losango e nenhuma) e 15 cores + Automático. **29 ícones** com 2–6 desenhos e cor própria; pré-visualização animada e redefinir por ícone ou todos. Ajustes → Ícones mantém apenas **Outros ícones (Demo/Lab)** (o tick não é mais editado globalmente). Todos os seletores de opções (ticks, ícones, cores, estilos, efeitos, paletas) usam **carrossel horizontal** (`ChoiceCarousel`); tudo é salvo com DataStore. |
+| **Tailscale, clima e controles rápidos** | Pílula com cadeado animado e **cartão minimalista de 100 dp** (estado em uma linha «VPN conectada / desconectada», conectar / desconectar e chip discreto «Abrir app»). **Com a VPN desconectada não cobre a pílula Idle**, mas continua sendo uma pílula ativa: **deslize lateralmente para vê-la** (ou promova-a da pilha) e conecte-a; quando a fila esvazia, o Idle volta. **Clima:** leitura real do app de clima do celular ou reserva **Open-Meteo** pela internet (sem app extra nem chave de API). A localização vem do **GPS/rede** se houver permissão; se não, de uma **consulta de IP** aproximada; Início e Live mostram a fonte, o selo **Localização por IP (aprox.) / Localização por GPS / Notificação do celular**, um aviso claro e botões **Atualizar / Permitir GPS**. Temperatura, condição, sensação, H/L, UV, vento e umidade. O cartão Idle usa **paisagem noturna com lua crescente** à noite e a paisagem diurna de dia (`is_day` da Open-Meteo se existir; se não, o relógio real 24 h: noite 19:00–05:59); o chip do clima mostra lua em vez de sol à noite. Controles rápidos com painel de Internet, Bluetooth, DND e lanterna. |
+| **Início, Demo, Lab e Live** | Início localizado em **ES / EN / FR / PT** (idioma do sistema automático, inglês como reserva) com estado do overlay, permissões e interruptores persistidos (DataStore) agrupados por natureza: Carregamento e bateria, Ilha e repouso, Mensageria, Chamadas e notificações, Música/lanterna/volume, Rede e clima, Bloqueio e tela. Demo interativa com 14 toggles; Lab com scrub 0–1, rigidez, damping, slow-mo, HUD e replay; Live com o estado de cada fonte, o selo IP/GPS do clima e testes de ponta a ponta de mensagens e chamadas de WhatsApp, Telegram, Signal e Discord, clima, mídia e respostas. |
+| **Ajustes** | Folha Material 3: **recorte da câmera primeiro**; ao abrir a folha a **pílula real fica ancorada no topo sobre a barra de status** com o recorte destacado em **vermelho e anel branco**, ajustado ao vivo com os sliders de largura e altura (a altura aumenta a cápsula até 38 dp); **setas ↑ ↓ ← →** abaixo dos sliders movem a ilha em passos de 2 dp (janela, recorte da câmera e pré-visualização se movem juntos) com **Redefinir**; cartões expandidos sempre centralizados; diálogo próprio que não fecha ao rolar; aparência (Material You ou 6 paletas), animação, auto-recolhimento, hápticos, overlay, efeitos de entrada, botão **Redefinir valores** com confirmação e mais. O rodapé **Concluído** fica acima da barra de gestos em celulares Android 16 como o Nothing A065. |
+| **Painel de personalização por pílula** | Abre pela bolha de ícone (com lápis) de qualquer linha do Início: **pré-visualização fiel ao vivo** da pílula real e de um alerta de exemplo em tamanho real (geometria exata de `IslandDimens`, asas divididas pelo recorte da câmera, recorte escuro, anel de carga, Liquid Glass, tamanho real) com seletores **Esq. / Dir.** ao redor da cápsula. **Conteúdo:** animação (Parada / Pulso / Brilho), velocidade (0,5x–2x), variante de conteúdo (Original / Compacto / Destaque) e **Contato na pílula** (Contador / Nome / Foto) em linhas de mensagem. **Ícone:** opções de desenho por pílula, incluindo o **ícone próprio de cada app** de chat (WhatsApp, Telegram, Signal, Discord) como opção padrão em mensagens. **Cor:** 16 paletas por lado (Automático + 15), sincronizadas com o Início e o tick direito. **Estilo:** preenchimento do ícone (Tonificado / Preenchido / Simples), 5 formas e 4 efeitos (Nenhum / Brilho / Halo / Sombra), aplicados de forma consistente a Carregamento, Clima em repouso, ícones de marca, Tailscale, chamadas e pulsos de alerta. **Mostrar evento** reproduz o alerta de exemplo; **Redefinir lado / tudo** e persistência em DataStore; personalizações antigas continuam compatíveis. |
+| **Ticks e biblioteca de ícones** | Cada pílula guarda seu próprio tick direito (8 ícones: tick, brilho, estrela, coração, raio, sino, tick duplo e polegar; 5 molduras: redondo, quadrado arredondado, quadrado, losango ou sem moldura; e 15 cores + Automático). Os **29 ícones** de pílulas, alertas e cartões continuam disponíveis; os de Demo/Lab ficam em Ajustes → Ícones → «Outros ícones». Todos os seletores (ticks, ícones, cores, estilos, efeitos, paletas) usam um **`ChoiceCarousel`** horizontal e são salvos em DataStore. |
 | **Entrada e acabamento visual** | 8 animações de entrada (Nenhuma, **Faíscas, Radar e Ondulado renovados**, Halo, Pixels, Vice City e Halftone) com **pré-visualização ao vivo** acima dos chips, `AnimatedTick` personalizável, `AnimatedPadlock`, `WaveSlider`, anel de carregamento, cartões full-bleed ao redor do recorte e **desdobramento da pílula do centro (a câmera) para os lados** ao fechar a gaveta de notificações. |
 
-> A interface e os alertas ainda estão em **espanhol**; a **internacionalização ES/EN/FR/PT** é o próximo marco. Algumas capturas de referência e o conteúdo de exemplo do laboratório mantêm textos em inglês.
+> A interface, os textos do sistema e os alertas estão localizados em **ES / EN / FR / PT** (idioma do sistema automático, inglês como reserva). Algumas capturas de referência e o conteúdo de exemplo do laboratório mantêm textos em inglês.
 
 ---
 
@@ -165,7 +180,7 @@ flowchart TB
         N["Notificações<br/>ListenerService · ações · RemoteInput"]
         M["MediaSession · Volume · Lanterna · Bateria"]
         S["Estado do sistema<br/>Wi-Fi · BT · DND · VPN · clima"]
-        C["Chamadas<br/>Telefone · WhatsApp · Telegram"]
+        C["Chamadas<br/>Telefone · WhatsApp · Telegram · Signal · Discord"]
     end
 
     subgraph core["island-core · Kotlin/JVM puro"]
@@ -257,7 +272,7 @@ adb shell pm grant com.floatingisland.app android.permission.POST_NOTIFICATIONS
 adb shell appops set com.floatingisland.app SYSTEM_ALERT_WINDOW allow
 ```
 
-A aba **Live** permite publicar notificações de teste (resposta inline, WhatsApp, Telegram com voz/vídeo, clima, mídia…) e ver o estado de cada fonte em tempo real.
+A aba **Live** permite publicar notificações de teste (resposta inline, WhatsApp, Telegram, Signal e Discord com voz/vídeo, clima, mídia…) e ver o estado de cada fonte em tempo real.
 
 ### Testes, goldens e desempenho
 
@@ -309,7 +324,7 @@ Luma/
 ├── app/                          # Android + Jetpack Compose + Material 3
 │   └── src/main/java/com/floatingisland/app/
 │       ├── data/                 # IslandSettings, SettingsRepository (DataStore), IconCustomization
-│       ├── events/               # notificações, mídia, chamadas, WhatsApp/Telegram, clima, Tailscale…
+│       ├── events/               # notificações, mídia, chamadas, WhatsApp/Telegram/Signal/Discord, clima + Open-Meteo, Tailscale…
 │       ├── island/               # IslandCoordinator
 │       ├── overlay/              # IslandOverlaySession, AccessibilityService, SystemUiRules, OverlayState
 │       └── ui/
@@ -348,7 +363,7 @@ Luma/
 
 1. **Experiência de atualização:** diálogo redesenhado com notas estruturadas e modal de novidades após atualizar.
 2. **Documentação:** README em inglês por padrão com versões em espanhol, francês e português; notas de release em inglês por versão.
-3. **Internacionalização:** tradução completa ES / EN / FR / PT com detecção automática do idioma do sistema e fallback para inglês.
+3. **Internacionalização:** localização do app ES / EN / FR / PT entregue na 1.7.0 (idioma do sistema automático, inglês como reserva); manter as novas strings sincronizadas nos quatro idiomas.
 4. **Melhorias da auditoria UX:** swipe/hora com Tailscale, Idle honesto sem clima demo, prioridades e HUD de volume coerentes, polimento de Início/Ajustes.
 5. **N6 — Onboarding guiado de permissões:** checklist com estado real e fluxo de primeira abertura.
 6. **N18 — Demo a 60/90/120 fps:** otimizar o custo contínuo do wallpaper e da waveform.

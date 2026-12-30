@@ -1577,3 +1577,25 @@ Wi‑Fi on, avión off).
   `luma-1.7.0-mapping.txt.gz`, contadores 236 tests / 98 goldens.
 - **Publicación:** commit de release en `main`, tag `v1.7.0` y release de GitHub `Luma 1.7.0` con el APK y el mapping
   comprimido como assets (cuerpo = `releases/RELEASE_NOTES.md`).
+
+
+## Ronda 72 - Capturas reales en Nothing Phone 2 y READMEs actualizados (aviso de Play Protect)
+
+- **Capturas reales en Nothing A065 con Luma 1.7.0 instalada:** panel de personalización por píldora (Contacto Nombre y Foto, pestaña Icono con
+  icono de marca), píldora de Signal con «Emma», píldora de Discord con «Alex», píldora y tarjeta de llamada entrante de Signal, tarjeta de
+  mensaje de Discord con respuesta inline, píldora de llamada de Discord y tarjeta del clima nocturna real (luna creciente, estrellas, nubes,
+  lluvia y cordilleras oscuras) más el aviso de ubicación por IP de Open-Meteo en Inicio. En el teléfono se usaron notificaciones de prueba de
+  Luma desde Live, se ajustó temporalmente la posición de la isla para poder tocar las píldoras (la barra de estado interceptaba el toque en
+  la parte superior) y se restauró después la posición y el ajuste del hueco de cámara.
+- **Assets curados:** `docs/readme/pills.png` (píldoras reales del Nothing), `customization.png` (tres vistas del panel), `messages.png`
+  (tarjetas de mensaje/llamada + píldoras de Signal/Discord), `weather.png` (clima nocturno + aviso IP/GPS) y `overlay.jpg` (píldora de Signal
+  sobre el launcher).
+- **READMEs ES/EN/FR/PT:** secciones de capturas actualizadas (píldoras, mensajes y llamadas, personalización por píldora, clima nocturno y
+  Open-Meteo; retirada la sección antigua de iconos con capturas de emulador); tabla de funciones con panel de personalización por píldora,
+  chats WhatsApp/Telegram/Signal/Discord, contacto Nombre/Foto, Tailscale/clima con Open-Meteo y avisos IP/GPS, clima día/noche, Home
+  localizado ES/EN/FR/PT, Live con Signal/Discord/Open-Meteo y tamaño ~1.9 MB; arquitectura y roadmap de i18n actualizados.
+- **Aviso amistoso en los cuatro README:** bloque de ayuda para cuando Play Protect o los ajustes restringidos de Android 13+ bloquean la
+  instalación o la Accesibilidad, con pasos concretos para Play Store/Play Protect, «Permitir ajustes restringidos» y verificación del
+  SHA-256; se indica que la app está limpia (sin rastreadores, anuncios ni conexiones ocultas) y que puede analizarse con un agente de IA de
+  confianza antes de instalar.
+- **Alcance:** sin cambios de código de la app ni nueva release; los binarios de 1.7.0 no cambian.
