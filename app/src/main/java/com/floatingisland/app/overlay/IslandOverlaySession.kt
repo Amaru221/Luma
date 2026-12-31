@@ -1629,6 +1629,23 @@ class IslandOverlaySession(
         val keyguardLocked = isKeyguardLockedNow()
         if (compactParams == null) compactParams = buildLayoutParams(WindowMode.Tight)
         syncCompactTouchability(keyguardLocked)
+        // Keep the Tight window wide enough for the pill currently on stage (contact name in a message
+        // or a ringing call, flat notification, custom width…). Resize only when the target changes —
+        // never per animation frame — and re-centre the window around the camera hole.
+        val desiredCompact = buildLayoutParams(WindowMode.Tight)
+        val previousCompact = compactParams
+        if (previousCompact == null ||
+            previousCompact.width != desiredCompact.width ||
+            previousCompact.x != desiredCompact.x ||
+            previousCompact.y != desiredCompact.y
+        ) {
+            compactParams = desiredCompact
+            if (compactAttached) {
+                compactView?.let { view ->
+                    runCatching { windowManager.updateViewLayout(view, desiredCompact) }
+                }
+            }
+        }
         // z-order: the compact window is attached first (below) and the main fullscreen window after (above).
         ensureCompactAttached()
         val noticeCompact = state is IslandState.Compact && state.active is NoticeItem
@@ -1858,10 +1875,13 @@ class IslandOverlaySession(
         )
         val screenW = context.resources.displayMetrics.widthPixels
         val screenWDp = screenW / density
-        // Tight window wraps the widest compact capsule (idle clock with two-digit hour, or the custom
-        // width/height) plus a small margin; the fit only changes when the user calibrates the hole,
-        // chooses a custom pill size or moves the island.
-        val probe = IdleItem(time = "10:05")
+        // Tight window wraps the current compact capsule (contact name, ringing call, flat notification,
+        // two-digit idle clock or custom width) plus a small margin. Notice pills render in the fullscreen
+        // passthrough window, so they fall back to the idle probe here.
+        val currentCompact = (coordinator.state.value as? IslandState.Compact)
+            ?.active
+            ?.takeIf { it !is NoticeItem }
+        val probe = currentCompact ?: IdleItem(time = "10:05")
         val capsuleWidthDp = maxOf(
             100f,
             IslandDimens.pillWidthFor(
