@@ -104,6 +104,7 @@ import com.floatingisland.app.data.TickGlyph
 import com.floatingisland.app.data.TickShape
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
+import com.floatingisland.app.data.isPhase1CompactOnly
 import com.floatingisland.app.data.isSlotCustomized
 import com.floatingisland.app.data.isTickCustomized
 import com.floatingisland.app.data.label
@@ -143,6 +144,7 @@ import com.floatingisland.app.ui.island.drawLiquidGlassOverlay
 import com.floatingisland.app.ui.island.effectiveMessageOption
 import com.floatingisland.app.ui.island.entranceEffectColors
 import com.floatingisland.app.ui.island.entranceEffectDescription
+import com.floatingisland.app.ui.island.itemEntranceAccent
 import com.floatingisland.app.ui.island.effectiveTickLook
 import com.floatingisland.app.ui.island.isMessageBrandOptionId
 import com.floatingisland.app.ui.island.messageBrandForTick
@@ -241,10 +243,10 @@ private fun previewAlertForSlot(slot: IconSlot): IslandAlert? = when (slot) {
 
 private fun previewItemForTick(tick: TickSlot): IslandItem? = when (tick) {
     TickSlot.Charging -> ChargingItem(percent = 82)
-    TickSlot.WhatsAppMessages -> NotificationItem(appLabel = "WhatsApp", sender = "Emma", message = "¿Vienes a cenar?", brand = ChatBrand.WhatsApp, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
-    TickSlot.TelegramMessages -> NotificationItem(appLabel = "Telegram", sender = "Diego", message = "Te paso la ubicación", brand = ChatBrand.Telegram, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
-    TickSlot.SignalMessages -> NotificationItem(appLabel = "Signal", sender = "Emma", message = "¿Nos vemos esta tarde?", brand = ChatBrand.Signal, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
-    TickSlot.DiscordMessages -> NotificationItem(appLabel = "Discord", sender = "Alex", message = "¿Entras a la llamada?", brand = ChatBrand.Discord, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.WhatsAppMessages -> NotificationItem(appLabel = "WhatsApp", sender = "Emma", message = "¿Vienes a cenar?", accent = 0xFF25D366, brand = ChatBrand.WhatsApp, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.TelegramMessages -> NotificationItem(appLabel = "Telegram", sender = "Diego", message = "Te paso la ubicación", accent = 0xFF2AABEE, brand = ChatBrand.Telegram, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.SignalMessages -> NotificationItem(appLabel = "Signal", sender = "Emma", message = "¿Nos vemos esta tarde?", accent = 0xFF3A76F0, brand = ChatBrand.Signal, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.DiscordMessages -> NotificationItem(appLabel = "Discord", sender = "Alex", message = "¿Entras a la llamada?", accent = 0xFF5865F2, brand = ChatBrand.Discord, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
     TickSlot.Notifications, TickSlot.Browser -> NotificationItem(appLabel = "Noticias", sender = "Marta", message = "Nueva actualización disponible")
     TickSlot.Calls -> CallItem(callerName = "Mamá", state = CallState.Ringing, origin = CallOrigin.Phone)
     TickSlot.WhatsAppCalls -> CallItem(callerName = "Emma", state = CallState.Ringing, origin = CallOrigin.WhatsApp)
@@ -696,6 +698,9 @@ private fun PillHeroPreview(
     val entranceEffect = settings.resolvedEntranceEffect(key)
     val entranceColor = settings.resolvedEntranceColor(key)
     val hasEntrance = entranceEffect != EntranceEffect.None
+    // Phase 1 rows (messages, calls, charging) announce themselves with the compact pill; their old
+    // secondary sample alert is no longer shown and the entrance plays on the compact preview instead.
+    val showSampleAlert = alert != null && !target.isPhase1CompactOnly()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -749,7 +754,7 @@ private fun PillHeroPreview(
                 )
                 LightPreviewPanel(
                     modifier = Modifier.weight(1f).height(96.dp),
-                    spotlight = alert == null && hasEntrance,
+                    spotlight = !showSampleAlert && hasEntrance,
                 ) {
                     key(replay, side) {
                         RealPillPreview(
@@ -762,7 +767,7 @@ private fun PillHeroPreview(
                             entranceEffect = entranceEffect,
                             entranceColor = entranceColor,
                             replay = replay,
-                            playEntrance = alert == null,
+                            playEntrance = !showSampleAlert,
                             modifier = Modifier.fillMaxSize().padding(horizontal = 5.dp),
                         )
                     }
@@ -820,7 +825,7 @@ private fun PillHeroPreview(
             }
         }
 
-        if (item != null && alert != null) {
+        if (item != null && showSampleAlert && alert != null) {
             Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
@@ -941,7 +946,7 @@ private fun RealPillPreview(
     if (item is NotificationItem && item.avatarPhotoId == PREVIEW_CONTACT_PHOTO_ID) {
         remember { ensurePreviewContactPhoto() }
     }
-    val previewAccent = alert?.let { Color(it.accent) } ?: palette.primary
+    val previewAccent = alert?.let { Color(it.accent) } ?: itemEntranceAccent(item, palette.primary)
     // Same duration and draw-phase flourish as the real overlay, replayed when the effect/tint changes
     // and when "Mostrar evento" (replay) fires. Only the sample alert (or item-only pills) plays it.
     val entranceProgress = remember { Animatable(1f) }
@@ -1304,6 +1309,13 @@ private fun PanelIconTab(
                 }
             }
         }
+        side == PillSide.Right && tick != null && tick.isPhase1CompactOnly() -> {
+            PanelInfoCard(
+                icon = Icons.Rounded.Info,
+                title = "Sin tic en la píldora compacta",
+                body = "Esta píldora muestra a la derecha el valor, el nombre o la foto; el tic ya no se usa en esta fila.",
+            )
+        }
         side == PillSide.Right && tick != null -> {
             val baseGlyph = settings.tickStyleFor(tick).glyph
             val selected = style.glyph?.let { name -> TickGlyph.entries.firstOrNull { it.name == name } } ?: baseGlyph
@@ -1354,6 +1366,14 @@ private fun PanelColorTab(
     onSelectPlainColor: (IconColorOption) -> Unit,
 ) {
     val palette = LocalIslandPalette.current
+    if (side == PillSide.Right && target.tickSlot.isPhase1CompactOnly()) {
+        PanelInfoCard(
+            icon = Icons.Rounded.Palette,
+            title = "Sin color de tic en esta píldora",
+            body = "El lado derecho muestra el valor, el nombre o la foto; el color del tic ya no se aplica aquí.",
+        )
+        return
+    }
     val selected = style.color
     val previewColor = selected.argb?.let { Color(it) } ?: when {
         side == PillSide.Left && target.slot != null -> previewColor(target.slot, IconColorOption.Auto)
@@ -1425,19 +1445,25 @@ private fun PanelStyleTab(
     onUpdate: ((PillSideStyle) -> PillSideStyle) -> Unit,
     onSelectTickShape: (TickSlot, PillIconShape) -> Unit,
 ) {
-    val hasChip = side == PillSide.Left || target.tickSlot != null
+    val tick = target.tickSlot
+    val tickHasChip = tick != null && !tick.isPhase1CompactOnly()
+    val hasChip = side == PillSide.Left || tickHasChip
     if (!hasChip) {
+        val phase1Tick = side == PillSide.Right && tick != null
         PanelInfoCard(
             icon = Icons.Rounded.Bolt,
-            title = "Estilo del icono",
-            body = "El relleno, la forma y el efecto se aplican al icono izquierdo y al tic del aviso. Este lado solo muestra un valor.",
+            title = if (phase1Tick) "Sin tic en la píldora compacta" else "Estilo del icono",
+            body = if (phase1Tick) {
+                "Esta píldora muestra a la derecha el valor, el nombre o la foto; el relleno, la forma y el efecto del tic no se aplican."
+            } else {
+                "El relleno, la forma y el efecto se aplican al icono izquierdo y al tic del aviso. Este lado solo muestra un valor."
+            },
         )
         return
     }
     IdleWeatherHint(target = target, settings = settings, side = side)
     val palette = LocalIslandPalette.current
     val slot = target.slot
-    val tick = target.tickSlot
     val messageBrand = if (side == PillSide.Left && slot == IconSlot.Message) messageBrandForTick(tick) else null
     val brandSelected = messageBrand != null && effectiveMessageOption(messageBrand) == messageBrandOptionId(messageBrand)
     val brandSample = if (brandSelected) messageBrand else null

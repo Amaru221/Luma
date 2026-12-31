@@ -1621,3 +1621,27 @@ Wi‑Fi on, avión off).
   cubre fallback global, override/opt-out, color por píldora, Vice City fijo, reset, round-trip y compatibilidad con entradas antiguas,
   además de la resolución de colores. **238 tests unitarios OK** (70 core + 168 app), **98 goldens OK** sin cambios, debug y release
   compilados; verificado en emulador (pestaña Entrada, Chispas con color Verde en la previsualización).
+
+
+## Ronda 74 - Fase 1: sin alerta secundaria en mensajes, llamadas y carga
+
+- **Mensajes y notificaciones:** `NotificationGroupChanged` ya no lanza `Pulse(IslandAlert)`; la `NotificationItem` es la única anunciante
+  (se muestra con `showLive` y su temporizador `scheduleNotificationHide`). `announceSerial`/`notificationNonces` asignan un `entranceNonce`
+  nuevo en cada mensaje nuevo (se conserva en refrescos y resync), de modo que la píldora compacta relanza su animación de entrada aunque ya
+  estuviera activa. No interrumpe tarjetas abiertas ni llamadas: se encola según la política existente.
+- **Llamadas entrantes:** `CallChanged` ya no lanza alerta; la `CallItem` (prioridad 0) aparece directamente. Nuevo `CallItem.ringingLabel`
+  (nombre, número o etiqueta de origen) mostrado en la píldora compacta al sonar con `CallPill`/`IslandHolePill`; el ancho crece de forma
+  simétrica con `IslandDimens.callRingingWingExtra`/`holeWingExtraWidth` y en llamada activa se mantiene el tiempo. El icono de llamada/vídeo
+  conserva el color de identidad de la app; la marca sigue en la tarjeta.
+- **Carga al enchufar:** se eliminó el pulso «Charging · X%»; la `ChargingItem` aparece directamente con su anillo y porcentaje
+  (`entranceNonce` al conectar). Las alertas de carga completa, batería baja y desenchufado se mantienen para la fase 2.
+- **Animación de entrada en la píldora compacta:** `IslandStage` dispara el efecto/color por píldora también en `IslandState.Compact` usando
+  los seriales de anuncio; `itemEntranceAccent` toma el acento de marca/estado (o el primario del tema) con color Automático. Al volver de
+  `Alert` o al colapsar `Expanded` sobre la misma píldora no se relanza el efecto (se reconoce el hand-back por la clave del trigger).
+- **Panel de personalización:** en filas fase 1 (`isPhase1CompactOnly`) se oculta el «Aviso de ejemplo» y la animación se reproduce sobre la
+  vista previa compacta; se ocultan los controles de tic (Icono/Color/Estilo) de esas filas conservando los datos guardados. Filas con solo
+  alerta (carga completa, batería baja, estados, etc.) mantienen su aviso de ejemplo hasta la fase 2. i18n ES/EN/FR/PT de los nuevos textos.
+- **Pruebas y verificación:** `PillCustomizationTest` cubre filas fase 1 sin tic, etiquetas/anchuras de llamada sonando y acentos de entrada;
+  4 goldens de llamada actualizados (nombre/número en lugar de marca/etiqueta) y 98 goldens OK; **241 tests unitarios OK** (70 core + 171 app);
+  debug y release (1 860 163 B) compilados; verificado en emulador con logcat: Discord muestra `Compact` directo sin `Alert` y la carga
+  muestra `Compact(active=charging)` sin alerta.

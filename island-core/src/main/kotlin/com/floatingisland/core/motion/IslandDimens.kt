@@ -2,6 +2,8 @@ package com.floatingisland.core.motion
 
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.BarcodeItem
+import com.floatingisland.core.model.CallItem
+import com.floatingisland.core.model.CallState
 import com.floatingisland.core.model.ChargingItem
 import com.floatingisland.core.model.FlashlightItem
 import com.floatingisland.core.model.IdleItem
@@ -46,7 +48,7 @@ object IslandDimens {
 
     /** Width of the black capsule while collapsed, content aware. */
     fun compactWidth(item: IslandItem): Float = when (item) {
-        is com.floatingisland.core.model.CallItem -> 96f
+        is CallItem -> 96f + callRingingWingExtra(item)
         is com.floatingisland.core.model.TailscaleItem -> 96f
         is MusicItem -> 100f
         is ChargingItem -> 90f
@@ -174,8 +176,15 @@ object IslandDimens {
         item is NotificationItem && item.pillShowsSenderName -> contactNameWingExtra(item.sender)
         // Message count ("1 msg" / "2 msgs") needs a hair more room on wide phone fonts so it never ellipsizes.
         item is NotificationItem -> 2f
+        // Ringing call pills show the caller name on the right wing; grow symmetrically around the hole.
+        item is CallItem && item.state == CallState.Ringing -> contactNameWingExtra(item.ringingLabel)
         else -> 0f
     }
+
+    /** Extra width of a compact ringing call pill so the caller name fits (same rhythm as contact names). */
+    fun callRingingWingExtra(item: CallItem): Float =
+        if (item.state != CallState.Ringing) 0f
+        else ((item.ringingLabel.trim().length.coerceIn(1, 10) - 5).coerceAtLeast(0) * 5f)
 
     /**
      * Extra width per wing so the contact name fits on the right wing next to the hole (bold 11.5 sp

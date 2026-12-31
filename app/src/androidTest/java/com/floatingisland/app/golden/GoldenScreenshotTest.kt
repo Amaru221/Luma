@@ -508,8 +508,8 @@ class GoldenScreenshotTest {
         insetCard("card_tailscale_hole_inset", TailscaleItem(connected = true)),
         holePill("hole_pill_tailscale_connected", TailscaleItem(connected = true)),
         holePill("hole_pill_tailscale_disconnected", TailscaleItem(connected = false)),
-        // VoIP calls while ringing: the right wing is the WhatsApp / Telegram logo (not "WA" / "TG");
-        // phone calls keep their "Tlf" tag.
+        // Phase 1 (no secondary alert): ringing call pills show the caller name / number on the right
+        // wing (or on the flat pill) while the left bubble keeps the app's colour identity.
         holePill(
             "hole_pill_call_whatsapp_ringing",
             CallItem(callerName = "Marta", origin = CallOrigin.WhatsApp, state = CallState.Ringing, isVideo = true),

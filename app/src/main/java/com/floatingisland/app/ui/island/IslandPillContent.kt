@@ -368,21 +368,19 @@ private fun CallPill(item: CallItem, modifier: Modifier) {
             vector = if (item.isVideo) Icons.Rounded.Videocam else null,
         )
         Spacer(Modifier.width(if (voip) 4.dp else 6.dp))
-        if (item.state == CallState.Ringing && voip) {
-            // Same identity as the camera-hole pill: the WhatsApp / Telegram logo instead of a text tag.
-            CallOriginBrandIcon(origin = item.origin, size = 18.dp)
-        } else {
-            Text(
-                text = if (item.state != CallState.Ringing) formatTimer(item.durationMs) else "Llamada",
-                style = TextStyle(
-                    color = labelColor,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum",
-                ),
-                maxLines = 1,
-            )
-        }
+        // Ringing: caller name (or number / origin label) on the compact pill; active: elapsed timer.
+        Text(
+            text = if (item.state == CallState.Ringing) item.ringingLabel else formatTimer(item.durationMs),
+            modifier = Modifier.weight(1f),
+            style = TextStyle(
+                color = labelColor,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum",
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

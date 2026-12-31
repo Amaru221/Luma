@@ -109,6 +109,8 @@ data class CallItem(
     val isVideo: Boolean = false,
     /** False when the VoIP call notification offers no mute/unmute action (hide the Mute button). */
     val canMute: Boolean = true,
+    /** Bumped when a new incoming call starts ringing, so the compact pill replays its entrance once. */
+    val entranceNonce: Long = 0L,
 ) : IslandItem {
     override val kind: IslandKind get() = IslandKind.Call
     val displayName: String
@@ -122,6 +124,12 @@ data class CallItem(
                 }
             }
         }
+
+    /** Short caller label shown on the compact ringing pill (name, number or generic origin label). */
+    val ringingLabel: String
+        get() = callerName.trim().ifBlank {
+            phoneNumber.trim().ifBlank { origin.label }
+        }
 }
 
 data class ChargingItem(
@@ -133,6 +141,8 @@ data class ChargingItem(
     val tempC: Float = 31.5f,
     val minutesToFull: Int = 45,
     val batteryTempC: Float = 31.5f,
+    /** Bumped when the charger is connected, so the compact pill replays its entrance once. */
+    val entranceNonce: Long = 0L,
 ) : IslandItem {
     override val kind: IslandKind get() = IslandKind.Charging
 }
@@ -184,6 +194,8 @@ data class NotificationItem(
     val avatarPhotoId: String? = null,
     /** True when the compact pill displays the sender's name on its right wing (grows the capsule to fit it). */
     val pillShowsSenderName: Boolean = false,
+    /** Bumped for each new post, so the compact pill replays its entrance animation on every new message. */
+    val entranceNonce: Long = 0L,
 ) : IslandItem {
     override val kind: IslandKind get() = IslandKind.Notification
 }

@@ -24,6 +24,10 @@ import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.unit.dp
 import com.floatingisland.app.data.EntranceEffect
 import com.floatingisland.app.data.IconColorOption
+import com.floatingisland.core.model.CallItem
+import com.floatingisland.core.model.ChargingItem
+import com.floatingisland.core.model.IslandItem
+import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.motion.IslandDimens
 import kotlin.math.PI
 import kotlin.math.abs
@@ -67,8 +71,28 @@ internal fun IslandEntranceEffect(
 ) {
     if (effect == EntranceEffect.None) return
     val progress = remember { Animatable(1f) }
+    // Remember the previous trigger so the compact pill that returns after an alert or after collapsing
+    // its own card does not replay the flourish as a fresh entrance.
+    val previousTrigger = remember { arrayOfNulls<String>(1) }
     LaunchedEffect(trigger, effect) {
+        val prev = previousTrigger[0]
+        previousTrigger[0] = trigger
         if (trigger == null) {
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        val returningFromStage = when {
+            prev != null && prev.startsWith("alert:") && trigger.startsWith("compact:") -> {
+                val previousKey = prev.substringAfter('|', "")
+                previousKey.isNotEmpty() &&
+                    trigger.removePrefix("compact:").substringBeforeLast(':') == previousKey
+            }
+            prev != null && prev.startsWith("expanded:") && trigger.startsWith("compact:") -> {
+                trigger.removePrefix("compact:").substringBeforeLast(':') == prev.removePrefix("expanded:")
+            }
+            else -> false
+        }
+        if (returningFromStage) {
             progress.snapTo(1f)
             return@LaunchedEffect
         }
@@ -94,6 +118,14 @@ internal fun IslandEntranceEffect(
         ).dp.toPx()
         drawEntranceEffect(effect, t, rect, radius, accent, primary, secondary, tertiary)
     }
+}
+
+/** Default Automatic accent for a compact pill's entrance: its own brand/state colour, or theme primary. */
+internal fun itemEntranceAccent(item: IslandItem?, fallback: Color): Color = when (item) {
+    is NotificationItem -> Color(item.accent)
+    is CallItem -> Color(item.origin.accent)
+    is ChargingItem -> Color(0xFF5BE38F)
+    else -> fallback
 }
 
 /** Resolved four-colour palette of an entrance flourish. */

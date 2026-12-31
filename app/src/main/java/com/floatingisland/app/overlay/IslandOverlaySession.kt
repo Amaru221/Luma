@@ -191,6 +191,14 @@ class IslandOverlaySession(
     /** Countdown jobs of transient notifications (they release the stage after PresencePolicy.NOTIFICATION_STAY_MS). */
     private val notificationHideJobs = HashMap<String, Job>()
     /**
+     * Monotonic serial for the compact-pill entrance flourish. Bumped on every new message, incoming call
+     * and charger connection so the main pill replays its per-pill entrance animation without needing the
+     * old secondary alert pulse.
+     */
+    private var announceSerial = 0L
+    /** Last entrance serial announced per notification package (kept across payload updates). */
+    private val notificationNonces = HashMap<String, Long>()
+    /**
      * Key of the pill that was in front when the user swiped the compact pill (Cycle) or promoted a stacked
      * mini-card (PromoteQueued); null = no user navigation in flight. Used to tell a deliberate swipe to
      * Tailscale Off apart from an automatic hand-over, so the user can always browse every active pill.
@@ -909,8 +917,18 @@ class IslandOverlaySession(
                 val latest = group.latest
                 val brand = chatBrandForPackage(group.packageName)
                 val contactDisplay = settings.messageContactDisplayFor(messageContactKeyForBrand(brand))
+                val key = "notification:${group.packageName}"
+                // A new post bumps the serial so the compact pill replays its entrance; payload refreshes
+                // and service resyncs keep the previous serial, so they update in place without replaying.
+                val nonce = if (event.isNewPost) {
+                    val next = ++announceSerial
+                    notificationNonces[key] = next
+                    next
+                } else {
+                    notificationNonces[key] ?: 0L
+                }
                 val item = NotificationItem(
-                    key = "notification:${group.packageName}",
+                    key = key,
                     appLabel = if (group.count > 1) "${group.appLabel} · ${group.count}" else group.appLabel,
                     sender = latest.title,
                     message = latest.text,
@@ -923,42 +941,19 @@ class IslandOverlaySession(
                     brand = brand,
                     avatarPhotoId = latest.avatarPhotoId,
                     pillShowsSenderName = contactDisplay == MessageContactDisplay.Name,
+                    entranceNonce = nonce,
                 )
+                // The main compact pill is the only announcement (no secondary alert pulse): it takes the
+                // front briefly via FocusKeeping/showLive and releases the stage after its stay timer.
                 showLive(item)
-                // Transient: announced now, then it gives way to the principals after a short stay.
                 scheduleNotificationHide(item.key)
-                if (event.isNewPost) {
-                    scope.launch {
-                        delay(110L)
-                        // Compact notification pulse: just the sender (or the app when the sender is generic),
-                        // capped to 12 chars. No "· App" suffix: the brand colour/bubble already identify it.
-                        val base = item.sender.trim().ifBlank { group.appLabel }
-                        val title = if (base.length > 12) base.take(11).trimEnd() + "\u2026" else base
-                        coordinator.send(
-                            IslandIntent.Pulse(
-                                IslandAlert(
-                                    title = title,
-                                    icon = AlertIcon.Message,
-                                    accent = item.accent,
-                                    holdMs = 1_900L,
-                                    brand = item.brand,
-                                    tickSlot = when (item.brand) {
-                                        ChatBrand.WhatsApp -> TickSlot.WhatsAppMessages
-                                        ChatBrand.Telegram -> TickSlot.TelegramMessages
-                                        ChatBrand.Signal -> TickSlot.SignalMessages
-                                        ChatBrand.Discord -> TickSlot.DiscordMessages
-                                        null -> TickSlot.Notifications
-                                    },
-                                )
-                            )
-                        )
-                    }
-                }
             }
 
             is IslandEvent.NotificationGroupRemoved -> {
-                cancelNotificationHide("notification:${event.packageName}")
-                coordinator.send(IslandIntent.Remove("notification:${event.packageName}"))
+                val key = "notification:${event.packageName}"
+                notificationNonces.remove(key)
+                cancelNotificationHide(key)
+                coordinator.send(IslandIntent.Remove(key))
             }
 
             is IslandEvent.TailscaleChanged -> {
@@ -1001,7 +996,11 @@ class IslandOverlaySession(
                     return
                 }
                 val activeCall = coordinator.state.value.displayItem as? CallItem
-                val wasRinging = activeCall?.key == key && activeCall.state == CallState.Ringing
+                val previousCall = activeCall?.takeIf { it.key == key }
+                val wasRinging = previousCall?.state == CallState.Ringing
+                // New ringing call bumps the serial (compact pill replays its entrance once); the
+                // ringing -> active transition keeps the same serial so answering does not replay it.
+                val nonce = if (snap.ringing && !wasRinging) ++announceSerial else previousCall?.entranceNonce ?: 0L
                 val item = CallItem(
                     key = key,
                     callerName = snap.callerName,
@@ -1012,39 +1011,11 @@ class IslandOverlaySession(
                     origin = origin,
                     isVideo = snap.isVideo,
                     canMute = snap.canMute,
+                    entranceNonce = nonce,
                 )
+                // Main call pill only (no secondary alert): CallItem has top priority and shows the
+                // caller name while ringing, then the elapsed timer once answered.
                 showLive(item)
-                if (snap.ringing && !wasRinging) {
-                    val label = item.displayName
-                    coordinator.send(
-                        IslandIntent.Pulse(
-                            IslandAlert(
-                                title = when {
-                                    label.isBlank() -> if (voip) "Llamada entrante de ${origin.label}" else "Llamada entrante"
-                                    voip -> "Llamada de ${origin.label} \u00b7 $label".take(30)
-                                    else -> "Llamada \u00b7 $label".take(28)
-                                },
-                                icon = AlertIcon.Phone,
-                                accent = origin.accent,
-                                holdMs = PresencePolicy.INCOMING_CALL_ALERT_MS,
-                                brand = when (origin) {
-                                    CallOrigin.WhatsApp -> ChatBrand.WhatsApp
-                                    CallOrigin.Telegram -> ChatBrand.Telegram
-                                    CallOrigin.Signal -> ChatBrand.Signal
-                                    CallOrigin.Discord -> ChatBrand.Discord
-                                    CallOrigin.Phone -> null
-                                },
-                                tickSlot = when (origin) {
-                                    CallOrigin.WhatsApp -> TickSlot.WhatsAppCalls
-                                    CallOrigin.Telegram -> TickSlot.TelegramCalls
-                                    CallOrigin.Signal -> TickSlot.SignalCalls
-                                    CallOrigin.Discord -> TickSlot.DiscordCalls
-                                    CallOrigin.Phone -> TickSlot.Calls
-                                },
-                            )
-                        )
-                    )
-                }
             }
 
             is IslandEvent.TorchChanged -> {
@@ -1940,11 +1911,13 @@ class IslandOverlaySession(
         val wasCharging = charging.isCharging
         val first = firstBatteryEvent
         firstBatteryEvent = false
+        val pluggingIn = plugged && (!wasCharging || first)
         charging = charging.copy(
             percent = percent,
             isCharging = plugged,
             tempC = temp,
             minutesToFull = ((100 - percent) * 1.9f).roundToInt().coerceAtLeast(1),
+            entranceNonce = if (pluggingIn) ++announceSerial else charging.entranceNonce,
         )
         // Keep the ambient battery level of the Idle capsule wings in sync with the real battery.
         idle = idle.copy(batteryPercent = percent)
@@ -1957,29 +1930,9 @@ class IslandOverlaySession(
 
         when {
             plugged && (!wasCharging || first) -> {
-                val alertHold = 2_300L
-                val pulseDelay = if (first) 550L else 160L
-                if (settings.pillChargingEnabled) {
-                    coordinator.send(IslandIntent.Show(charging))
-                    // A full battery on connect shows the "Fully charged" alert instead of "Charging".
-                    if (batteryAlert != BatteryAlert.Full) {
-                        scope.launch {
-                            delay(pulseDelay)
-                            coordinator.send(
-                                IslandIntent.Pulse(
-                                    IslandAlert(
-                                        title = "Charging · ${charging.percent}%",
-                                        icon = AlertIcon.Bolt,
-                                        accent = 0xFFFFC26B,
-                                        holdMs = alertHold,
-                                    )
-                                )
-                            )
-                            // After the alert the reducer returns to `previous` = the charging item, which
-                            // stays as the persistent charging pill (ring grows with the battery %).
-                        }
-                    }
-                }
+                // Charging connection is announced by the main charging pill itself (ring + percentage),
+                // with its per-pill entrance; full/low battery alerts remain separate (phase 2).
+                if (settings.pillChargingEnabled) coordinator.send(IslandIntent.Show(charging))
                 emitBatteryAlert(batteryAlert, percent)
             }
             plugged -> {

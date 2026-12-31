@@ -9,7 +9,7 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="238 unit tests" src="https://img.shields.io/badge/tests-238%20passing-2EA043?style=flat-square">
+    <img alt="241 unit tests" src="https://img.shields.io/badge/tests-241%20passing-2EA043?style=flat-square">
     <img alt="98 goldens" src="https://img.shields.io/badge/goldens-98-2EA043?style=flat-square">
     <img alt="Release APK 1.9 MB" src="https://img.shields.io/badge/release%20APK-1.9%20MB-7C5CFF?style=flat-square">
     <img alt="Consumption ≈ 0.10 %/h" src="https://img.shields.io/badge/consumption-≈%200.10%20%25%2Fh-7C5CFF?style=flat-square">
@@ -153,7 +153,7 @@ More than 200 screenshots of the process (emulator and Nothing A065) in [`docs/s
 | **Capsule and cards** | Compact capsule with camera hole + **14 cards**: Music, Charging, Flashlight, Notification, Recording, Timer, Quick controls, Volume, Transfer, Barcode, Notes, Navigation, App search and Idle (clock + weather). Card stack with promotable mini-cards, horizontal swipe to cycle pills and drag gestures on seek/brightness. |
 | **Charging** | Luminous green ring that starts top-center, sweeps right and closes at 100 %; the charging pill stays while the phone is plugged in and lets music, notifications and the volume HUD pass above. **Fully charged** and **low battery** alerts. |
 | **Notifications** | Real `NotificationListenerService`: grouping by app, long text, direct actions, real dismissal and **inline reply** with `RemoteInput` (`ReplyActivity`). Compact pulses with only the sender. Per-category switches in Home. |
-| **Chat apps: WhatsApp, Telegram, Signal and Discord** | WhatsApp / Business, Telegram / X / Plus, **Signal** and **Discord** messages with their own color identity, sender, preview and inline reply. Voice and video **VoIP calls** via `Notification.CallStyle`: pill with the **app's own logo**, card and real Answer / Decline / Hang up / Mute actions. Messages are on by default; calls are opt-in per app and have their own Home switches and tick slots. |
+| **Chat apps: WhatsApp, Telegram, Signal and Discord** | WhatsApp / Business, Telegram / X / Plus, **Signal** and **Discord** messages with their own color identity, sender, preview and inline reply. Voice and video **VoIP calls** via `Notification.CallStyle`: pill with the **app's own logo**, card and real Answer / Decline / Hang up / Mute actions. Messages are announced by the compact pill itself (no secondary alert), ringing calls show the caller name on the compact pill, and messages are on by default; calls are opt-in per app with their own Home switches. |
 | **Phone calls** | Dedicated pill and card with `TelephonyCallback`; Answer, Decline, Hang up and Mute; coexists with VoIP calls. |
 | **Music, video and volume** | `MediaSessionManager`: title, artist, real artwork, play/pause, previous/next and seek on the `MediaController`; `MediaSessionPolicy` also recognizes **videos** (YouTube, Flow…): `BUFFERING` or metadata-less sessions, with a media-key fallback if the app ignores transport. Real system volume with `AudioManager`, mute/unmute, physical key sync and **HUD** in the overlay. |
 | **Message pills: contact name or photo** | Choose **Counter / Name / Photo** for each chat app in the per-pill panel. **Name** replaces the right-wing counter with the sender's name in the app's brand colour; **Photo** uses the contact photo supplied by the notification (`MessagingStyle` sender icon or large icon) and falls back to the sender's initial. The capsule grows symmetrically so the camera hole stays centred, and the counter gets extra wing room so it no longer ellipsizes. |
@@ -234,7 +234,7 @@ flowchart TB
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# JVM tests (70 core + 168 app = 238)
+# JVM tests (70 core + 171 app = 241)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # Debug APK
@@ -300,7 +300,7 @@ python tools\perf_suite.py
 
 | Metric | Result | Where |
 |---|---|---|
-| Unit tests | **238 passing** (70 `island-core` + 168 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Unit tests | **241 passing** (70 `island-core` + 171 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
 | Golden screenshots | **98** Compose reference captures | `app/src/androidTest/assets/goldens/` |
 | Cold start · Nothing A065 (Android 16) | **273.7 ms** with Baseline Profile vs 311.2 ms without (**−12.1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animation with real touches · Nothing A065 | 1,153 frames, **0.35 % janky**, 0 missed vsyncs, **89.8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |

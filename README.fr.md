@@ -9,7 +9,7 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="238 tests unitaires" src="https://img.shields.io/badge/tests-238%20r%C3%A9ussis-2EA043?style=flat-square">
+    <img alt="241 tests unitaires" src="https://img.shields.io/badge/tests-241%20r%C3%A9ussis-2EA043?style=flat-square">
     <img alt="98 goldens" src="https://img.shields.io/badge/goldens-98-2EA043?style=flat-square">
     <img alt="APK release 1,9 Mo" src="https://img.shields.io/badge/APK%20release-1%2C9%20Mo-7C5CFF?style=flat-square">
     <img alt="Consommation ≈ 0,10 %/h" src="https://img.shields.io/badge/consommation-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
@@ -153,7 +153,7 @@ Plus de 200 captures du processus (émulateur et Nothing A065) dans [`docs/scree
 | **Capsule et cartes** | Capsule compacte avec trou de caméra + **14 cartes** : Musique, Charge, Lampe torche, Notification, Enregistrement, Minuteur, Contrôles rapides, Volume, Transfert, Code-barres, Notes, Navigation, Recherche d'apps et Idle (horloge + météo). Pile de cartes avec mini-cartes promouvables, swipe horizontal pour faire défiler les pilules et gestes de glissement sur seek/luminosité. |
 | **Charge** | Anneau vert lumineux qui démarre en haut au centre, balaie vers la droite et se ferme à 100 % ; la pilule de charge reste tant que le téléphone est branché et laisse passer musique, notifications et HUD de volume au-dessus. Alertes **charge complète** et **batterie faible**. |
 | **Notifications** | `NotificationListenerService` réel : regroupement par app, texte long, actions directes, rejet réel et **réponse inline** avec `RemoteInput` (`ReplyActivity`). Pulsations compactes avec seulement l'expéditeur. Interrupteurs par catégorie dans l'accueil. |
-| **Discussions : WhatsApp, Telegram, Signal et Discord** | Messages WhatsApp / Business, Telegram / X / Plus, **Signal** et **Discord** avec identité couleur propre, expéditeur, aperçu et réponse inline. **Appels VoIP** voix et vidéo via `Notification.CallStyle` : pilule avec le **logo de l'app**, carte et actions réelles Répondre / Refuser / Raccrocher / Muet. Les messages sont activés par défaut ; les appels sont optionnels par app, avec leurs interrupteurs d'accueil et leurs ticks dédiés. |
+| **Discussions : WhatsApp, Telegram, Signal et Discord** | Messages WhatsApp / Business, Telegram / X / Plus, **Signal** et **Discord** avec identité couleur propre, expéditeur, aperçu et réponse inline. **Appels VoIP** voix et vidéo via `Notification.CallStyle` : pilule avec le **logo de l'app**, carte et actions réelles Répondre / Refuser / Raccrocher / Muet. Les messages sont annoncés par la pilule compacte elle-même (sans alerte secondaire), les appels entrants affichent le nom du contact sur la pilule compacte et les messages sont activés par défaut ; les appels sont optionnels par app, avec leurs interrupteurs d'accueil. |
 | **Appels téléphoniques** | Pilule et carte dédiées avec `TelephonyCallback` ; Répondre, Refuser, Raccrocher et Muet ; cohabite avec les appels VoIP. |
 | **Musique, vidéo et volume** | `MediaSessionManager` : titre, artiste, pochette réelle, lecture/pause, précédent/suivant et seek sur le `MediaController` ; `MediaSessionPolicy` reconnaît aussi les **vidéos** (YouTube, Flow…) : sessions en `BUFFERING` ou sans métadonnées, avec touche média de secours si l'app ignore le transport. Volume système réel avec `AudioManager`, muet/non muet, synchronisation avec les touches physiques et **HUD** dans l'overlay. |
 | **Pilules de message : nom ou photo du contact** | Choisissez **Compteur / Nom / Photo** pour chaque app de chat dans le panneau de la pilule. **Nom** remplace le compteur de l'aile droite par le nom de l'expéditeur dans la couleur de marque de l'app ; **Photo** utilise la photo fournie par la notification (icône d'expéditeur `MessagingStyle` ou grande icône) et retombe sur l'initiale si elle manque. La capsule s'élargit symétriquement pour garder le trou centré, et le compteur gagne de la place pour ne plus être tronqué. |
@@ -234,7 +234,7 @@ flowchart TB
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# Tests JVM (70 du cœur + 168 de l'app = 238)
+# Tests JVM (70 du cœur + 171 de l'app = 241)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # APK debug
@@ -300,7 +300,7 @@ python tools\perf_suite.py
 
 | Métrique | Résultat | Où |
 |---|---|---|
-| Tests unitaires | **238 réussis** (70 `island-core` + 168 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Tests unitaires | **241 réussis** (70 `island-core` + 171 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
 | Golden screenshots | **98** captures de référence Compose | `app/src/androidTest/assets/goldens/` |
 | Démarrage à froid · Nothing A065 (Android 16) | **273,7 ms** avec Baseline Profile vs 311,2 ms sans (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animation avec touchers réels · Nothing A065 | 1 153 images, **0,35 % janky**, 0 vsync manqué, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |

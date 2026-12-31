@@ -433,24 +433,19 @@ private fun HoleRightWing(item: IslandItem) {
     when (item) {
         is CallItem -> {
             val ringing = item.state == CallState.Ringing
-            if (ringing && item.origin != CallOrigin.Phone) {
-                // Brand glyph instead of the old "WA" / "TG" tag: WhatsApp and Telegram calls show their
-                // logo on the right wing while ringing (the left wing keeps the call / video glyph).
-                CallOriginBrandIcon(origin = item.origin, size = 16.dp)
-            } else {
-                WingValue(
-                    text = if (ringing) item.origin.shortLabel else formatTimer(item.durationMs),
-                    color = when (item.origin) {
-                        CallOrigin.WhatsApp -> Color(0xFF5BE38F)
-                        CallOrigin.Telegram -> Color(0xFF62C8FF)
-                        CallOrigin.Signal -> Color(0xFF7EAEFF)
-                        CallOrigin.Discord -> Color(0xFF9AA4FF)
-                        CallOrigin.Phone -> Color(0xFF8BE9A8)
-                    },
-                    fontSize = 11.5f,
-                    weight = FontWeight.Bold,
-                )
-            }
+            // Ringing: caller name (or number / origin label) on the right wing; active: elapsed timer.
+            WingValue(
+                text = if (ringing) item.ringingLabel else formatTimer(item.durationMs),
+                color = when (item.origin) {
+                    CallOrigin.WhatsApp -> Color(0xFF5BE38F)
+                    CallOrigin.Telegram -> Color(0xFF62C8FF)
+                    CallOrigin.Signal -> Color(0xFF7EAEFF)
+                    CallOrigin.Discord -> Color(0xFF9AA4FF)
+                    CallOrigin.Phone -> Color(0xFF8BE9A8)
+                },
+                fontSize = 11.5f,
+                weight = FontWeight.Bold,
+            )
         }
 
         is TailscaleItem -> WingValue(

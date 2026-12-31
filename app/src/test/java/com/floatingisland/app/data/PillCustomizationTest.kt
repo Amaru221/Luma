@@ -2,6 +2,7 @@ package com.floatingisland.app.data
 
 import androidx.compose.ui.graphics.Color
 import com.floatingisland.app.ui.island.entranceEffectColors
+import com.floatingisland.app.ui.island.itemEntranceAccent
 import com.floatingisland.app.ui.island.isMessageBrandOptionId
 import com.floatingisland.app.ui.island.messageBrandForTick
 import com.floatingisland.app.ui.island.messageBrandOptionId
@@ -11,6 +12,7 @@ import com.floatingisland.core.motion.IslandDimens
 import com.floatingisland.core.model.AlertIcon
 import com.floatingisland.core.model.CallItem
 import com.floatingisland.core.model.CallOrigin
+import com.floatingisland.core.model.CallState
 import com.floatingisland.core.model.ChargingItem
 import com.floatingisland.core.model.ChatBrand
 import com.floatingisland.core.model.FlashlightItem
@@ -404,5 +406,55 @@ class PillCustomizationTest {
         assertEquals(primary, vice.primary)
         assertEquals(secondary, vice.secondary)
         assertEquals(tertiary, vice.tertiary)
+    }
+
+    @Test
+    fun `phase 1 rows hide the unused tick while alert-only rows keep it`() {
+        val phase1 = listOf(
+            TickSlot.Charging,
+            TickSlot.WhatsAppMessages, TickSlot.TelegramMessages, TickSlot.SignalMessages, TickSlot.DiscordMessages,
+            TickSlot.Notifications, TickSlot.Browser,
+            TickSlot.Calls, TickSlot.WhatsAppCalls, TickSlot.TelegramCalls, TickSlot.SignalCalls, TickSlot.DiscordCalls,
+        )
+        phase1.forEach { assertTrue("$it must be compact-only", it.isPhase1CompactOnly()) }
+        val alertOnly = listOf(
+            TickSlot.FullCharge, TickSlot.LowBattery, TickSlot.LockPulse, TickSlot.Wifi, TickSlot.Headphones,
+            TickSlot.Bluetooth, TickSlot.Airplane, TickSlot.Dnd, TickSlot.Location, TickSlot.Usb, TickSlot.Hotspot,
+            TickSlot.Nfc, TickSlot.PowerSave, TickSlot.Silent, TickSlot.Vibrate, TickSlot.MobileData,
+            TickSlot.Navigation, TickSlot.Volume, TickSlot.Timer, null,
+        )
+        alertOnly.forEach { assertFalse("$it still uses its alert tick", it.isPhase1CompactOnly()) }
+        assertTrue(IconEditTarget(slot = IconSlot.Message, tickSlot = TickSlot.WhatsAppMessages).isPhase1CompactOnly())
+        assertTrue(IconEditTarget(slot = IconSlot.Call, tickSlot = TickSlot.SignalCalls).isPhase1CompactOnly())
+        assertTrue(IconEditTarget(slot = IconSlot.Charging, tickSlot = TickSlot.Charging).isPhase1CompactOnly())
+        assertFalse(IconEditTarget(slot = IconSlot.LowBattery, tickSlot = TickSlot.LowBattery).isPhase1CompactOnly())
+    }
+
+    @Test
+    fun `ringing call compact labels and widths prefer the caller name`() {
+        val waRinging = CallItem(callerName = "Alexandra", origin = CallOrigin.WhatsApp, state = CallState.Ringing, isVideo = true)
+        assertEquals("Alexandra", waRinging.ringingLabel)
+        val waActive = CallItem(callerName = "Alexandra", origin = CallOrigin.WhatsApp, state = CallState.Active, durationMs = 12_000L)
+        assertTrue(IslandDimens.compactWidth(waRinging) > IslandDimens.compactWidth(waActive))
+        assertEquals(96f, IslandDimens.compactWidth(waActive))
+        assertEquals(0f, IslandDimens.holeWingExtraWidth(waActive))
+        assertEquals("555999", CallItem(phoneNumber = "555999", state = CallState.Ringing, origin = CallOrigin.Phone).ringingLabel)
+        assertEquals(CallOrigin.Signal.label, CallItem(state = CallState.Ringing, origin = CallOrigin.Signal).ringingLabel)
+        val longName = CallItem(callerName = "Alexandra Isabella", state = CallState.Ringing, origin = CallOrigin.Phone)
+        val cappedName = CallItem(callerName = "Alexandra!", state = CallState.Ringing, origin = CallOrigin.Phone)
+        assertTrue(IslandDimens.holeWingExtraWidth(longName) > 0f)
+        // Names longer than 10 characters are capped so the capsule never runs away.
+        assertEquals(IslandDimens.compactWidth(cappedName), IslandDimens.compactWidth(longName))
+        assertEquals(IslandDimens.holeWingExtraWidth(cappedName), IslandDimens.holeWingExtraWidth(longName))
+    }
+
+    @Test
+    fun `compact entrance accents follow each phase 1 type with a theme fallback`() {
+        val fallback = Color(0xFF123456)
+        assertEquals(Color(0xFF25D366), itemEntranceAccent(NotificationItem(sender = "A", message = "B", accent = 0xFF25D366), fallback))
+        assertEquals(Color(0xFF5865F2), itemEntranceAccent(CallItem(origin = CallOrigin.Discord), fallback))
+        assertEquals(Color(0xFF5BE38F), itemEntranceAccent(ChargingItem(percent = 50), fallback))
+        assertEquals(fallback, itemEntranceAccent(IdleItem(), fallback))
+        assertEquals(fallback, itemEntranceAccent(null, fallback))
     }
 }

@@ -260,6 +260,22 @@ fun messageContactKeyForBrand(brand: ChatBrand?): String? = when (brand) {
 fun IslandSettings.messageContactDisplayFor(key: String?): MessageContactDisplay =
     if (key == null) MessageContactDisplay.Count else pillCustomization(key).contactDisplay
 
+/**
+ * Rows whose secondary alert pulse was removed in phase 1 (messages/notifications, calls and charging).
+ * Their compact pill carries the announcement itself (icon + value/name/photo), so the animated alert
+ * tick is not shown for these rows; the panel hides its tick controls while keeping stored data intact.
+ */
+private val PHASE1_COMPACT_ONLY_TICKS = setOf(
+    TickSlot.Charging,
+    TickSlot.WhatsAppMessages, TickSlot.TelegramMessages, TickSlot.SignalMessages, TickSlot.DiscordMessages,
+    TickSlot.Notifications, TickSlot.Browser,
+    TickSlot.Calls, TickSlot.WhatsAppCalls, TickSlot.TelegramCalls, TickSlot.SignalCalls, TickSlot.DiscordCalls,
+)
+
+fun TickSlot?.isPhase1CompactOnly(): Boolean = this != null && this in PHASE1_COMPACT_ONLY_TICKS
+
+fun IconEditTarget.isPhase1CompactOnly(): Boolean = tickSlot.isPhase1CompactOnly()
+
 /** Encodes every pill customization into one compact DataStore string. */
 fun encodePillCustomizations(map: Map<String, PillCustomization>): String =
     map.filterValues { !it.isDefault }.entries.joinToString(";") { (key, custom) ->

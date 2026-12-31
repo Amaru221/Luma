@@ -74,10 +74,12 @@ import com.floatingisland.core.machine.IslandIntent
 import com.floatingisland.core.machine.IslandState
 import com.floatingisland.core.machine.SwipeDirection
 import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.CallItem
 import com.floatingisland.core.model.ChargingItem
 import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.IslandItem
+import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.motion.IslandDimens
 import com.floatingisland.core.motion.IslandMotionTokens
 import kotlinx.coroutines.coroutineScope
@@ -253,19 +255,35 @@ fun IslandStage(
     // Vice City which always keeps its fixed sunset palette.
     val palette = LocalIslandPalette.current
     val effectTrigger: String? = when (val s = state) {
-        is IslandState.Alert -> "alert:${s.alert.contentKey}"
+        // Include the previous item key so returning from an alert to the same compact pill can be
+        // recognised as a hand-back (no second entrance flourish).
+        is IslandState.Alert -> "alert:${s.alert.contentKey}|${s.previous?.key.orEmpty()}"
         is IslandState.Expanded -> "expanded:${s.active.key}"
+        // Phase 1: notifications/messages, incoming calls and charger connection announce themselves on
+        // the main compact pill (the secondary alert pulse is gone); their serial bumps on each new event.
+        is IslandState.Compact -> {
+            val item = s.active
+            val nonce = when (item) {
+                is NotificationItem -> item.entranceNonce
+                is CallItem -> item.entranceNonce
+                is ChargingItem -> item.entranceNonce
+                else -> 0L
+            }
+            if (nonce > 0L) "compact:${item.key}:$nonce" else null
+        }
         else -> null
     }
     val effectPillKey: String? = when (val s = state) {
         is IslandState.Alert -> alertPillCustomKey(s.alert, settings)
         is IslandState.Expanded -> s.active.pillCustomKey()
+        is IslandState.Compact -> s.active.pillCustomKey()
         else -> null
     }
     val effect: com.floatingisland.app.data.EntranceEffect = settings.resolvedEntranceEffect(effectPillKey)
     val effectColorChoice = settings.resolvedEntranceColor(effectPillKey)
     val effectAccent: Color = when (val s = state) {
         is IslandState.Alert -> Color(s.alert.accent)
+        is IslandState.Compact -> itemEntranceAccent(s.active, palette.primary)
         else -> palette.primary
     }
     val effectColors = entranceEffectColors(

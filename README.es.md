@@ -9,7 +9,7 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="238 tests unitarios" src="https://img.shields.io/badge/tests-238%20en%20verde-2EA043?style=flat-square">
+    <img alt="241 tests unitarios" src="https://img.shields.io/badge/tests-241%20en%20verde-2EA043?style=flat-square">
     <img alt="98 goldens" src="https://img.shields.io/badge/goldens-98-2EA043?style=flat-square">
     <img alt="APK release 1,9 MB" src="https://img.shields.io/badge/APK%20release-1%2C9%20MB-7C5CFF?style=flat-square">
     <img alt="Consumo ≈ 0,10 %/h" src="https://img.shields.io/badge/consumo-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
@@ -153,7 +153,7 @@ Más de 200 capturas del proceso (emulador y Nothing A065) en [`docs/screenshots
 | **Cápsula y tarjetas** | Cápsula compacta con hueco de cámara + **14 tarjetas**: Música, Carga, Linterna, Notificación, Grabación, Timer, Quick controls, Volumen, Transferencia, Barcode, Notas, Navegación, Búsqueda de apps e Idle (reloj + clima). Pila de tarjetas con mini-tarjetas promovibles, swipe horizontal para ciclar píldoras y gestos de arrastre en seek/brillo. |
 | **Carga** | Anillo verde luminoso que empieza arriba-centro, barre a la derecha y se cierra al 100 %; la píldora de carga permanece mientras el móvil está enchufado y deja pasar música, notificaciones y HUD de volumen por encima. Avisos de **carga completa** y **batería baja**. |
 | **Notificaciones** | `NotificationListenerService` real: agrupación por app, texto largo, acciones directas, descarte real y **respuesta inline** con `RemoteInput` (`ReplyActivity`). Pulsos compactos solo con el remitente. Interruptores por tipo en Inicio. |
-| **Chats: WhatsApp, Telegram, Signal y Discord** | Mensajes de WhatsApp / Business, Telegram / X / Plus, **Signal** y **Discord** con identidad de color propia, remitente, vista previa y respuesta inline. **Llamadas VoIP** de voz y vídeo vía `Notification.CallStyle`: píldora con el **logo de la app**, tarjeta y acciones reales Responder / Rechazar / Colgar / Silenciar. Los mensajes vienen activados por defecto; las llamadas son opcionales por app, con interruptores propios en Inicio y sus propios tics. |
+| **Chats: WhatsApp, Telegram, Signal y Discord** | Mensajes de WhatsApp / Business, Telegram / X / Plus, **Signal** y **Discord** con identidad de color propia, remitente, vista previa y respuesta inline. **Llamadas VoIP** de voz y vídeo vía `Notification.CallStyle`: píldora con el **logo de la app**, tarjeta y acciones reales Responder / Rechazar / Colgar / Silenciar. Los mensajes se anuncian con la propia píldora compacta (sin alerta secundaria), las llamadas entrantes muestran el nombre del contacto en la píldora compacta y los mensajes vienen activados por defecto; las llamadas son opcionales por app, con interruptores propios en Inicio. |
 | **Llamadas telefónicas** | Píldora y tarjeta propias con `TelephonyCallback`; Responder, Rechazar, Colgar y Silenciar; convive con las llamadas VoIP. |
 | **Música, vídeo y volumen** | `MediaSessionManager`: título, artista, carátula real, play/pausa, anterior/siguiente y seek sobre el `MediaController`; `MediaSessionPolicy` reconoce también **vídeos** (YouTube, Flow…): sesiones en `BUFFERING` o sin metadatos, con tecla multimedia de respaldo si la app ignora el transporte. Volumen real del sistema con `AudioManager`, mute/unmute, sincronización con teclas físicas y **HUD** en el overlay. |
 | **Píldoras de mensaje: nombre o foto del contacto** | Elige **Contador / Nombre / Foto** para cada app de chat en el panel de la píldora. **Nombre** sustituye el contador del ala derecha por el nombre de quien escribe en el color de marca de la app; **Foto** usa la foto que trae la notificación (icono del remitente de `MessagingStyle` o icono grande) y, si falta, muestra su inicial. La cápsula crece de forma simétrica para mantener el hueco centrado, y el contador gana espacio extra para no cortarse. |
@@ -234,7 +234,7 @@ flowchart TB
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# Tests JVM (70 del núcleo + 168 de la app = 238)
+# Tests JVM (70 del núcleo + 171 de la app = 241)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # APK debug
@@ -300,7 +300,7 @@ python tools\perf_suite.py
 
 | Métrica | Resultado | Dónde |
 |---|---|---|
-| Tests unitarios | **238 en verde** (70 `island-core` + 168 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Tests unitarios | **241 en verde** (70 `island-core` + 171 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
 | Golden screenshots | **98** capturas de referencia Compose | `app/src/androidTest/assets/goldens/` |
 | Arranque en frío · Nothing A065 (Android 16) | **273,7 ms** con Baseline Profile vs 311,2 ms sin perfil (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animación con toques reales · Nothing A065 | 1 153 frames, **0,35 % janky**, 0 vsync perdidos, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
