@@ -10,6 +10,7 @@ import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.MusicItem
 import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
@@ -161,6 +162,7 @@ fun IslandItem.pillCustomKey(): String? = when (this) {
     is BarcodeItem -> pillCustomKey(IconSlot.Barcode, null)
     is NotesItem -> pillCustomKey(IconSlot.Notes, null)
     is NavigationItem -> pillCustomKey(IconSlot.Navigation, TickSlot.Navigation)
+    is NoticeItem -> null
     is AppSearchItem -> pillCustomKey(IconSlot.Search, null)
     is MusicItem, is QuickControlsItem -> null
 }
@@ -275,6 +277,21 @@ private val PHASE1_COMPACT_ONLY_TICKS = setOf(
 fun TickSlot?.isPhase1CompactOnly(): Boolean = this != null && this in PHASE1_COMPACT_ONLY_TICKS
 
 fun IconEditTarget.isPhase1CompactOnly(): Boolean = tickSlot.isPhase1CompactOnly()
+
+/**
+ * Phase 2 rows whose old secondary alert is now a compact transient [NoticeItem] (battery alerts,
+ * lock/unlock and system status pulses). Their tick is still shown inside the notice pill itself.
+ */
+private val PHASE2_NOTICE_TICKS = setOf(
+    TickSlot.FullCharge, TickSlot.LowBattery, TickSlot.LockPulse,
+    TickSlot.Wifi, TickSlot.Headphones, TickSlot.Bluetooth, TickSlot.Airplane, TickSlot.Dnd,
+    TickSlot.Location, TickSlot.Usb, TickSlot.Hotspot, TickSlot.Nfc, TickSlot.PowerSave,
+    TickSlot.Silent, TickSlot.Vibrate, TickSlot.MobileData,
+)
+
+fun TickSlot?.isNoticePill(): Boolean = this != null && this in PHASE2_NOTICE_TICKS
+
+fun IconEditTarget.isNoticePill(): Boolean = tickSlot.isNoticePill()
 
 /** Encodes every pill customization into one compact DataStore string. */
 fun encodePillCustomizations(map: Map<String, PillCustomization>): String =

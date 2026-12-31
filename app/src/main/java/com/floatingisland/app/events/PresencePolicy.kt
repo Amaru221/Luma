@@ -6,6 +6,7 @@ import com.floatingisland.core.model.FlashlightItem
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.MusicItem
 import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.RecordingItem
 import com.floatingisland.core.model.TailscaleItem
@@ -50,7 +51,7 @@ object PresencePolicy {
     }
 
     /** Pills that only appear briefly and then release the stage. */
-    fun isTransient(item: IslandItem): Boolean = item is NotificationItem || item is VolumeItem
+    fun isTransient(item: IslandItem): Boolean = item is NotificationItem || item is VolumeItem || item is NoticeItem
 
     /**
      * Milliseconds a pill may stay on stage before auto-releasing it, or null when it is persistent
@@ -59,6 +60,7 @@ object PresencePolicy {
     fun autoReleaseMs(item: IslandItem): Long? = when (item) {
         is NotificationItem -> NOTIFICATION_STAY_MS
         is VolumeItem -> VOLUME_HUD_MS
+        is NoticeItem -> item.alert.holdMs
         else -> null
     }
 

@@ -1645,3 +1645,23 @@ Wi‑Fi on, avión off).
   4 goldens de llamada actualizados (nombre/número en lugar de marca/etiqueta) y 98 goldens OK; **241 tests unitarios OK** (70 core + 171 app);
   debug y release (1 860 163 B) compilados; verificado en emulador con logcat: Discord muestra `Compact` directo sin `Alert` y la carga
   muestra `Compact(active=charging)` sin alerta.
+
+
+## Ronda 75 - Fase 2: píldoras transitorias para el resto de alertas
+
+- **Nuevo `NoticeItem`:** en `island-core`, `IslandKind.Notice(15)` y prioridad propia; reutiliza el payload `IslandAlert` (icono,
+  título opcional, acento, tick, estado/activo) y el render de alerta (`IslandAlertPillContent`/`IslandHoleAlertPillContent`) dentro de la
+  píldora compacta principal con y sin hueco. Ancho `noticeWidth`/`alertWidthWithHole`; no es expandible (gestos desactivados) y se muestra
+  en la ventana fullscreen passthrough para que los títulos quepan aunque superen la ventana Tight.
+- **Overlay real sin alertas secundarias:** `emitNotice(alert)` + `scheduleNoticeHide(holdMs)` sustituyen los `IslandIntent.Pulse` de
+  carga completa, batería baja, desenchufado, estados del sistema (Wi-Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB,
+  hotspot, NFC, ahorro, silencio, vibración, datos móviles), bloqueo/desbloqueo y avisos de error/feedback. Un nuevo aviso actualiza la
+  misma clave, relanza tick/animación de entrada y reinicia su auto-cierre. `IslandState.Alert`/`IslandIntent.Pulse` quedan solo para
+  Demo/Lab/goldens. El bypass de bloqueo/desbloqueo sobre la pantalla de bloqueo (`isEffectivelyHidden`) reconoce ahora `NoticeItem`.
+- **Panel:** `previewSpecFor` devuelve `NoticeItem` para las filas de fase 2 (batería, bloqueo, estados), por lo que su vista previa es la
+  píldora compacta real con la animación de entrada y sin «Aviso de ejemplo». Se añaden `NoticeCard` de respaldo, resumen en la pila y
+  `PresencePolicy` transient (`autoReleaseMs` = `holdMs`).
+- **Pruebas y verificación:** 4 goldens nuevos (`hole_notice_full_charge`, `hole_notice_low_battery`, `hole_notice_wifi_on`,
+  `notice_unplugged`) y **102 goldens OK**; test de filas fase 2 y anchuras; **242 tests unitarios OK** (70 core + 172 app); debug y
+  release (1 860 163 B) compilados; en emulador el logcat muestra `Compact(active=notice)` sin `Alert` para desenchufado y Wi-Fi off, con
+  captura revisada de la píldora «Unplugged» redondeada, icono + título + tic.

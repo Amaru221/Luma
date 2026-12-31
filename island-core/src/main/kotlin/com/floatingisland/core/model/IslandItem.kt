@@ -8,6 +8,11 @@ enum class IslandKind(val rank: Int) {
     Call(0),
     Navigation(10),
     /**
+     * Compact transient notices (battery, system status, feedback): appear briefly as the main pill,
+     * preempting charging/music/notifications but never calls or navigation.
+     */
+    Notice(15),
+    /**
      * Pinned connectivity control (Tailscale): ranks right below calls/navigation while the VPN is
      * connected. When disconnected its effective priority is Idle + 1 (see [priority]) so it never
      * covers the resting Idle pill.
@@ -406,4 +411,18 @@ enum class AlertIcon {
     PowerSave, PowerSaveOff,
     Silent, Vibrate,
     MobileData, MobileDataOff,
+}
+
+/**
+ * Phase 2 main-pill replacement for the old secondary alert pulse: a transient compact pill carrying
+ * the same [IslandAlert] payload (icon, optional title, accent, tick slot, status/active) and rendered
+ * with the existing alert pill glyphs/tick. One fixed key so consecutive notices update in place and
+ * replay their tick/entrance through [entranceNonce].
+ */
+data class NoticeItem(
+    override val key: String = "notice",
+    val alert: IslandAlert,
+    val entranceNonce: Long = 0L,
+) : IslandItem {
+    override val kind: IslandKind get() = IslandKind.Notice
 }

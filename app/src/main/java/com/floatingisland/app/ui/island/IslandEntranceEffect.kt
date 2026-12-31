@@ -27,6 +27,7 @@ import com.floatingisland.app.data.IconColorOption
 import com.floatingisland.core.model.CallItem
 import com.floatingisland.core.model.ChargingItem
 import com.floatingisland.core.model.IslandItem
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.motion.IslandDimens
 import kotlin.math.PI
@@ -90,6 +91,9 @@ internal fun IslandEntranceEffect(
             prev != null && prev.startsWith("expanded:") && trigger.startsWith("compact:") -> {
                 trigger.removePrefix("compact:").substringBeforeLast(':') == prev.removePrefix("expanded:")
             }
+            // Returning from a transient compact notice to the pill underneath is not a fresh entrance.
+            prev != null && prev.startsWith("compact:notice:") && trigger.startsWith("compact:") &&
+                !trigger.startsWith("compact:notice:") -> true
             else -> false
         }
         if (returningFromStage) {
@@ -125,6 +129,7 @@ internal fun itemEntranceAccent(item: IslandItem?, fallback: Color): Color = whe
     is NotificationItem -> Color(item.accent)
     is CallItem -> Color(item.origin.accent)
     is ChargingItem -> Color(0xFF5BE38F)
+    is NoticeItem -> Color(item.alert.accent)
     else -> fallback
 }
 

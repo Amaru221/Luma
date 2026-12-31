@@ -10,6 +10,7 @@ import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.MusicItem
 import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
@@ -65,6 +66,7 @@ object IslandDimens {
         is TransferItem -> 104f
         is NotesItem -> 92f
         is NavigationItem -> 100f
+        is NoticeItem -> noticeWidth(item.alert.title)
         is AppSearchItem -> 96f
         is IdleItem -> 90f
     }
@@ -81,6 +83,10 @@ object IslandDimens {
      */
     fun alertWidth(title: String): Float =
         if (title.isEmpty()) 104f else (64f + title.length * 6.9f + 14f).coerceIn(136f, 252f)
+
+    /** Width of a flat compact transient notice pill (slightly roomier than the old alert so titles fit). */
+    fun noticeWidth(title: String): Float =
+        if (title.isEmpty()) 104f else (alertWidth(title) + 18f).coerceAtMost(272f)
 
     /** Height of the expanded card. */
     fun expandedHeight(item: IslandItem): Float = when (item) {
@@ -99,6 +105,7 @@ object IslandDimens {
         is TransferItem -> 148f
         is NotesItem -> 212f
         is NavigationItem -> 152f
+        is NoticeItem -> 120f
         is AppSearchItem -> 176f
         is IdleItem -> 232f
     }
@@ -290,7 +297,11 @@ object IslandDimens {
      * so "10:05", "11:30" and "12:45" are shown in full instead of ellipsized.
      */
     fun compactWidthWithHole(item: IslandItem, holeWidthDp: Float): Float =
-        clampHoleWidth(holeWidthDp) + CAMERA_HOLE_EXTRA_WIDTH + 2f * holeWingExtraWidth(item)
+        if (item is NoticeItem) {
+            alertWidthWithHole(item.alert.title, holeWidthDp, PILL_WIDTH_MAX_DP)
+        } else {
+            clampHoleWidth(holeWidthDp) + CAMERA_HOLE_EXTRA_WIDTH + 2f * holeWingExtraWidth(item)
+        }
 
     /**
      * Width of an alert pulse pill around the hole. Both wings are symmetric about the hole: the icon sits

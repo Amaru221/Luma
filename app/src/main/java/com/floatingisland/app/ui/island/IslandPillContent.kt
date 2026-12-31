@@ -111,6 +111,7 @@ import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.MusicItem
 import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
@@ -140,6 +141,7 @@ fun IslandPillContent(item: IslandItem, modifier: Modifier = Modifier) {
         is TransferItem -> TransferPill(item, modifier)
         is NotesItem -> NotesPill(item, modifier)
         is NavigationItem -> NavigationPill(item, modifier)
+        is NoticeItem -> IslandAlertPillContent(alert = item.alert, modifier = modifier)
         is AppSearchItem -> AppSearchPill(item, modifier)
         is IdleItem -> IdlePill(item, modifier)
     }

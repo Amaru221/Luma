@@ -104,6 +104,7 @@ import com.floatingisland.app.data.TickGlyph
 import com.floatingisland.app.data.TickShape
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
+import com.floatingisland.app.data.isNoticePill
 import com.floatingisland.app.data.isPhase1CompactOnly
 import com.floatingisland.app.data.isSlotCustomized
 import com.floatingisland.app.data.isTickCustomized
@@ -166,6 +167,7 @@ import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.RecordingItem
@@ -281,6 +283,11 @@ internal fun previewSpecFor(target: IconEditTarget): PillPreviewSpec {
     val slot = target.slot
     val alert = tick?.let(::previewAlertForTick) ?: slot?.let(::previewAlertForSlot)
     val item = tick?.let(::previewItemForTick) ?: slot?.let(::previewItemForSlot)
+    // Phase 2: battery alerts, lock/unlock and system status pulses are compact NoticeItem pills now,
+    // so their preview is a real compact pill (with the entrance flourish) instead of a sample alert.
+    if (alert != null && (tick.isNoticePill() || (tick == null && item == null))) {
+        return PillPreviewSpec(item = NoticeItem(alert = alert), alert = null)
+    }
     return PillPreviewSpec(
         item = item ?: if (alert == null) IdleItem(time = "10:05", batteryPercent = 82) else null,
         alert = alert ?: tick?.let(::previewAlertForTick),

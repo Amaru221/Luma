@@ -129,6 +129,7 @@ import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.MusicItem
 import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
@@ -181,8 +182,46 @@ fun IslandCardContent(
             is BarcodeItem -> BarcodeCard(item, modifier)
             is NotesItem -> NotesCard(item, callbacks, modifier)
             is NavigationItem -> NavigationCard(item, callbacks, modifier)
+            is NoticeItem -> NoticeCard(item, modifier)
             is AppSearchItem -> AppSearchCard(item, callbacks, modifier)
             is IdleItem -> IdleCard(item, callbacks, modifier)
+        }
+    }
+}
+
+/** Fallback card for compact transient notices (notices are non-expandable in the overlay). */
+@Composable
+private fun NoticeCard(item: NoticeItem, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
+    val alert = item.alert
+    val accent = Color(alert.accent)
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(
+                    Brush.linearGradient(
+                        listOf(accent.copy(alpha = 0.42f * glassBgAlpha), Color(0xFF0A0E1A).copy(alpha = glassBgAlpha)),
+                    )
+                )
+            }
+            .padding(start = 20.dp, end = 20.dp, top = 18.dp + LocalCardTopInset.current, bottom = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AlertGlyph(alert = alert, size = 30.dp)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = alert.title,
+                    style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = if (alert.status) "Estado" else "Aviso",
+                    style = TextStyle(color = Color.White.copy(alpha = 0.68f), fontSize = 12.sp),
+                )
+            }
         }
     }
 }

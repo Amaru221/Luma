@@ -12,6 +12,7 @@ import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.MusicItem
 import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
@@ -135,6 +136,7 @@ class IslandCoordinator(private val scope: CoroutineScope) {
         is BarcodeItem -> 0L
         is NotesItem -> 0L
         is NavigationItem -> 0L
+        is NoticeItem -> 0L
         is AppSearchItem -> 5_000L
         is IdleItem -> 0L
     }

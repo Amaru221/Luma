@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
@@ -71,6 +72,7 @@ import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.MusicItem
 import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
@@ -87,6 +89,12 @@ private data class StackSummary(val icon: ImageVector, val accent: Color, val ti
 
 @Composable
 private fun stackSummary(item: IslandItem): StackSummary = when (item) {
+    is NoticeItem -> StackSummary(
+        Icons.Rounded.Info,
+        Color(item.alert.accent),
+        item.alert.title.ifBlank { "Estado" },
+        "Aviso",
+    )
     is TailscaleItem -> StackSummary(
         if (item.connected) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
         if (item.connected) Color(0xFF5BE38F) else Color(0xFF9AA0A6),

@@ -93,6 +93,7 @@ import com.floatingisland.core.model.priority
 import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.MusicItem
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.RecordingItem
@@ -190,6 +191,8 @@ class IslandOverlaySession(
     private var lastVisualState: String? = null
     /** Countdown jobs of transient notifications (they release the stage after PresencePolicy.NOTIFICATION_STAY_MS). */
     private val notificationHideJobs = HashMap<String, Job>()
+    /** Auto-release job of the current compact transient notice (battery, status, feedback). */
+    private var noticeHideJob: Job? = null
     /**
      * Monotonic serial for the compact-pill entrance flourish. Bumped on every new message, incoming call
      * and charger connection so the main pill replays its per-pill entrance animation without needing the
@@ -252,7 +255,7 @@ class IslandOverlaySession(
         }
     }
 
-    /** Monotonic serial so every lock / unlock pulse is a fresh alert (timer + animations replay). */
+    /** Monotonic serial so every lock / unlock pulse is a fresh notice (timer + animations replay). */
     private var lockPulseSerial = 0L
     /** Emits each lock/unlock transition once (SCREEN_OFF/SCREEN_ON, keyguard callback, USER_PRESENT). */
     private val lockPulseGate = LockPulseGate()
@@ -317,17 +320,16 @@ class IslandOverlaySession(
      */
     private fun pulseLock(locked: Boolean) {
         Log.i(TAG, "pulseLock locked=$locked")
-        coordinator.send(
-            IslandIntent.Pulse(
-                IslandAlert(
-                    title = "",
-                    icon = if (locked) AlertIcon.Lock else AlertIcon.Unlock,
-                    accent = if (locked) 0xFF9AD7FF else 0xFFA9E8C6,
-                    holdMs = 1_600L,
-                    status = true,
-                    active = true,
-                    serial = ++lockPulseSerial,
-                )
+        // Phase 2: lock/unlock is a compact transient notice pill (no secondary alert state).
+        lockPulseSerial++
+        emitNotice(
+            IslandAlert(
+                title = "",
+                icon = if (locked) AlertIcon.Lock else AlertIcon.Unlock,
+                accent = if (locked) 0xFF9AD7FF else 0xFFA9E8C6,
+                holdMs = 1_600L,
+                status = true,
+                active = true,
             )
         )
     }
@@ -366,18 +368,42 @@ class IslandOverlaySession(
             SystemStatus.Vibrate -> Triple(AlertIcon.Vibrate, AlertIcon.Vibrate, 0xFF7FE3F0)
             SystemStatus.MobileData -> Triple(AlertIcon.MobileData, AlertIcon.MobileDataOff, 0xFF8FC7FF)
         }
-        coordinator.send(
-            IslandIntent.Pulse(
-                IslandAlert(
-                    title = "",
-                    icon = if (on) iconOn else iconOff,
-                    accent = if (on) accentOn else STATUS_OFF_ACCENT,
-                    holdMs = 1_500L,
-                    status = true,
-                    active = on,
-                )
+        emitNotice(
+            IslandAlert(
+                title = "",
+                icon = if (on) iconOn else iconOff,
+                accent = if (on) accentOn else STATUS_OFF_ACCENT,
+                holdMs = 1_500L,
+                status = true,
+                active = on,
             )
         )
+    }
+
+    /**
+     * Phase 2: compact transient notice pill replacing the old secondary alert pulse. It takes the front
+     * over charging/music/notifications (never over calls or navigation), is visible but not expandable,
+     * and auto-releases after [IslandAlert.holdMs]. A new notice updates the same key in place and replays
+     * its tick/entrance through the serial.
+     */
+    private fun emitNotice(alert: IslandAlert) {
+        val nonce = ++announceSerial
+        val item = NoticeItem(
+            alert = alert.copy(serial = nonce),
+            entranceNonce = nonce,
+        )
+        showLive(item)
+        scheduleNoticeHide(item)
+    }
+
+    private fun scheduleNoticeHide(item: NoticeItem) {
+        noticeHideJob?.cancel()
+        noticeHideJob = scope.launch {
+            delay(item.alert.holdMs.coerceAtLeast(600L))
+            if (stateHasKey(coordinator.state.value, item.key)) {
+                coordinator.send(IslandIntent.Remove(item.key))
+            }
+        }
     }
 
     private val callbacks = IslandCallbacks(
@@ -393,15 +419,13 @@ class IslandOverlaySession(
         onBrightness = { fraction -> graph.setTorchBrightness(fraction) },
         onPowerToggle = {
             if (!graph.toggleTorch()) {
-                coordinator.send(
-                    IslandIntent.Pulse(IslandAlert("Linterna no disponible", AlertIcon.Info, 0xFF9AD7FF, 1_800L))
-                )
+                emitNotice(IslandAlert("Linterna no disponible", AlertIcon.Info, 0xFF9AD7FF, 1_800L))
             }
         },
         onQuickAction = { id -> QuickActions.handle(context, graph, id) },
         onAppLaunch = { id ->
             if (!QuickActions.launchShortcut(context, id)) {
-                coordinator.send(IslandIntent.Pulse(IslandAlert("App no encontrada", AlertIcon.Info, 0xFF9AD7FF, 1_500L)))
+                emitNotice(IslandAlert("App no encontrada", AlertIcon.Info, 0xFF9AD7FF, 1_500L))
             }
         },
         onToggleRecording = { updateActive<RecordingItem> { it.copy(isPaused = !it.isPaused) } },
@@ -447,21 +471,19 @@ class IslandOverlaySession(
         },
         onOpenWeather = {
             if (!graph.openWeatherApp()) {
-                coordinator.send(
-                    IslandIntent.Pulse(IslandAlert("No hay app del tiempo", AlertIcon.Info, 0xFF9AD7FF, 1_800L))
-                )
+                emitNotice(IslandAlert("No hay app del tiempo", AlertIcon.Info, 0xFF9AD7FF, 1_800L))
             }
         },
         onCallAnswer = {
             val active = coordinator.state.value.displayItem as? CallItem
             if (!graph.answerCall(active?.key ?: "call")) {
-                coordinator.send(IslandIntent.Pulse(IslandAlert("No se pudo responder", AlertIcon.Info, 0xFFFF8E86, 1_800L)))
+                emitNotice(IslandAlert("No se pudo responder", AlertIcon.Info, 0xFFFF8E86, 1_800L))
             }
         },
         onCallHangUp = {
             val active = coordinator.state.value.displayItem as? CallItem
             if (!graph.endCall(active?.key ?: "call")) {
-                coordinator.send(IslandIntent.Pulse(IslandAlert("No se pudo colgar", AlertIcon.Info, 0xFFFF8E86, 1_800L)))
+                emitNotice(IslandAlert("No se pudo colgar", AlertIcon.Info, 0xFFFF8E86, 1_800L))
             }
         },
         onCallMuteToggle = {
@@ -472,12 +494,12 @@ class IslandOverlaySession(
             val connected = graph.tailscale.value.connected
             val ok = if (connected) graph.disconnectTailscale() else graph.connectTailscale()
             if (!ok) {
-                coordinator.send(IslandIntent.Pulse(IslandAlert("Tailscale no disponible", AlertIcon.Info, 0xFF9AD7FF, 1_800L)))
+                emitNotice(IslandAlert("Tailscale no disponible", AlertIcon.Info, 0xFF9AD7FF, 1_800L))
             }
         },
         onTailscaleOpen = {
             if (!graph.openTailscale()) {
-                coordinator.send(IslandIntent.Pulse(IslandAlert("Tailscale no encontrada", AlertIcon.Info, 0xFF9AD7FF, 1_800L)))
+                emitNotice(IslandAlert("Tailscale no encontrada", AlertIcon.Info, 0xFF9AD7FF, 1_800L))
             }
         },
         onDismissCard = {
@@ -488,9 +510,7 @@ class IslandOverlaySession(
         onLongPress = {
             val active = coordinator.state.value.displayItem
             if (active is IdleItem) {
-                coordinator.send(
-                    IslandIntent.Pulse(IslandAlert("Luma · sobre apps", AlertIcon.Check, 0xFFA9E8C6, 2_000L))
-                )
+                emitNotice(IslandAlert("Luma · sobre apps", AlertIcon.Check, 0xFFA9E8C6, 2_000L))
             }
         },
     )
@@ -668,7 +688,8 @@ class IslandOverlaySession(
                         )
                 } else if (wasHiding && hiddenBySystemUiFromVisible) {
                     hiddenBySystemUiFromVisible = false
-                    if (!isEffectivelyHidden() && coordinator.state.value is IslandState.Compact) {
+                    val st = coordinator.state.value
+                    if (!isEffectivelyHidden() && st is IslandState.Compact && st.active !is NoticeItem) {
                         triggerShadeReveal()
                     }
                 }
@@ -1046,14 +1067,12 @@ class IslandOverlaySession(
             }
 
             is IslandEvent.ReplyFinished -> {
-                coordinator.send(
-                    IslandIntent.Pulse(
-                        IslandAlert(
-                            title = if (event.success) "Respuesta enviada" else "Error al responder",
-                            icon = if (event.success) AlertIcon.Check else AlertIcon.Info,
-                            accent = if (event.success) 0xFFA9E8C6 else 0xFFFF8E86,
-                            holdMs = 1_800L,
-                        )
+                emitNotice(
+                    IslandAlert(
+                        title = if (event.success) "Respuesta enviada" else "Error al responder",
+                        icon = if (event.success) AlertIcon.Check else AlertIcon.Info,
+                        accent = if (event.success) 0xFFA9E8C6 else 0xFFFF8E86,
+                        holdMs = 1_800L,
                     )
                 )
             }
@@ -1163,7 +1182,14 @@ class IslandOverlaySession(
         // Lock / unlock pulses are allowed on stage even while the system UI reports "hide": the
         // "Unlocked" pulse fires the instant the keyguard is dismissed, before the accessibility window
         // list refreshes (keyguard window still listed → would look like an open shade and be detached).
-        val lockPulse = SystemUiRules.isLockPulse((coordinator.state.value as? IslandState.Alert)?.alert) ||
+        val currentState = coordinator.state.value
+        val currentAlert = when (currentState) {
+            is IslandState.Alert -> currentState.alert
+            is IslandState.Compact -> (currentState.active as? NoticeItem)?.alert
+            is IslandState.Expanded -> (currentState.active as? NoticeItem)?.alert
+            else -> null
+        }
+        val lockPulse = SystemUiRules.isLockPulse(currentAlert) ||
             SystemClock.uptimeMillis() < unlockBypassUntil
         return appInForeground || OverlayState.replySurface.value || isSuspended() ||
             (OverlayState.systemUi.value.hideIsland && !lockPulse)
@@ -1218,6 +1244,7 @@ class IslandOverlaySession(
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
                 val state by coordinator.state.collectAsState()
+                val currentState: IslandState = state
                 val settings by appGraph.settings.collectAsState()
                 val config = overlayConfig.value
                 val palette = com.floatingisland.app.ui.theme.islandPaletteFor(settings)
@@ -1228,7 +1255,7 @@ class IslandOverlaySession(
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         IslandStage(
-                            state = state,
+                            state = currentState,
                             controller = controller,
                             screenWidthDp = config.screenWidthDp,
                             onIntent = { intent ->
@@ -1275,9 +1302,14 @@ class IslandOverlaySession(
                             interactive = true,
                             callbacks = callbacks,
                             hapticsEnabled = settings.hapticsEnabled,
-                            // Single motion driver: fullscreen stage for card/alert/morph, compact stage only
-                            // for the steady compact pill (no duplicated animations on the shared controller).
-                            drivesMotion = if (compactStage) state is IslandState.Compact else state !is IslandState.Compact,
+                            // Single motion driver: fullscreen stage for card/alert/morph/notice (notice pills
+                            // can be wider than the tight compact window), compact stage only for the steady
+                            // compact pill (no duplicated animations on the shared controller).
+                            drivesMotion = if (compactStage) {
+                                currentState is IslandState.Compact && currentState.active !is NoticeItem
+                            } else {
+                                currentState !is IslandState.Compact || currentState.active is NoticeItem
+                            },
                             // Shade-close unfold: generation observed by the stage; claimed once so the
                             // window that composes for the reveal animates and later windows do not replay it.
                             revealGeneration = shadeRevealGeneration.intValue,
@@ -1599,20 +1631,21 @@ class IslandOverlaySession(
         syncCompactTouchability(keyguardLocked)
         // z-order: the compact window is attached first (below) and the main fullscreen window after (above).
         ensureCompactAttached()
-        if (state is IslandState.Compact) {
+        val noticeCompact = state is IslandState.Compact && state.active is NoticeItem
+        if (state is IslandState.Compact && !noticeCompact) {
             // Seamless hand-off: the main window (above) still draws the collapsed pill. The compact window
             // below is revealed with the same pill and the main window is only hidden once the compact view
             // has actually drawn its frame -> no gap, no blink, no flicker.
             revealCompactThenHideMain()
         } else {
             cancelCompactReveal()
-            // Expanded card: fullscreen touchable (outside taps collapse the card). Alert pulses and exit
-            // morphs: visible but touch-through, so the app below keeps receiving every touch (typing in a
-            // chat is never interrupted when a notification popup / alert pulse shows up).
+            // Expanded card: fullscreen touchable (outside taps collapse the card). Compact NoticeItem and
+            // exit morphs: visible but touch-through, so the app below keeps receiving every touch (a
+            // notice pill is informational and never intercepts taps).
             val mode = if (state is IslandState.Expanded && !keyguardLocked) MainMode.Touchable else MainMode.Passthrough
             showMainWindow(mode)
             // Keep the compact window attached (its composition stays alive) but invisible: the main window
-            // above covers the whole screen while expanded / alert / morphing.
+            // above covers the whole screen while expanded / notice / morphing.
             compactView?.let { if (it.visibility != View.INVISIBLE) it.visibility = View.INVISIBLE }
         }
     }
@@ -1943,9 +1976,7 @@ class IslandOverlaySession(
             wasCharging -> {
                 coordinator.send(IslandIntent.Remove(charging.key))
                 if (settings.pillChargingEnabled) {
-                    coordinator.send(
-                        IslandIntent.Pulse(IslandAlert("Desenchufado", AlertIcon.Info, 0xFF9AD7FF, 1_900L))
-                    )
+                    emitNotice(IslandAlert("Desenchufado", AlertIcon.Info, 0xFF9AD7FF, 1_900L))
                 }
                 updateIdleClock()
                 if (batteryAlert != null) {
@@ -1972,11 +2003,11 @@ class IslandOverlaySession(
 
     private fun emitBatteryAlert(alert: BatteryAlert?, percent: Int) {
         when (alert) {
-            BatteryAlert.Full -> coordinator.send(
-                IslandIntent.Pulse(IslandAlert("Carga completa", AlertIcon.Check, 0xFFA9E8C6, 2_800L, tickSlot = TickSlot.FullCharge))
+            BatteryAlert.Full -> emitNotice(
+                IslandAlert("Carga completa", AlertIcon.Check, 0xFFA9E8C6, 2_800L, tickSlot = TickSlot.FullCharge)
             )
-            BatteryAlert.Low -> coordinator.send(
-                IslandIntent.Pulse(IslandAlert("Batería baja · $percent%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L, tickSlot = TickSlot.LowBattery))
+            BatteryAlert.Low -> emitNotice(
+                IslandAlert("Batería baja · $percent%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L, tickSlot = TickSlot.LowBattery)
             )
             null -> Unit
         }

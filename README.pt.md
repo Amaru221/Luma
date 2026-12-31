@@ -9,8 +9,8 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="241 testes unitários" src="https://img.shields.io/badge/tests-241%20passando-2EA043?style=flat-square">
-    <img alt="98 goldens" src="https://img.shields.io/badge/goldens-98-2EA043?style=flat-square">
+    <img alt="242 testes unitários" src="https://img.shields.io/badge/tests-242%20passando-2EA043?style=flat-square">
+    <img alt="102 goldens" src="https://img.shields.io/badge/goldens-102-2EA043?style=flat-square">
     <img alt="APK release 1,9 MB" src="https://img.shields.io/badge/APK%20release-1%2C9%20MB-7C5CFF?style=flat-square">
     <img alt="Consumo ≈ 0,10 %/h" src="https://img.shields.io/badge/consumo-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
   </p>
@@ -234,7 +234,7 @@ flowchart TB
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# Testes JVM (70 do núcleo + 171 do app = 241)
+# Testes JVM (70 do núcleo + 172 do app = 242)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # APK debug
@@ -277,7 +277,7 @@ A aba **Live** permite publicar notificações de teste (resposta inline, WhatsA
 ### Testes, goldens e desempenho
 
 ```powershell
-# Verificar os 98 goldens em emulador/dispositivo
+# Verificar os 102 goldens em emulador/dispositivo
 $env:ANDROID_SERIAL = "emulator-5554"
 .\gradlew.bat :app:connectedDebugAndroidTest
 
@@ -300,8 +300,8 @@ python tools\perf_suite.py
 
 | Métrica | Resultado | Onde |
 |---|---|---|
-| Testes unitários | **241 passando** (70 `island-core` + 171 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
-| Golden screenshots | **98** capturas de referência Compose | `app/src/androidTest/assets/goldens/` |
+| Testes unitários | **242 passando** (70 `island-core` + 172 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Golden screenshots | **102** capturas de referência Compose | `app/src/androidTest/assets/goldens/` |
 | Inicialização a frio · Nothing A065 (Android 16) | **273,7 ms** com Baseline Profile vs 311,2 ms sem (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animação com toques reais · Nothing A065 | 1 153 quadros, **0,35 % janky**, 0 vsync perdidos, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Inicialização e quadros · emulador API 34 (sem GPU) | 1 354 ms de inicialização; linha de base comparável entre rodadas | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |

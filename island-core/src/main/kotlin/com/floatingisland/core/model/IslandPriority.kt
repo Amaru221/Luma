@@ -17,6 +17,7 @@ fun IslandItem.priority(): Int = when (this) {
     is BarcodeItem -> IslandKind.Barcode.rank
     is TransferItem -> if (paused || isComplete) IslandKind.Transfer.rank + 1 else IslandKind.Transfer.rank
     is NavigationItem -> IslandKind.Navigation.rank
+    is NoticeItem -> IslandKind.Notice.rank
     is NotesItem -> IslandKind.Notes.rank
     is AppSearchItem -> IslandKind.AppSearch.rank
     is NotificationItem -> IslandKind.Notification.rank

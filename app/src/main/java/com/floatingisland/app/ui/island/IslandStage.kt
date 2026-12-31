@@ -79,6 +79,7 @@ import com.floatingisland.core.model.ChargingItem
 import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.IslandItem
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.motion.IslandDimens
 import com.floatingisland.core.motion.IslandMotionTokens
@@ -267,6 +268,7 @@ fun IslandStage(
                 is NotificationItem -> item.entranceNonce
                 is CallItem -> item.entranceNonce
                 is ChargingItem -> item.entranceNonce
+                is NoticeItem -> item.entranceNonce
                 else -> 0L
             }
             if (nonce > 0L) "compact:${item.key}:$nonce" else null
@@ -276,7 +278,10 @@ fun IslandStage(
     val effectPillKey: String? = when (val s = state) {
         is IslandState.Alert -> alertPillCustomKey(s.alert, settings)
         is IslandState.Expanded -> s.active.pillCustomKey()
-        is IslandState.Compact -> s.active.pillCustomKey()
+        is IslandState.Compact -> when (val item = s.active) {
+            is NoticeItem -> alertPillCustomKey(item.alert, settings)
+            else -> item.pillCustomKey()
+        }
         else -> null
     }
     val effect: com.floatingisland.app.data.EntranceEffect = settings.resolvedEntranceEffect(effectPillKey)
@@ -426,7 +431,9 @@ fun IslandStage(
                     is IslandState.Expanded -> "card"
                     else -> "none"
                 }
-                val gesturesEnabled = interactive && !scrubbing && mode != "none"
+                // Transient notices inherit the old alert behaviour: visible, but not touchable/expandable.
+                val noticeOnly = pillItem is NoticeItem && alert == null
+                val gesturesEnabled = interactive && !scrubbing && mode != "none" && !noticeOnly
 
                 Box(
                     modifier = Modifier
@@ -617,7 +624,12 @@ fun IslandStage(
                                     }
                                 }
                             } else {
-                                PillCustomizationProvider(key = pillItem.pillCustomKey()) {
+                                val pillKey = if (pillItem is NoticeItem) {
+                                    alertPillCustomKey(pillItem.alert, settings)
+                                } else {
+                                    pillItem.pillCustomKey()
+                                }
+                                PillCustomizationProvider(key = pillKey) {
                                     if (holeEnabled) {
                                         IslandHolePillContent(item = pillItem, holeWidthDp = holeWidthDp)
                                     } else {

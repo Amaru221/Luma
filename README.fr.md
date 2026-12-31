@@ -9,8 +9,8 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="241 tests unitaires" src="https://img.shields.io/badge/tests-241%20r%C3%A9ussis-2EA043?style=flat-square">
-    <img alt="98 goldens" src="https://img.shields.io/badge/goldens-98-2EA043?style=flat-square">
+    <img alt="242 tests unitaires" src="https://img.shields.io/badge/tests-242%20r%C3%A9ussis-2EA043?style=flat-square">
+    <img alt="102 goldens" src="https://img.shields.io/badge/goldens-102-2EA043?style=flat-square">
     <img alt="APK release 1,9 Mo" src="https://img.shields.io/badge/APK%20release-1%2C9%20Mo-7C5CFF?style=flat-square">
     <img alt="Consommation ≈ 0,10 %/h" src="https://img.shields.io/badge/consommation-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
   </p>
@@ -234,7 +234,7 @@ flowchart TB
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# Tests JVM (70 du cœur + 171 de l'app = 241)
+# Tests JVM (70 du cœur + 172 de l'app = 242)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # APK debug
@@ -277,7 +277,7 @@ L'onglet **Live** permet de publier des notifications de test (réponse inline, 
 ### Tests, goldens et performance
 
 ```powershell
-# Vérifier les 98 goldens sur émulateur/appareil
+# Vérifier les 102 goldens sur émulateur/appareil
 $env:ANDROID_SERIAL = "emulator-5554"
 .\gradlew.bat :app:connectedDebugAndroidTest
 
@@ -300,8 +300,8 @@ python tools\perf_suite.py
 
 | Métrique | Résultat | Où |
 |---|---|---|
-| Tests unitaires | **241 réussis** (70 `island-core` + 171 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
-| Golden screenshots | **98** captures de référence Compose | `app/src/androidTest/assets/goldens/` |
+| Tests unitaires | **242 réussis** (70 `island-core` + 172 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Golden screenshots | **102** captures de référence Compose | `app/src/androidTest/assets/goldens/` |
 | Démarrage à froid · Nothing A065 (Android 16) | **273,7 ms** avec Baseline Profile vs 311,2 ms sans (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animation avec touchers réels · Nothing A065 | 1 153 images, **0,35 % janky**, 0 vsync manqué, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Démarrage et images · émulateur API 34 (sans GPU) | 1 354 ms de démarrage ; référence comparable entre tours | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |

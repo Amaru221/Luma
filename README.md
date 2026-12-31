@@ -9,8 +9,8 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="241 unit tests" src="https://img.shields.io/badge/tests-241%20passing-2EA043?style=flat-square">
-    <img alt="98 goldens" src="https://img.shields.io/badge/goldens-98-2EA043?style=flat-square">
+    <img alt="242 unit tests" src="https://img.shields.io/badge/tests-242%20passing-2EA043?style=flat-square">
+    <img alt="102 goldens" src="https://img.shields.io/badge/goldens-102-2EA043?style=flat-square">
     <img alt="Release APK 1.9 MB" src="https://img.shields.io/badge/release%20APK-1.9%20MB-7C5CFF?style=flat-square">
     <img alt="Consumption ≈ 0.10 %/h" src="https://img.shields.io/badge/consumption-≈%200.10%20%25%2Fh-7C5CFF?style=flat-square">
   </p>
@@ -234,7 +234,7 @@ flowchart TB
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# JVM tests (70 core + 171 app = 241)
+# JVM tests (70 core + 172 app = 242)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # Debug APK
@@ -277,7 +277,7 @@ The **Live** tab lets you post test notifications (inline reply, WhatsApp, Teleg
 ### Tests, goldens and performance
 
 ```powershell
-# Verify the 98 goldens on an emulator/device
+# Verify the 102 goldens on an emulator/device
 $env:ANDROID_SERIAL = "emulator-5554"
 .\gradlew.bat :app:connectedDebugAndroidTest
 
@@ -300,8 +300,8 @@ python tools\perf_suite.py
 
 | Metric | Result | Where |
 |---|---|---|
-| Unit tests | **241 passing** (70 `island-core` + 171 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
-| Golden screenshots | **98** Compose reference captures | `app/src/androidTest/assets/goldens/` |
+| Unit tests | **242 passing** (70 `island-core` + 172 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Golden screenshots | **102** Compose reference captures | `app/src/androidTest/assets/goldens/` |
 | Cold start · Nothing A065 (Android 16) | **273.7 ms** with Baseline Profile vs 311.2 ms without (**−12.1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animation with real touches · Nothing A065 | 1,153 frames, **0.35 % janky**, 0 missed vsyncs, **89.8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Startup and frames · API 34 emulator (no GPU) | 1,354 ms startup; comparable baseline across rounds | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |

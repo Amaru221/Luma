@@ -1,6 +1,7 @@
 package com.floatingisland.app.data
 
 import androidx.compose.ui.graphics.Color
+import com.floatingisland.app.events.PresencePolicy
 import com.floatingisland.app.ui.island.entranceEffectColors
 import com.floatingisland.app.ui.island.itemEntranceAccent
 import com.floatingisland.app.ui.island.isMessageBrandOptionId
@@ -18,6 +19,7 @@ import com.floatingisland.core.model.ChatBrand
 import com.floatingisland.core.model.FlashlightItem
 import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.IslandAlert
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.TailscaleItem
 import com.floatingisland.core.model.TickSlot
@@ -313,8 +315,16 @@ class PillCustomizationTest {
         }
         TickSlot.entries.forEach { tick ->
             val spec = previewSpecFor(IconEditTarget(tickSlot = tick))
-            assertNotNull("$tick needs a sample alert", spec.alert)
-            assertEquals("$tick must preview its own tick", tick, spec.alert?.tickSlot)
+            if (tick.isNoticePill()) {
+                // Phase 2: battery/status/lock rows are compact NoticeItem pills (no sample alert box).
+                val notice = spec.item as? NoticeItem
+                assertNotNull("$tick must preview its own compact notice pill", notice)
+                assertNull(spec.alert)
+                assertEquals("$tick must preview its own tick", tick, notice?.alert?.tickSlot)
+            } else {
+                assertNotNull("$tick needs a sample alert", spec.alert)
+                assertEquals("$tick must preview its own tick", tick, spec.alert?.tickSlot)
+            }
         }
         // Rows with both an item and a tick preview the real compact pill and expose its alert.
         val wa = previewSpecFor(IconEditTarget(slot = IconSlot.Message, tickSlot = TickSlot.WhatsAppMessages))
@@ -446,6 +456,38 @@ class PillCustomizationTest {
         // Names longer than 10 characters are capped so the capsule never runs away.
         assertEquals(IslandDimens.compactWidth(cappedName), IslandDimens.compactWidth(longName))
         assertEquals(IslandDimens.holeWingExtraWidth(cappedName), IslandDimens.holeWingExtraWidth(longName))
+    }
+
+    @Test
+    fun `phase 2 battery, lock and status rows preview as compact notice pills`() {
+        val noticeTicks = listOf(
+            TickSlot.FullCharge, TickSlot.LowBattery, TickSlot.LockPulse,
+            TickSlot.Wifi, TickSlot.Headphones, TickSlot.Bluetooth, TickSlot.Airplane, TickSlot.Dnd,
+            TickSlot.Location, TickSlot.Usb, TickSlot.Hotspot, TickSlot.Nfc, TickSlot.PowerSave,
+            TickSlot.Silent, TickSlot.Vibrate, TickSlot.MobileData,
+        )
+        noticeTicks.forEach { assertTrue("$it must be a notice pill", it.isNoticePill()) }
+        listOf(
+            TickSlot.Charging, TickSlot.WhatsAppMessages, TickSlot.SignalCalls, TickSlot.Notifications,
+            TickSlot.Browser, TickSlot.Navigation, TickSlot.Volume, TickSlot.Timer, null,
+        ).forEach { assertFalse("$it is not a notice pill", it.isNoticePill()) }
+
+        val full = previewSpecFor(IconEditTarget(tickSlot = TickSlot.FullCharge))
+        val notice = full.item as NoticeItem
+        assertNull(full.alert)
+        assertEquals(AlertIcon.Check, notice.alert.icon)
+        assertEquals(TickSlot.FullCharge, notice.alert.tickSlot)
+        assertEquals(IslandDimens.noticeWidth(notice.alert.title), IslandDimens.compactWidth(notice))
+        assertEquals(
+            IslandDimens.alertWidthWithHole(notice.alert.title, 22f, IslandDimens.PILL_WIDTH_MAX_DP),
+            IslandDimens.compactWidthWithHole(notice, 22f),
+        )
+        val lock = previewSpecFor(IconEditTarget(slot = IconSlot.LockPulse, tickSlot = TickSlot.LockPulse)).item as NoticeItem
+        assertEquals(AlertIcon.Lock, lock.alert.icon)
+        assertTrue(lock.alert.status)
+        val noticeItem = NoticeItem(alert = IslandAlert("Batería baja · 15%", AlertIcon.BatteryLow, 0xFFFF7A72, holdMs = 1_234L, tickSlot = TickSlot.LowBattery), entranceNonce = 7L)
+        assertTrue(PresencePolicy.isTransient(noticeItem))
+        assertEquals(1_234L, PresencePolicy.autoReleaseMs(noticeItem))
     }
 
     @Test

@@ -76,6 +76,7 @@ import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.MusicItem
 import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
@@ -555,6 +556,23 @@ class GoldenScreenshotTest {
         // Text alerts now also carry the animated tick on their right side.
         holeAlert("hole_alert_text_charger", chargerAlert),
         alertPill("alert_text_charger", chargerAlert),
+        // Phase 2: battery, lock and system status alerts as compact NoticeItem main pills.
+        holePill(
+            "hole_notice_full_charge",
+            NoticeItem(alert = IslandAlert("Carga completa", AlertIcon.Check, 0xFFA9E8C6, 2_800L, tickSlot = TickSlot.FullCharge)),
+        ),
+        holePill(
+            "hole_notice_low_battery",
+            NoticeItem(alert = IslandAlert("Batería baja · 15%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L, tickSlot = TickSlot.LowBattery)),
+        ),
+        holePill(
+            "hole_notice_wifi_on",
+            NoticeItem(alert = IslandAlert("", AlertIcon.Wifi, 0xFF7FE3F0, status = true, active = true)),
+        ),
+        pill(
+            "notice_unplugged",
+            NoticeItem(alert = IslandAlert("Desenchufado", AlertIcon.Info, 0xFF9AD7FF, 1_900L)),
+        ),
         alertPill("alert_status_wifi_on", statusAlert(AlertIcon.Wifi, 0xFF7FE3F0)),
         // R35 icon customization: custom tick glyph / chip shape / colour and per-slot glyph + colour overrides.
         alertPill(

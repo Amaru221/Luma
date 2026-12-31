@@ -78,6 +78,7 @@ import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.MusicItem
 import com.floatingisland.core.model.NavigationItem
+import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
@@ -97,6 +98,12 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun IslandHolePillContent(item: IslandItem, holeWidthDp: Float, modifier: Modifier = Modifier) {
+    if (item is NoticeItem) {
+        // Compact transient notices reuse the symmetric alert layout (icon on the left wing, optional
+        // title + animated tick on the right wing) as the main pill around the camera hole.
+        IslandHoleAlertPillContent(alert = item.alert, holeWidthDp = holeWidthDp, modifier = modifier)
+        return
+    }
     val hole = IslandDimens.clampHoleWidth(holeWidthDp)
     Row(
         modifier = modifier
@@ -204,6 +211,8 @@ fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier:
 @Composable
 private fun HoleLeftWing(item: IslandItem) {
     when (item) {
+        // NoticeItem is rendered by IslandHoleAlertPillContent before reaching the wings.
+        is NoticeItem -> Unit
         is CallItem -> SlotIconBubble(
             slot = IconSlot.Call,
             defaultTint = if (item.origin == CallOrigin.Telegram) Color(0xFF06131F) else Color(0xFF06170D),
@@ -431,6 +440,8 @@ private fun HoleLeftWing(item: IslandItem) {
 @Composable
 private fun HoleRightWing(item: IslandItem) {
     when (item) {
+        // NoticeItem is rendered by IslandHoleAlertPillContent before reaching the wings.
+        is NoticeItem -> Unit
         is CallItem -> {
             val ringing = item.state == CallState.Ringing
             // Ringing: caller name (or number / origin label) on the right wing; active: elapsed timer.
