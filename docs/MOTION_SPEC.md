@@ -645,3 +645,14 @@ es `null` y no se compone el canvas (cero animación en Música, Idle, overlays 
 | Envío (`sendCallIntent`) | Android 14+ (API 34): `ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()` + `PendingIntent.send(context, 0, Intent(), null, null, null, options)`; versiones anteriores: `send()`. Aplica a responder, colgar/rechazar y silenciar. |
 | Tarjeta de llamada | Botones con claves propias `Responder llamada` / `Colgar llamada` / `Rechazar llamada` (ES/EN/FR/PT) para no colisionar con `Responder` = Reply. |
 | Verificación | 310 unitarios OK (95 core + 215 app); 108 goldens + 2 WaveSlider OK; builds debug/release OK; emulador API 34: test CallStyle Responder -> `Call action: Answer`, tarjeta activa con temporizador; Colgar -> `Call action: Hang up`. Pendiente WhatsApp/Discord reales en Nothing A065. |
+
+
+## 42. Cajón de apps: retorno al cajón y diseño limpio (ronda 95)
+
+| Pieza | Regla / valor |
+|---|---|
+| Retorno (`IslandReducer`) | `FocusKeeping` con `previous is AppDrawerItem` encola el cajón al frente (`[drawer, …rest]`); `Remove`/`Collapse`/`SwipeUpDismiss`/`DismissActive`/`AutoCollapse` sobre una herramienta con cajón en cola devuelven `Expanded(drawer, …)` (conservando la herramienta encolada en cierre suave y eliminándola en cierre explícito); `compactAfterAlert` con `previous is AppDrawerItem` vuelve a `Expanded(drawer, queue)`. |
+| Pila (`IslandStage`) | El cajón nunca se pinta como mini-tarjeta; con cajón activo la pila se oculta y `stackExtraHeight` cuenta solo las entradas visibles (índice original conservado para `PromoteQueued`). |
+| Geometría (`IslandDimens`) | `APP_DRAWER_TOP = 14`, `APP_DRAWER_BOTTOM = 14`, `CELL = 80`, `GAP = 8`, `EMPTY = 56`; alto 84 dp vacío / 108 dp una fila / 196 dp dos filas; sin cabecera. |
+| Diseño (`AppDrawerCard`) | Solo rejilla de apps/herramientas; estilo sólido: fondo `#101119 → #050609`, halo primario 12 % y menta 6 %, contenedores de 44 dp con ámbar (linterna), coral (grabadora) y azul (cronómetro) al 18 % + borde 28 %, etiqueta blanca 10 sp; Liquid Glass mantiene `scheme` × `glassBgAlpha` con tiles al 5,5 % blanco. |
+| Verificación | 311 unitarios OK (96 core + 215 app); 108 goldens + 2 WaveSlider OK; builds debug/release OK; emulador API 34 Demo: cajón limpio, linterna on→off vuelve al cajón y grabadora + fuera vuelve al cajón. |

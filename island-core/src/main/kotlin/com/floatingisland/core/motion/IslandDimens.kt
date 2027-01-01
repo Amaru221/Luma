@@ -119,17 +119,15 @@ object IslandDimens {
     }
 
     // ------------------------------------------------------------------------------------------------
-    // Long-press app drawer card: header + responsive grid depending on how many shortcuts are selected.
+    // Long-press app drawer card: clean headerless grid depending on how many shortcuts are selected.
     // Everything is derived from the entry count so the card grows smoothly and never leaves dead space.
     // ------------------------------------------------------------------------------------------------
 
-    /** Outer padding and header/grid tokens shared with `AppDrawerCard` (dp). */
-    const val APP_DRAWER_TOP = 12f
-    const val APP_DRAWER_HEADER = 36f
-    const val APP_DRAWER_HEADER_GAP = 8f
+    /** Outer padding and grid tokens shared with `AppDrawerCard` (dp). */
+    const val APP_DRAWER_TOP = 14f
     const val APP_DRAWER_CELL = 80f
     const val APP_DRAWER_ROW_GAP = 8f
-    const val APP_DRAWER_BOTTOM = 12f
+    const val APP_DRAWER_BOTTOM = 14f
     const val APP_DRAWER_EMPTY = 56f
     const val APP_DRAWER_MAX_COLUMNS = 4
 
@@ -158,8 +156,7 @@ object IslandDimens {
 
     /** Total expanded card height (dp) for [count] entries. */
     fun appDrawerHeight(count: Int): Float =
-        APP_DRAWER_TOP + APP_DRAWER_HEADER + APP_DRAWER_HEADER_GAP +
-            appDrawerGridHeight(count) + APP_DRAWER_BOTTOM
+        APP_DRAWER_TOP + appDrawerGridHeight(count) + APP_DRAWER_BOTTOM
 
     // Card stack shown under the expanded active card: every queued item is listed so tapping the pill
     // reveals all active pills below the expanded card.

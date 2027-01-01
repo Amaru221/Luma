@@ -151,7 +151,13 @@ object IslandReducer {
         }
         val remaining = state.queueItems.filterNot { it.key == item.key }
         val queue = if (previous != null && previous.key != item.key && !isFallbackIdle(previous)) {
-            enqueue(remaining, previous, item.key, order)
+            if (previous is AppDrawerItem) {
+                // A tool/widget opened from the app drawer keeps the drawer at the front of the queue so
+                // turning the tool off or closing its card returns straight to the drawer.
+                listOf(previous) + remaining
+            } else {
+                enqueue(remaining, previous, item.key, order)
+            }
         } else {
             remaining
         }
@@ -180,11 +186,17 @@ object IslandReducer {
         }
         is IslandState.Expanded -> when {
             state.active.key != key -> state.copy(queue = state.queue.filterNot { it.key == key })
-            state.queue.any { it !is IdleItem } -> {
-                val (next, rest) = promoteFromQueue(state.queue)
-                IslandState.Expanded(next, rest)
+            else -> {
+                val drawer = state.queue.firstDrawer()
+                if (drawer != null) {
+                    returnToDrawer(drawer, state.queue)
+                } else if (state.queue.any { it !is IdleItem }) {
+                    val (next, rest) = promoteFromQueue(state.queue)
+                    IslandState.Expanded(next, rest)
+                } else {
+                    IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, IdleItem())
+                }
             }
-            else -> IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, IdleItem())
         }
         is IslandState.Alert -> state.copy(
             previous = if (state.previous?.key == key) null else state.previous,
@@ -293,20 +305,26 @@ object IslandReducer {
     private fun collapse(state: IslandState): IslandState = when (state) {
         // The app drawer is an overlay panel, never a compact pill: closing its card returns to the
         // previous pill/queue (or Idle) instead of leaving a drawer pill behind.
-        is IslandState.Expanded -> if (state.active is AppDrawerItem) {
-            dismissActive(state)
-        } else {
-            IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, state.active)
+        is IslandState.Expanded -> when {
+            state.active is AppDrawerItem -> dismissActive(state)
+            else -> {
+                val drawer = state.queue.firstDrawer()
+                if (drawer != null) returnToDrawer(drawer, state.queue, keepActive = state.active)
+                else IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, state.active)
+            }
         }
         is IslandState.Alert -> compactAfterAlert(state.previous, state.queue)
         else -> state
     }
 
     private fun swipeUpDismiss(state: IslandState): IslandState = when (state) {
-        is IslandState.Expanded -> if (state.active is AppDrawerItem) {
-            dismissActive(state)
-        } else {
-            IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, state.active)
+        is IslandState.Expanded -> when {
+            state.active is AppDrawerItem -> dismissActive(state)
+            else -> {
+                val drawer = state.queue.firstDrawer()
+                if (drawer != null) returnToDrawer(drawer, state.queue, keepActive = state.active)
+                else IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, state.active)
+            }
         }
         is IslandState.Alert -> compactAfterAlert(state.previous, state.queue)
         else -> state
@@ -317,8 +335,13 @@ object IslandReducer {
             if (isFallbackIdle(state.active)) {
                 IslandState.Dismissing(state.active, emptyList(), DismissTarget.Hidden, null)
             } else {
-                val (next, rest) = promoteFromQueue(state.queue)
-                IslandState.Dismissing(state.active, rest, DismissTarget.Compact, next)
+                val drawer = state.queue.firstDrawer()
+                if (drawer != null) {
+                    returnToDrawer(drawer, state.queue)
+                } else {
+                    val (next, rest) = promoteFromQueue(state.queue)
+                    IslandState.Dismissing(state.active, rest, DismissTarget.Compact, next)
+                }
             }
         }
         is IslandState.Compact -> when {
@@ -370,8 +393,14 @@ object IslandReducer {
         TimeoutKind.AlertHold -> if (state is IslandState.Alert) compactAfterAlert(state.previous, state.queue) else state
         TimeoutKind.AutoCollapse ->
             if (state is IslandState.Expanded) {
-                if (state.active is AppDrawerItem) dismissActive(state)
-                else IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, state.active)
+                when {
+                    state.active is AppDrawerItem -> dismissActive(state)
+                    else -> {
+                        val drawer = state.queue.firstDrawer()
+                        if (drawer != null) returnToDrawer(drawer, state.queue, keepActive = state.active)
+                        else IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, state.active)
+                    }
+                }
             } else state
     }
 
@@ -389,9 +418,32 @@ object IslandReducer {
     // ---------------------------------------------------------------- Helpers
 
     private fun compactAfterAlert(previous: IslandItem?, queue: List<IslandItem>): IslandState {
+        if (previous is AppDrawerItem) return IslandState.Expanded(previous, queue)
         if (previous != null) return IslandState.Compact(previous, queue)
         val (next, rest) = promoteFromQueue(queue)
         return IslandState.Compact(next, rest)
+    }
+
+    private fun List<IslandItem>.firstDrawer(): AppDrawerItem? =
+        firstOrNull { it is AppDrawerItem } as? AppDrawerItem
+
+    /**
+     * Returns to the app drawer as the active expanded card after closing/removing a tool/widget that
+     * was opened from it. [keepActive] re-queues the closed card first when the tool is still alive
+     * (back / outside tap); without it the card is gone (tool switched off or explicitly dismissed).
+     */
+    private fun returnToDrawer(
+        drawer: AppDrawerItem,
+        queue: List<IslandItem>,
+        keepActive: IslandItem? = null,
+    ): IslandState {
+        val rest = queue.filterNot { it is AppDrawerItem || (keepActive != null && it.key == keepActive.key) }
+        val nextQueue = if (keepActive != null && !isFallbackIdle(keepActive)) {
+            listOf(keepActive) + rest
+        } else {
+            rest
+        }
+        return IslandState.Expanded(drawer, nextQueue)
     }
 
     /**

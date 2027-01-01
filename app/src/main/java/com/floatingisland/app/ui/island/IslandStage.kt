@@ -75,6 +75,7 @@ import com.floatingisland.core.machine.IslandIntent
 import com.floatingisland.core.machine.IslandState
 import com.floatingisland.core.machine.SwipeDirection
 import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.AppDrawerItem
 import com.floatingisland.core.model.CallItem
 import com.floatingisland.core.model.ChargingItem
 import com.floatingisland.core.model.IdleItem
@@ -325,7 +326,7 @@ fun IslandStage(
 
             is IslandState.Expanded -> {
                 val height = expandedHeightFor(s.active)
-                val extras = IslandDimens.stackExtraHeight(s.queue.size)
+                val extras = IslandDimens.stackExtraHeight(visibleStackCount(s.active, s.queue))
                 // Coming from compact: snap to the card height before expanding. Swapping cards inside an
                 // already expanded island (stack promotion / focus): animate height and stack smoothly.
                 if (controller.heightTravel.value < 0.5f) controller.snapExpandedHeight(height)
@@ -690,10 +691,20 @@ fun IslandStage(
 
                 // ------------------------------------------------------------ stacked pills (separate widgets)
                 // Every queued pill is its own floating widget below the active card, with air between
-                // them (not merged into the card shell). Tapping promotes it; its X removes it.
-                val stackQueue = when (state) {
-                    is IslandState.Expanded -> state.queue
-                    is IslandState.Dismissing -> if (state.target == DismissTarget.Compact) state.queue else emptyList()
+                // them (not merged into the card shell). Tapping promotes it; its X removes it. The app
+                // drawer is a focused panel: it never appears as a stacked mini-card and hides the stack
+                // while open (and while its tool card is on stage with the drawer waiting behind).
+                val stackQueue: List<IndexedValue<IslandItem>> = when (state) {
+                    is IslandState.Expanded -> if (state.active is AppDrawerItem) {
+                        emptyList()
+                    } else {
+                        state.queue.withIndex().filterNot { it.value is AppDrawerItem }
+                    }
+                    is IslandState.Dismissing -> if (state.target == DismissTarget.Compact && state.active !is AppDrawerItem) {
+                        state.queue.withIndex().filterNot { it.value is AppDrawerItem }
+                    } else {
+                        emptyList()
+                    }
                     else -> emptyList()
                 }
                 if (stackQueue.isNotEmpty() && cardItem != null && !scrubbing) {
@@ -704,7 +715,9 @@ fun IslandStage(
                             .width(stackWidthDp.dp),
                         verticalArrangement = Arrangement.spacedBy(IslandDimens.STACK_GAP.dp),
                     ) {
-                        stackQueue.forEachIndexed { index, queued ->
+                        stackQueue.forEach { indexed ->
+                            val index = indexed.index
+                            val queued = indexed.value
                             key(queued.key, index) {
                                 // Principals (call, charging, flashlight, music) stay while their source is active;
                                 // transient pills (notifications, volume…) can also be dismissed right from the widget.
@@ -725,6 +738,10 @@ fun IslandStage(
         }
     }
 }
+
+/** Number of stacked mini-cards rendered below an expanded card (the app drawer is hidden from the stack). */
+private fun visibleStackCount(active: IslandItem, queue: List<IslandItem>): Int =
+    if (active is AppDrawerItem) 0 else queue.count { it !is AppDrawerItem }
 
 /**
  * One-finger gesture recogniser for the compact pill, written as a single loop so tap, long press and

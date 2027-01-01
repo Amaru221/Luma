@@ -571,18 +571,11 @@ class IslandOverlaySession(
     private fun openAppDrawer() {
         val entries = AppDrawerRepository.entriesForSelection(context, graph.settings.value.normalizedAppDrawerEntries)
         val drawer = AppDrawerItem(entries = entries)
-        val state = coordinator.state.value
-        when (state) {
-            is IslandState.Expanded -> coordinator.send(IslandIntent.Focus(drawer))
-            IslandState.Hidden -> {
-                coordinator.send(IslandIntent.Focus(drawer))
-                coordinator.send(IslandIntent.Tap)
-            }
-            else -> {
-                coordinator.send(IslandIntent.FocusKeeping(drawer))
-                coordinator.send(IslandIntent.Tap)
-            }
-        }
+        val wasExpanded = coordinator.state.value is IslandState.Expanded
+        // Keep the current card/pill queued (also when replacing another expanded card) so closing the
+        // drawer always returns to whatever was on stage before.
+        coordinator.send(IslandIntent.FocusKeeping(drawer))
+        if (!wasExpanded) coordinator.send(IslandIntent.Tap)
     }
 
     private fun handleDrawerEntry(id: String) {
@@ -626,14 +619,16 @@ class IslandOverlaySession(
             isOn = true,
             brightnessAdjustable = now.torchBrightnessSupported,
         )
-        coordinator.send(IslandIntent.Focus(item))
+        // FocusKeeping keeps the open AppDrawerItem at the front of the queue so closing the tool
+        // (back/outside/turn off/stop) returns to the drawer instead of the underlying pill.
+        coordinator.send(IslandIntent.FocusKeeping(item))
     }
 
     private fun openRecorderFromDrawer() {
         val existing = recordingItem ?: (itemInState(coordinator.state.value, "recording") as? RecordingItem)
         if (existing != null) {
             recordingItem = existing
-            coordinator.send(IslandIntent.Focus(existing))
+            coordinator.send(IslandIntent.FocusKeeping(existing))
             startRecordingTicker()
             return
         }
@@ -647,7 +642,7 @@ class IslandOverlaySession(
         }
         val item = RecordingItem(key = "recording", elapsedMs = 0L, isPaused = false)
         recordingItem = item
-        coordinator.send(IslandIntent.Focus(item))
+        coordinator.send(IslandIntent.FocusKeeping(item))
         startRecordingTicker()
     }
 
@@ -702,13 +697,13 @@ class IslandOverlaySession(
         val existing = stopwatchItem ?: (itemInState(coordinator.state.value, "stopwatch") as? StopwatchItem)
         if (existing != null) {
             stopwatchItem = existing
-            coordinator.send(IslandIntent.Focus(existing))
+            coordinator.send(IslandIntent.FocusKeeping(existing))
             startStopwatchTicker()
             return
         }
         val item = StopwatchItem(key = "stopwatch", elapsedMs = 0L, isRunning = true)
         stopwatchItem = item
-        coordinator.send(IslandIntent.Focus(item))
+        coordinator.send(IslandIntent.FocusKeeping(item))
         startStopwatchTicker()
     }
 
