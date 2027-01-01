@@ -228,11 +228,38 @@ object IslandDimens {
      */
     const val CAMERA_HOLE_IDLE_TWO_DIGIT_HOUR_EXTRA = 5f
 
-    /** Per-wing extra width required by [item]: two-digit idle clock and contact-name message pills. */
+    /**
+     * Compact message-unread counter geometry. The right wing shows a localized chip ("1 mensaje",
+     * "2 messages", "2 mensagens"...). The width is sized for the longest supported language
+     * (Portuguese "mensagens", 9 letters) so the label never ellipsizes in ES/EN/FR/PT.
+     */
+    private const val MESSAGE_COUNTER_CHAR_DP = 5.0f
+    private const val MESSAGE_COUNTER_CHIP_PAD_DP = 4f
+    private const val MESSAGE_COUNTER_WING_GAP_DP = 1f
+    private const val MESSAGE_COUNTER_SINGLE_WORD_CHARS = 8 // "mensagem"
+    private const val MESSAGE_COUNTER_PLURAL_WORD_CHARS = 9 // "mensagens"
+
+    /** Characters of the localized counter label worst case across ES/EN/FR/PT for [unreadCount]. */
+    fun messageCounterChars(unreadCount: Int): Int {
+        val count = unreadCount.coerceAtLeast(1)
+        val digits = count.toString().length
+        val word = if (count == 1) MESSAGE_COUNTER_SINGLE_WORD_CHARS else MESSAGE_COUNTER_PLURAL_WORD_CHARS
+        return digits + 1 + word
+    }
+
+    /** Extra width per wing (dp) needed by the unread counter chip for [unreadCount]. */
+    fun messageCounterWingExtra(unreadCount: Int): Float {
+        val textWidth = messageCounterChars(unreadCount) * MESSAGE_COUNTER_CHAR_DP
+        val neededWing = textWidth + 2f * MESSAGE_COUNTER_CHIP_PAD_DP + MESSAGE_COUNTER_WING_GAP_DP
+        return (neededWing - CAMERA_HOLE_WING_WIDTH).coerceAtLeast(2f)
+    }
+
+    /** Per-wing extra width required by [item]: two-digit idle clock, message counter or contact-name pills. */
     fun holeWingExtraWidth(item: IslandItem): Float = when {
         item is IdleItem && item.time.length > 4 -> CAMERA_HOLE_IDLE_TWO_DIGIT_HOUR_EXTRA
         item is NotificationItem && item.pillShowsSenderName -> contactNameWingExtra(item.sender)
-        // Message count ("1 msg" / "2 msgs") needs a hair more room on wide phone fonts so it never ellipsizes.
+        item is NotificationItem && item.pillShowsCounter -> messageCounterWingExtra(item.unreadCount)
+        // Contact photo fits inside the base wing.
         item is NotificationItem -> 2f
         // Ringing call pills show the caller name on the right wing; grow symmetrically around the hole.
         item is CallItem && item.state == CallState.Ringing -> contactNameWingExtra(item.ringingLabel)

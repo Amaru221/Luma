@@ -219,6 +219,12 @@ data class NotificationItem(
     val avatarPhotoId: String? = null,
     /** True when the compact pill displays the sender's name on its right wing (grows the capsule to fit it). */
     val pillShowsSenderName: Boolean = false,
+    /**
+     * True when the compact camera-hole pill shows the unread message counter ("1 mensaje" /
+     * "N mensajes" localized) on its right wing. The geometry widens both wings for the longest
+     * supported language so the label is never ellipsized; Name/Photo modes set it to false.
+     */
+    val pillShowsCounter: Boolean = true,
     /** Bumped for each new post, so the compact pill replays its entrance animation on every new message. */
     val entranceNonce: Long = 0L,
 ) : IslandItem {

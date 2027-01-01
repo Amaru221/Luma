@@ -1162,6 +1162,14 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 92 - Píldora de mensajes estilo contador: traducción y rediseño del chip (rama `fix/message-counter-pill`, implementado y verificado en emulador)
+
+- **Problema:** con Contacto en píldora = Contador, la píldora con hueco mostraba en el ala derecha `1 msg`/`N msgs` traducido a «1 mensaje»/«N mensajes»; al no caber en 29+2 dp se cortaba como «1 me...» en español. Sin diseño de contador ni ancho adaptado al idioma.
+- **Corrección:** `MessageCounter` centraliza las claves fuente `1 mensaje` / `{0} mensajes` (ES/EN/FR/PT: 1 mensaje/1 message/1 message/1 mensagem y plurales); `NotificationItem.pillShowsCounter` + `IslandDimens.messageCounterWingExtra` ensanchan ambas alas de forma simétrica reservando el peor caso de los 4 idiomas; `IslandHolePill.MessageCounterChip` pinta un chip tonal de 20 dp con el color de marca (fondo 22 %, borde 40 %, texto 9 sp SemiBold, `tnum`, padding 4 dp) que respeta variante/animación/color del lado derecho; el panel de personalización usa la etiqueta localizada y actualiza `pillShowsCounter` en la preview; el overlay fija `pillShowsCounter` según el modo.
+- **Validación:** 302 unitarios OK (95 core + 207 app); 108 goldens + 2 `WaveSliderGestureTest` OK en emulador API 34 (5 goldens de notificación con hueco actualizados a ES «1 mensaje» completo); builds debug y release OK. Pendiente revisar en Nothing A065 en los 4 idiomas (geometría ya reserva el peor caso).
+
+---
+
 ---
 
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
@@ -1515,6 +1523,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 89 | R89 | Pedido: nueva rama para corregir que la píldora de música no reconoce la reproducción de YouTube (rama `fix/youtube-media-recognition` desde `main`) | `MediaSessionSource` enlaza callbacks de estado/metadatos en todas las sesiones activas (`boundSessions` por token), no solo en la elegida; `setActiveController` por token; desregistro al desaparecer/emitGone | 293 unitarios OK (90 core + 203 app); builds debug y release OK; pendiente verificar con YouTube real en Nothing A065 | **Hecho en código** (falta prueba real) |
 | 90 | R90 | Pedido: nueva rama para abrir con mantener pulsado un cajón de apps (hasta 8; apps instaladas + herramientas linterna/grabadora/cronómetro), Material 3 responsive (rama `feature/long-press-app-drawer` desde `main`) | `AppDrawerItem`/`AppDrawerEntry`/`AppDrawerTool` + `StopwatchItem`; `AppDrawerCard` M3 con rejilla adaptable; `AppDrawerPickerDialog` + DataStore `app_drawer_entries`; sección en Inicio; overlay `onLongPress`/`onDrawerEntry` (apps reales, linterna + widget, grabadora MediaRecorder con permiso, cronómetro); reducer cierra el cajón a la píldora anterior | 301 unitarios OK (95 core + 206 app); builds debug/release OK; 108 goldens + 2 WaveSlider OK; emulador API 34: Demo 3/4 accesos, cronómetro y selector 4/8 | **Implementado y verificado en local** (falta overlay real en Nothing A065) |
 | 91 | R91 | Publicar release 1.8.3 con cajón de apps al mantener pulsado (ronda 90) y fix de reconocimiento YouTube/vídeo (ronda 89) | Bump `versionCode 21` / `versionName 1.8.3`; Baseline Profile 290 reglas; APK firmado `luma-1.8.3.apk` (1 991 155 B, SHA-256 `7bf3a4db...62ea0f`); mapping comprimido; notas EN solo 1.8.3; READMEs ES/EN/FR/PT | 301 unitarios OK (95 core + 206 app); 108 goldens + 2 WaveSlider OK; apksigner v2 y zipalign OK; instalado/arrancado en emulador API 34 | **Hecho** |
+| 92 | R92 | Pedido: corregir/mejorar píldora de mensajes estilo contador en todos los idiomas; en español se veía «1 me...» (rama `fix/message-counter-pill`) | `MessageCounter` con claves `1 mensaje`/`{0} mensajes` traducidas ES/EN/FR/PT; `NotificationItem.pillShowsCounter` + `IslandDimens.messageCounterWingExtra` reservan ancho simétrico para el peor idioma; `MessageCounterChip` tonal con color de marca, borde, cifras tabulares y respeto a variante/animación/color; panel y overlay actualizan el flag | 302 unitarios OK (95 core + 207 app); 5 goldens de notificación con hueco re-grabados; 108 goldens + 2 WaveSlider OK; builds debug/release OK; emulador API 34 | **Implementado y verificado en local** (pendiente Nothing A065 en 4 idiomas) |
 
 ---
 

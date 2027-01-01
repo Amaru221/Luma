@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -13,10 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bluetooth
@@ -58,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.MessageContactDisplay
+import com.floatingisland.app.data.MessageCounter
 import com.floatingisland.app.data.hasWeatherFor
 import com.floatingisland.app.data.messageContactDisplayFor
 import com.floatingisland.app.data.messageContactKeyForBrand
@@ -530,10 +534,9 @@ private fun HoleRightWing(item: IslandItem) {
             val display = settings.messageContactDisplayFor(messageContactKeyForBrand(item.brand))
             val accent = item.brand?.let { brandTint(it) } ?: Color(item.accent).lighten(0.16f)
             when (display) {
-                MessageContactDisplay.Count -> WingValue(
-                    text = if (item.unreadCount > 1) "${item.unreadCount} msgs" else "1 msg",
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontSize = 10f,
+                MessageContactDisplay.Count -> MessageCounterChip(
+                    count = item.unreadCount.coerceAtLeast(1),
+                    accent = accent,
                 )
                 MessageContactDisplay.Name -> WingValue(
                     text = item.sender.ifBlank { item.avatarText },
@@ -671,6 +674,59 @@ private fun HoleRightWing(item: IslandItem) {
                 else -> Unit
             }
         }
+    }
+}
+
+/**
+ * Unread-message counter chip shown on the right wing in "Counter" mode. It is language-aware through
+ * [MessageCounter.sourceLabel] + the i18n [Text] wrapper (proper singular/plural in ES/EN/FR/PT) and
+ * styled as a small tonal capsule tied to the app brand colour. Geometry in `IslandDimens` widens both
+ * wings for the longest supported language, so the chip never truncates (old "1 me...").
+ */
+@Composable
+private fun MessageCounterChip(
+    count: Int,
+    accent: Color,
+) {
+    val right = LocalPillRightStyle.current
+    val sideColor = right?.color
+        ?.takeIf { it != com.floatingisland.app.data.IconColorOption.Auto }
+        ?.argb
+        ?.let { Color(it) }
+    val tint = sideColor ?: accent
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .then(if (right != null) Modifier.pillVariant(right.variant) else Modifier)
+            .then(
+                if (right != null &&
+                    right.animation != com.floatingisland.app.data.PillContentAnimation.Static
+                ) {
+                    Modifier.pillContentAnimation(right.animation, right.animationSpeed)
+                } else {
+                    Modifier
+                },
+            )
+            .height(20.dp)
+            .clip(shape)
+            .background(tint.copy(alpha = 0.22f))
+            .border(0.6.dp, tint.copy(alpha = 0.40f), shape)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = MessageCounter.sourceLabel(count),
+            style = TextStyle(
+                color = sideColor ?: Color.White.copy(alpha = 0.94f),
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.1.sp,
+                fontFeatureSettings = "tnum",
+            ),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+        )
     }
 }
 
