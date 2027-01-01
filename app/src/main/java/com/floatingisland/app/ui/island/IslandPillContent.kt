@@ -97,6 +97,7 @@ import com.floatingisland.app.data.tickSlotFor
 import com.floatingisland.app.data.tickStyleFor
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandPalette
+import com.floatingisland.app.ui.rememberThrottledPhase
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AlertIcon
 import com.floatingisland.core.model.AppSearchItem
@@ -578,13 +579,7 @@ private fun NotificationPill(item: NotificationItem, modifier: Modifier) {
 
 @Composable
 private fun RecordingPill(item: RecordingItem, modifier: Modifier) {
-    val transition = rememberInfiniteTransition(label = "recDot")
-    val pulse by transition.animateFloat(
-        initialValue = 0.62f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(620), RepeatMode.Reverse),
-        label = "pulse",
-    )
+    val pulsePhase = rememberThrottledPhase(durationMs = 1_240, fps = 30)
     val settings = LocalIslandSettings.current
     val slotOption = settings.iconOptionId(IconSlot.Recording)
     val recColor = settings.iconColorOption(IconSlot.Recording).argb?.let { Color(it) } ?: IslandColors.Red
@@ -599,6 +594,7 @@ private fun RecordingPill(item: RecordingItem, modifier: Modifier) {
                     modifier = Modifier
                         .size(8.dp)
                         .graphicsLayer {
+                            val pulse = 0.62f + 0.38f * (1f - kotlin.math.abs(pulsePhase.value * 2f - 1f))
                             alpha = if (item.isPaused) 0.35f else pulse
                             val s = if (item.isPaused) 0.8f else 0.88f + pulse * 0.12f
                             scaleX = s

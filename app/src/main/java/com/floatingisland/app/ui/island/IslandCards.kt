@@ -88,6 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -116,6 +117,7 @@ import com.floatingisland.app.data.messageContactKeyForBrand
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.data.PillStyle
+import com.floatingisland.app.ui.rememberThrottledPhase
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AppSearchItem
@@ -777,13 +779,8 @@ private fun MusicCard(item: MusicItem, callbacks: IslandCallbacks, modifier: Mod
 @Composable
 private fun ChargingCard(item: ChargingItem, modifier: Modifier = Modifier) {
     val glassBgAlpha = LocalCardGlassAlpha.current
-    val transition = rememberInfiniteTransition(label = "chargingHills")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart),
-        label = "phase",
-    )
+    // Slow decorative hills: 20 fps is visually identical to full refresh and much cheaper.
+    val phaseState = rememberThrottledPhase(durationMs = 14_000, fps = 20)
     val animatedPercent by animateFloatAsState(
         targetValue = item.percent / 100f,
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 180f),
@@ -797,28 +794,49 @@ private fun ChargingCard(item: ChargingItem, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .drawBehind {
+            .drawWithCache {
                 val w = size.width
                 val h = size.height
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1B13), Color(0xFF07120C)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
-                drawRect(
-                    Brush.radialGradient(
-                        colors = listOf(Color(0xFF8CE07F).copy(alpha = 0.30f), Color.Transparent),
-                        center = Offset(w * 0.82f, h * 0.05f),
-                        radius = w * 0.62f,
-                    )
+                // Brushes, colors and the three ridge Paths are allocated once per size (not per frame);
+                // the hills animation only rewrites the cached Paths and throttles at 20 fps.
+                val baseBrush = Brush.verticalGradient(
+                    listOf(Color(0xFF0C1B13), Color(0xFF07120C)).map { it.copy(alpha = it.alpha * glassBgAlpha) },
                 )
-                drawRect(
-                    Brush.radialGradient(
-                        colors = listOf(IslandColors.Amber.copy(alpha = 0.12f), Color.Transparent),
-                        center = Offset(w * 0.05f, h * 0.95f),
-                        radius = w * 0.5f,
-                    )
+                val greenGlow = Brush.radialGradient(
+                    colors = listOf(Color(0xFF8CE07F).copy(alpha = 0.30f), Color.Transparent),
+                    center = Offset(w * 0.82f, h * 0.05f),
+                    radius = w * 0.62f,
                 )
-
+                val amberGlow = Brush.radialGradient(
+                    colors = listOf(IslandColors.Amber.copy(alpha = 0.12f), Color.Transparent),
+                    center = Offset(w * 0.05f, h * 0.95f),
+                    radius = w * 0.5f,
+                )
+                val backBrush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFF2B6A44), Color(0xFF123522)),
+                    startY = h * 0.45f,
+                    endY = h,
+                )
+                val midBrush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFF3F8F57), Color(0xFF153A25)),
+                    startY = h * 0.58f,
+                    endY = h,
+                )
+                val frontBrush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFF56B36A), Color(0xFF1C4A2E)),
+                    startY = h * 0.74f,
+                    endY = h,
+                )
                 val step = 2.dp.toPx()
-                fun hills(baseY: Float, amp: Float, wavelength: Float, shift: Float, second: Float): Path {
-                    val path = Path()
+                val backPath = Path()
+                val midPath = Path()
+                val frontPath = Path()
+                val backAmp = 13.dp.toPx()
+                val midAmp = 11.dp.toPx()
+                val frontAmp = 8.dp.toPx()
+                val speckRadii = FloatArray(5) { (1.5f + (it % 2) * 0.8f).dp.toPx() }
+                fun buildHills(path: Path, baseY: Float, amp: Float, wavelength: Float, shift: Float, second: Float) {
+                    path.reset()
                     var x = -step
                     path.moveTo(x, baseY + sin(shift) * amp)
                     while (x <= w + step) {
@@ -831,47 +849,34 @@ private fun ChargingCard(item: ChargingItem, modifier: Modifier = Modifier) {
                     path.lineTo(w + step, h)
                     path.lineTo(-step, h)
                     path.close()
-                    return path
                 }
+                onDrawBehind {
+                    drawRect(baseBrush)
+                    drawRect(greenGlow)
+                    drawRect(amberGlow)
 
-                val shift = (phase * 2f * PI.toFloat())
-                // Back ridge
-                drawPath(
-                    path = hills(h * 0.60f, 13.dp.toPx(), w * 0.42f, shift, 0.32f),
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF2B6A44), Color(0xFF123522)),
-                        startY = h * 0.45f,
-                        endY = h,
-                    ),
-                )
-                // Mid ridge
-                drawPath(
-                    path = hills(h * 0.72f, 11.dp.toPx(), w * 0.34f, shift * 1.25f + 1.1f, 0.28f),
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF3F8F57), Color(0xFF153A25)),
-                        startY = h * 0.58f,
-                        endY = h,
-                    ),
-                )
-                // Front ridge
-                drawPath(
-                    path = hills(h * 0.86f, 8.dp.toPx(), w * 0.28f, shift * 1.6f + 2.4f, 0.22f),
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF56B36A), Color(0xFF1C4A2E)),
-                        startY = h * 0.74f,
-                        endY = h,
-                    ),
-                )
-                // tiny floating light specks
-                repeat(5) { i ->
-                    val t = (phase + i * 0.23f) % 1f
-                    val cx = w * (0.12f + i * 0.19f)
-                    val cy = h * (0.55f - t * 0.35f)
-                    drawCircle(
-                        color = Color(0xFFD9FFC4).copy(alpha = (1f - t) * 0.35f),
-                        radius = (1.5f + (i % 2) * 0.8f).dp.toPx(),
-                        center = Offset(cx, cy),
-                    )
+                    val phase = phaseState.value
+                    val shift = (phase * 2f * PI.toFloat())
+                    // Back ridge
+                    buildHills(backPath, h * 0.60f, backAmp, w * 0.42f, shift, 0.32f)
+                    drawPath(path = backPath, brush = backBrush)
+                    // Mid ridge
+                    buildHills(midPath, h * 0.72f, midAmp, w * 0.34f, shift * 1.25f + 1.1f, 0.28f)
+                    drawPath(path = midPath, brush = midBrush)
+                    // Front ridge
+                    buildHills(frontPath, h * 0.86f, frontAmp, w * 0.28f, shift * 1.6f + 2.4f, 0.22f)
+                    drawPath(path = frontPath, brush = frontBrush)
+                    // tiny floating light specks
+                    repeat(5) { i ->
+                        val t = (phase + i * 0.23f) % 1f
+                        val cx = w * (0.12f + i * 0.19f)
+                        val cy = h * (0.55f - t * 0.35f)
+                        drawCircle(
+                            color = Color(0xFFD9FFC4).copy(alpha = (1f - t) * 0.35f),
+                            radius = speckRadii[i],
+                            center = Offset(cx, cy),
+                        )
+                    }
                 }
             }
             .padding(start = 18.dp, end = 18.dp, top = 15.dp + LocalCardTopInset.current, bottom = 15.dp)
@@ -1318,13 +1323,7 @@ private fun NotificationPillButton(
 private fun RecordingCard(item: RecordingItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
     val glassBgAlpha = LocalCardGlassAlpha.current
     val paused = item.isPaused
-    val transition = rememberInfiniteTransition(label = "recPulse")
-    val pulse by transition.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(680), RepeatMode.Reverse),
-        label = "pulse",
-    )
+    val pulsePhase = rememberThrottledPhase(durationMs = 1_360, fps = 30)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -1350,6 +1349,7 @@ private fun RecordingCard(item: RecordingItem, callbacks: IslandCallbacks, modif
                         modifier = Modifier
                             .size(9.dp)
                             .graphicsLayer {
+                                val pulse = 0.55f + 0.45f * (1f - kotlin.math.abs(pulsePhase.value * 2f - 1f))
                                 alpha = if (paused) 0.35f else pulse
                                 val s = if (paused) 0.82f else 0.86f + pulse * 0.14f
                                 scaleX = s
@@ -1422,13 +1422,7 @@ private fun LiveWaveform(
     colors: List<Color> = listOf(Color(0xFFFF4D5E), Color(0xFFFFB16B)),
 ) {
     val phaseState = if (active) {
-        val transition = rememberInfiniteTransition(label = "liveWave")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart),
-            label = "phase",
-        )
+        rememberThrottledPhase(durationMs = 1_200, fps = 30)
     } else {
         remember { androidx.compose.runtime.mutableFloatStateOf(0.42f) }
     }

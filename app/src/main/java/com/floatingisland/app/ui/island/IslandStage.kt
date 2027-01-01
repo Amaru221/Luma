@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import com.floatingisland.app.ui.rememberThrottledPhase
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -778,13 +779,7 @@ private suspend fun AwaitPointerEventScope.awaitPillGesture(
 /** Diagonal light sweep shown across the pill for the lock / unlock alert (draw-phase animation only). */
 @Composable
 private fun LockAlertShimmer(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "lockShimmer")
-    val sweep = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(850, easing = LinearEasing), RepeatMode.Restart),
-        label = "lockSweep",
-    )
+    val sweep = rememberThrottledPhase(durationMs = 850, fps = 30)
     Canvas(modifier) {
         val w = size.width
         val h = size.height

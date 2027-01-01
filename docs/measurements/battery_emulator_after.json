@@ -1,0 +1,55 @@
+{
+  "label": "emulator_after",
+  "generated_at": "2027-01-01 14:38:11",
+  "package": "com.floatingisland.app",
+  "uid": 10253,
+  "duration_s": 15,
+  "scenarios": [
+    "demo_foreground",
+    "launcher_idle",
+    "screen_off_idle",
+    "charging",
+    "music_screen_off"
+  ],
+  "results": {
+    "demo_foreground": {
+      "estimated_power_mah": 1.1e-07,
+      "cpu_user_s": 0.634,
+      "cpu_kernel_s": 2.0,
+      "cpu_total_s": 2.634,
+      "foreground_s": 16.0
+    },
+    "launcher_idle": {
+      "estimated_power_mah": 8e-08,
+      "cpu_user_s": 0.592,
+      "cpu_kernel_s": 1.0,
+      "cpu_total_s": 1.592
+    },
+    "screen_off_idle": {
+      "cpu_user_s": 0.0,
+      "cpu_kernel_s": 0.0,
+      "cpu_total_s": 0.0,
+      "foreground_s": 0.0,
+      "estimated_power_mah": 0.0
+    },
+    "charging": {
+      "cpu_user_s": 0.0,
+      "cpu_kernel_s": 0.0,
+      "cpu_total_s": 0.0,
+      "foreground_s": 0.0,
+      "estimated_power_mah": 0.0
+    },
+    "music_screen_off": {
+      "cpu_user_s": 0.001,
+      "cpu_kernel_s": 0.0,
+      "cpu_total_s": 0.001
+    }
+  },
+  "raw_files": [
+    "battery_emulator_after_demo_foreground.txt",
+    "battery_emulator_after_launcher_idle.txt",
+    "battery_emulator_after_screen_off_idle.txt",
+    "battery_emulator_after_charging.txt",
+    "battery_emulator_after_music_screen_off.txt"
+  ]
+}

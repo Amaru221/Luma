@@ -180,9 +180,12 @@ class AppGraph(private val context: Context) {
             }
         }
         scope.launch {
+            // Only refresh the Open-Meteo fallback while the weather feature is enabled. Enabling the
+            // switch (or an explicit refresh) fetches immediately; background cadence is relaxed to
+            // reduce radio/wakeup use.
             while (isActive) {
-                fetchWeatherOnline(force = false)
-                delay(if (_weatherOnline.value.error) 5 * 60_000L else 30 * 60_000L)
+                if (settings.value.pillWeatherEnabled) fetchWeatherOnline(force = false)
+                delay(if (_weatherOnline.value.error) 10 * 60_000L else 60 * 60_000L)
             }
         }
         initCallSource()
@@ -265,10 +268,11 @@ class AppGraph(private val context: Context) {
                 .onFailure { Log.w("IslandTailscale", "registerDefaultNetworkCallback failed", it) }
         }
         publishTailscale(currentCaps())
-        // Safety net: also refresh the VPN state periodically (cheap, only logs/emits on change).
+        // Safety net: refresh the VPN state slowly (the NetworkCallback above handles real transitions;
+        // the periodic check only catches VPN notifications/caps missed while the app was idle).
         scope.launch {
             while (isActive) {
-                delay(2_500L)
+                delay(15_000L)
                 publishTailscale(currentCaps())
             }
         }

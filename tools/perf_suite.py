@@ -27,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -82,6 +83,72 @@ def parse_cold_start(output: str) -> dict:
         if match:
             result[key.lower() + "_ms"] = int(match.group(1))
     return result
+
+
+def _ui_xml(adb: Adb):
+    adb.shell("uiautomator dump /sdcard/luma_ui.xml")
+    raw = adb.shell("cat /sdcard/luma_ui.xml")
+    try:
+        return ET.fromstring(raw)
+    except ET.ParseError:
+        return None
+
+
+def _find_center(root, texts: list[str]):
+    if root is None:
+        return None
+    for node in root.iter("node"):
+        if node.attrib.get("text") in texts:
+            match = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
+            if match:
+                x1, y1, x2, y2 = (int(v) for v in match.groups())
+                return (x1 + x2) // 2, (y1 + y2) // 2
+    return None
+
+
+def dismiss_onboarding(adb: Adb, timeout_s: float = 12.0) -> None:
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        root = _ui_xml(adb)
+        center = _find_center(root, ["Skip", "Omitir", "Passer", "Pular"])
+        if center:
+            adb.tap(center)
+            time.sleep(1.2)
+            return
+        time.sleep(0.4)
+
+
+def open_demo(adb: Adb, timeout_s: float = 90.0) -> tuple[int, int]:
+    """Opens the Demo screen from Home (scrolls to the entry card) and returns the Expand button."""
+    deadline = time.time() + timeout_s
+    check = True
+    while time.time() < deadline:
+        if check:
+            root = _ui_xml(adb)
+            expand = _find_center(root, ["Expand", "Show"])
+            if expand and _find_center(root, ["Pulse"]):
+                return expand
+            entry = _find_center(root, [
+                "Abrir pantalla de pruebas",
+                "Open testing screen",
+                "Ouvrir l'écran de test",
+                "Abrir tela de testes",
+            ])
+            if entry:
+                adb.tap(entry)
+                time.sleep(1.6)
+                check = True
+                continue
+        # Slow long drag (no fling momentum) across the long Home page; dump every few drags
+        # because uiautomator dump is slower than the scroll itself.
+        adb.shell("input swipe 540 1500 540 600 700")
+        time.sleep(0.25)
+        check = not check
+    root = _ui_xml(adb)
+    expand = _find_center(root, ["Expand", "Show"])
+    if expand:
+        return expand
+    raise RuntimeError("Could not open the Demo screen (entry card not found)")
 
 
 def parse_transition_log(log: str) -> dict:
@@ -328,6 +395,7 @@ def main() -> int:
 
     print("[2/6] Warm-up (instala baseline profile y asienta el proceso)")
     start_app(9.0)
+    dismiss_onboarding(adb)
     adb.shell(f"am force-stop {PACKAGE}")
     time.sleep(2.0)
 
@@ -352,6 +420,9 @@ def main() -> int:
 
     print(f"[4/6] Frames: {args.cycles} ciclos expandir/colapsar")
     start_app(6.0)
+    dismiss_onboarding(adb)
+    expand_button = open_demo(adb)
+    time.sleep(2.0)
     adb.shell(f"dumpsys gfxinfo {PACKAGE} reset")
     for cycle in range(args.cycles):
         adb.tap(expand_button)
@@ -376,6 +447,9 @@ def main() -> int:
             adb.shell(f"am force-stop {PACKAGE}")
             time.sleep(1.5)
             start_app(6.0)
+            dismiss_onboarding(adb)
+            expand_button = open_demo(adb)
+            time.sleep(2.0)
             device_rec = "/sdcard/island_p5_transition.mp4"
             adb.shell(f"rm -f {device_rec}")
             rec_cmd = [

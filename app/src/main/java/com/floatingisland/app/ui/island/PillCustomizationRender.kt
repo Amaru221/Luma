@@ -44,6 +44,7 @@ import com.floatingisland.app.data.pillCustomKey
 import com.floatingisland.app.data.pillCustomization
 import com.floatingisland.app.data.tickSlotFor
 import com.floatingisland.app.data.tickStyleFor
+import com.floatingisland.app.ui.rememberThrottledPhase
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.ChatBrand
 import com.floatingisland.core.model.IslandAlert
@@ -188,24 +189,17 @@ fun Modifier.pillIconEffectModifier(effect: PillIconEffect, accent: Color, shape
 fun Modifier.pillContentAnimation(animation: PillContentAnimation, speed: Float): Modifier = composed {
     if (animation == PillContentAnimation.Static) return@composed this
     val duration = (1600 / speed.coerceIn(0.5f, 2f)).toInt().coerceAtLeast(300)
-    val transition = rememberInfiniteTransition(label = "pillSideAnim")
-    val value by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = duration, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "pillSideValue",
-    )
+    val phase = rememberThrottledPhase(durationMs = duration * 2, fps = 30)
     when (animation) {
         PillContentAnimation.Pulse -> graphicsLayer {
+            val value = 1f - abs(phase.value * 2f - 1f)
             val s = 1f + 0.06f * value
             scaleX = s
             scaleY = s
             alpha = 0.86f + 0.14f * (1f - value)
         }
         PillContentAnimation.Shimmer -> graphicsLayer {
+            val value = 1f - abs(phase.value * 2f - 1f)
             translationX = (value - 0.5f) * 4f
             alpha = 0.72f + 0.28f * (1f - abs(value * 2f - 1f))
         }

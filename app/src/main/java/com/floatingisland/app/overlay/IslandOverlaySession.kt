@@ -109,9 +109,13 @@ import com.floatingisland.core.model.TransferItem
 import com.floatingisland.core.model.VolumeItem
 import com.floatingisland.core.motion.IslandDimens
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.lang.reflect.Proxy
 import java.util.Calendar
@@ -135,7 +139,7 @@ import kotlin.math.roundToInt
  */
 class IslandOverlaySession(
     private val context: Context,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val graph: AppGraph,
     private val windowType: Int,
     private val extraWindowFlags: Int = 0,
@@ -143,8 +147,13 @@ class IslandOverlaySession(
     private val isSuspended: () -> Boolean = { false },
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    /**
+     * Every coroutine launched by this session lives in its own child scope so [stop] cancels all of
+     * them when the overlay service reconnects/rebuilds the session (no leaked collectors or timers).
+     */
+    private val sessionScope = CoroutineScope(SupervisorJob(scope.coroutineContext[Job]) + Dispatchers.Main.immediate)
 
-    val coordinator = IslandCoordinator(scope)
+    val coordinator = IslandCoordinator(sessionScope)
     val controller = IslandStageController(
         initialCompactWidthDp = IslandDimens.compactWidth(IdleItem()),
         initialExpandedHeightDp = IslandDimens.expandedHeight(IdleItem()),
@@ -410,7 +419,7 @@ class IslandOverlaySession(
 
     private fun scheduleNoticeHide(item: NoticeItem) {
         noticeHideJob?.cancel()
-        noticeHideJob = scope.launch {
+        noticeHideJob = sessionScope.launch {
             delay(item.alert.holdMs.coerceAtLeast(600L))
             if (stateHasKey(coordinator.state.value, item.key)) {
                 coordinator.send(IslandIntent.Remove(item.key))
@@ -553,13 +562,13 @@ class IslandOverlaySession(
         recoveryPending = restoredRecovery != null
 
         applySettings(graph.settings.value)
-        scope.launch { graph.settings.collect { settings -> applySettings(settings) } }
+        sessionScope.launch { graph.settings.collect { settings -> applySettings(settings) } }
 
         refreshConfig()
         createOverlayView()
         appInForeground = OverlayState.appVisible.value
 
-        scope.launch {
+        sessionScope.launch {
             coordinator.state.collect { state ->
                 // Locked screen: an expanded card must never stay on the lock screen (e.g. the phone is
                 // locked while a card was open, or a gesture raced the keyguard). Collapse it back.
@@ -686,7 +695,7 @@ class IslandOverlaySession(
                 }
             }
         }
-        scope.launch {
+        sessionScope.launch {
             OverlayState.appVisible.collect { visible ->
                 val returnedToForeground = visible && !appInForeground
                 appInForeground = visible
@@ -696,17 +705,17 @@ class IslandOverlaySession(
                 refreshVisibility()
             }
         }
-        scope.launch {
+        sessionScope.launch {
             // The inline reply activity asks the overlay to step aside while it is on screen.
             OverlayState.replySurface.collect { refreshVisibility() }
         }
-        scope.launch {
+        sessionScope.launch {
             // Live camera-hole calibration: a real compact pill pinned at the top (over the status bar and
             // the physical camera cutout) while the settings sheet is open and our app is in front.
             combine(OverlayState.holePreview, OverlayState.appVisible) { preview, visible -> preview && visible }
                 .collect { show -> applyHolePreview(show) }
         }
-        scope.launch {
+        sessionScope.launch {
             // Notification shade open or status bar hidden (immersive / fullscreen games): hide the island
             // until the shade closes / the status bar is back. When it comes back as the compact pill, it
             // unfolds from the centre (front camera) to both sides instead of popping in instantly.
@@ -730,14 +739,19 @@ class IslandOverlaySession(
                 refreshVisibility()
             }
         }
-        scope.launch {
-            while (true) {
-                delay(15_000L)
-                updateIdleClock()
+        sessionScope.launch {
+            // Align the tick to the minute boundary and skip while the island is hidden or the screen
+            // is locked: no 15 s wakeups and no redundant copies/updates of the resting clock.
+            while (isActive) {
+                val now = System.currentTimeMillis()
+                val nextMinuteDelay = (60_000L - (now % 60_000L) + 50L).coerceAtLeast(1_000L)
+                delay(nextMinuteDelay)
+                val state = coordinator.state.value
+                if (state !is IslandState.Hidden && !isKeyguardLockedNow()) updateIdleClock()
             }
         }
-        scope.launch { graph.events.collect { event -> handleRealEvent(event) } }
-        scope.launch {
+        sessionScope.launch { graph.events.collect { event -> handleRealEvent(event) } }
+        sessionScope.launch {
             // N3: persist only the pill selection/queue order (snapshotOf ignores payload ticks, so a
             // playing song or a call timer never writes on every tick). Gated while recovery is pending
             // so the initial Hidden state does not overwrite the snapshot before it is applied.
@@ -749,7 +763,7 @@ class IslandOverlaySession(
         if (restoredRecovery != null) {
             val snapshot = restoredRecovery.snapshot
             Log.i(TAG, "recovery pending active=${snapshot.activeKey} queue=[${snapshot.queueKeys.joinToString(",")}]")
-            scope.launch {
+            sessionScope.launch {
                 delay(RECOVERY_SETTLE_MS)
                 val deadline = SystemClock.elapsedRealtime() + RECOVERY_WAIT_MS
                 while (coordinator.state.value is IslandState.Hidden && SystemClock.elapsedRealtime() < deadline) {
@@ -799,6 +813,7 @@ class IslandOverlaySession(
         systemUiWasHidingIsland = false
         hiddenBySystemUiFromVisible = false
         touchRegionInstalled = false
+        sessionScope.cancel()
     }
 
     /**
@@ -1417,7 +1432,7 @@ class IslandOverlaySession(
      */
     private fun scheduleNotificationHide(key: String) {
         cancelNotificationHide(key)
-        notificationHideJobs[key] = scope.launch {
+        notificationHideJobs[key] = sessionScope.launch {
             // N2: configurable TTL from the settings (normalized to 2-15 s; default 6.5 s).
             var remaining = graph.settings.value.normalizedNotificationTtlMs
             val step = PresencePolicy.countdownStepMs()
@@ -2258,7 +2273,7 @@ class IslandOverlaySession(
                 }
                 updateIdleClock()
                 if (batteryAlert != null) {
-                    scope.launch {
+                    sessionScope.launch {
                         if (settings.pillChargingEnabled) delay(2_000L)
                         emitBatteryAlert(batteryAlert, percent)
                     }
@@ -2300,7 +2315,7 @@ class IslandOverlaySession(
      */
     private fun scheduleVolumeHide(delayMs: Long = VOLUME_HUD_HOLD_MS) {
         volumeHudJob?.cancel()
-        volumeHudJob = scope.launch {
+        volumeHudJob = sessionScope.launch {
             delay(delayMs)
             val s = coordinator.state.value
             if (s is IslandState.Expanded && s.active is VolumeItem) return@launch
