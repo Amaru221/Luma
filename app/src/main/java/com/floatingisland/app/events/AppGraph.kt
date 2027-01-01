@@ -30,6 +30,7 @@ import com.floatingisland.app.data.IslandSettings
 import com.floatingisland.app.data.SettingsRepository
 import com.floatingisland.core.model.CallOrigin
 import com.floatingisland.core.model.NotificationAction
+import com.floatingisland.core.model.TailscaleTransition
 import com.floatingisland.core.model.VolumeItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -134,6 +135,7 @@ class AppGraph(private val context: Context) {
     val tailscale: StateFlow<TailscaleState> = _tailscale.asStateFlow()
     private var connectivity: ConnectivityManager? = null
     private var tailscaleCallback: ConnectivityManager.NetworkCallback? = null
+    private var tailscalePendingJob: Job? = null
     private var tailscaleInstalled = false
     /** Tailscale's ongoing status notification currently reads "Connected" (fallback VPN identification). */
     private var tailscaleNotifConnected = false
@@ -323,31 +325,72 @@ class AppGraph(private val context: Context) {
 
     private fun publishTailscale(caps: NetworkCapabilities?) {
         val connected = isTailscaleVpn(caps)
-        val next = TailscaleState(installed = tailscaleInstalled, connected = connected)
         val prev = _tailscale.value
+        val previousPending = prev.pending
+        val pending = TailscaleTransitionPolicy.resolve(previousPending, connected)
+        if (previousPending != null && pending == null) {
+            // The real VPN state reached the target: end the loading transition.
+            tailscalePendingJob?.cancel()
+            tailscalePendingJob = null
+            Log.i("IslandTailscale", "transition resolved pending=$previousPending connected=$connected")
+        }
+        val next = TailscaleState(installed = tailscaleInstalled, connected = connected, pending = pending)
         if (prev != next) {
             val vpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
-            Log.i("IslandTailscale", "state installed=$tailscaleInstalled vpnTransport=$vpn notif=$tailscaleNotifConnected connected=$connected")
+            Log.i(
+                "IslandTailscale",
+                "state installed=$tailscaleInstalled vpnTransport=$vpn notif=$tailscaleNotifConnected connected=$connected pending=$pending",
+            )
         }
         _tailscale.value = next
         _status.value = _status.value.copy(tailscaleInstalled = next.installed, tailscaleConnected = connected)
-        if (prev != next) emit(IslandEvent.TailscaleChanged(next.installed, connected))
+        if (prev != next) emit(IslandEvent.TailscaleChanged(next.installed, connected, pending))
     }
 
-    fun toggleTailscale(): Boolean = if (_tailscale.value.connected) disconnectTailscale() else connectTailscale()
+    fun toggleTailscale(): Boolean {
+        val state = _tailscale.value
+        if (state.pending != null) return true
+        return if (state.connected) disconnectTailscale() else connectTailscale()
+    }
 
     /** Tailscale automation broadcast: connect the VPN (same intent its Quick Settings tile / Tasker use). */
-    fun connectTailscale(): Boolean = sendTailscaleAction(TAILSCALE_ACTION_CONNECT)
+    fun connectTailscale(): Boolean = sendTailscaleAction(TAILSCALE_ACTION_CONNECT, targetConnected = true)
 
-    fun disconnectTailscale(): Boolean = sendTailscaleAction(TAILSCALE_ACTION_DISCONNECT)
+    fun disconnectTailscale(): Boolean = sendTailscaleAction(TAILSCALE_ACTION_DISCONNECT, targetConnected = false)
 
-    private fun sendTailscaleAction(action: String): Boolean {
+    private fun sendTailscaleAction(action: String, targetConnected: Boolean): Boolean {
         if (!tailscaleInstalled) return false
+        val current = _tailscale.value
+        // Ignore duplicate taps while an action is already waiting for Tailscale's answer.
+        if (current.pending != null) return true
         val intent = Intent(action).setComponent(ComponentName(TAILSCALE_PACKAGE, TAILSCALE_RECEIVER))
-        return runCatching {
+        val sent = runCatching {
             context.sendBroadcast(intent)
             true
         }.getOrDefault(false)
+        if (sent) beginTailscaleTransition(targetConnected)
+        return sent
+    }
+
+    /** Shows the loading transition until [publishTailscale] sees the target state or the timeout expires. */
+    private fun beginTailscaleTransition(targetConnected: Boolean) {
+        val current = _tailscale.value
+        if (!tailscaleInstalled || current.connected == targetConnected) return
+        val pending = TailscaleTransitionPolicy.pendingFor(targetConnected)
+        tailscalePendingJob?.cancel()
+        _tailscale.value = current.copy(pending = pending)
+        Log.i("IslandTailscale", "transition start pending=$pending connected=${current.connected}")
+        emit(IslandEvent.TailscaleChanged(current.installed, current.connected, pending))
+        tailscalePendingJob = scope.launch {
+            delay(TailscaleTransitionPolicy.TIMEOUT_MS)
+            val state = _tailscale.value
+            if (state.pending == pending) {
+                Log.w("IslandTailscale", "transition timeout pending=$pending connected=${state.connected}")
+                tailscalePendingJob = null
+                _tailscale.value = state.copy(pending = null)
+                emit(IslandEvent.TailscaleChanged(state.installed, state.connected, null))
+            }
+        }
     }
 
     /** Opens the Tailscale app (login, exit node, detailed state…). */
@@ -1386,7 +1429,7 @@ class AppGraph(private val context: Context) {
             voipCalls.keys.toList().forEach { key -> VoipKits.forCallKey(key)?.let { publishVoipCall(it) } }
             // Always re-emit the Tailscale control state so toggling its switch / resync brings the pill back.
             val ts = _tailscale.value
-            emit(IslandEvent.TailscaleChanged(ts.installed, ts.connected))
+            emit(IslandEvent.TailscaleChanged(ts.installed, ts.connected, ts.pending))
         }
     }
 

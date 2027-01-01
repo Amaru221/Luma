@@ -82,6 +82,7 @@ import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.TailscaleItem
 import com.floatingisland.core.motion.IslandDimens
 import com.floatingisland.core.motion.IslandMotionTokens
 import kotlinx.coroutines.coroutineScope
@@ -244,7 +245,12 @@ fun IslandStage(
 
     val visualKey = when (state) {
         IslandState.Hidden -> "hidden"
-        is IslandState.Compact -> "compact:${state.active.key}"
+        is IslandState.Compact -> {
+            // Include the Tailscale loading transition so the compact width animates to/from the wider
+            // loading label; payload-only updates keep the same visual key.
+            val pendingSuffix = (state.active as? TailscaleItem)?.pending?.let { ":$it" }.orEmpty()
+            "compact:${state.active.key}$pendingSuffix"
+        }
         is IslandState.Expanded -> "expanded:${state.active.key}:${state.queue.joinToString(",") { it.key }}"
         is IslandState.Alert -> "alert:${state.alert.contentKey}"
         is IslandState.Dismissing -> "dismissing:${state.target}:${state.active?.key}:${state.nextActive?.key}"

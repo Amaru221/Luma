@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
@@ -16,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.shadow
@@ -48,6 +50,7 @@ import com.floatingisland.app.ui.rememberThrottledPhase
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.ChatBrand
 import com.floatingisland.core.model.IslandAlert
+import com.floatingisland.core.model.TailscaleTransition
 import com.floatingisland.core.model.TickSlot
 import kotlin.math.abs
 
@@ -422,6 +425,7 @@ fun leftSlotOptionId(slot: IconSlot): String {
 @Composable
 fun TailscaleSlotIcon(
     connected: Boolean,
+    pending: TailscaleTransition? = null,
     bareSize: Dp = 17.dp,
     bubbleSize: Dp = 22.dp,
     iconSize: Dp = 13.dp,
@@ -430,17 +434,33 @@ fun TailscaleSlotIcon(
     val left = LocalPillLeftStyle.current
     val option = leftSlotOptionId(IconSlot.Tailscale)
     val custom = leftSlotColorOverride(IconSlot.Tailscale)
+    // During a loading transition the glyph morphs towards the target state while the ring spins.
+    val targetConnected = when (pending) {
+        TailscaleTransition.Connecting -> true
+        TailscaleTransition.Disconnecting -> false
+        null -> connected
+    }
+    val ringColor = when {
+        custom != null -> if (targetConnected) custom else custom.copy(alpha = 0.82f)
+        pending != null -> tailscaleTransitionColor(pending)
+        else -> Color(0xFF5BE38F)
+    }
     if (leftStyleHasChip()) {
-        SlotIconBubble(
-            slot = IconSlot.Tailscale,
-            defaultTint = if (connected) Color(0xFF5BE38F) else Color.White.copy(alpha = unlockedAlpha),
-            defaultContainer = if (connected) Color(0xFF5BE38F).copy(alpha = 0.24f) else Color.White.copy(alpha = 0.14f),
-            defaultGradient = null,
-            size = bubbleSize,
-            iconSize = iconSize,
-            off = !connected,
-            defaultAccent = if (connected) Color(0xFF5BE38F) else Color.White.copy(alpha = 0.82f),
-        )
+        Box(modifier = Modifier.size(bubbleSize), contentAlignment = Alignment.Center) {
+            SlotIconBubble(
+                slot = IconSlot.Tailscale,
+                defaultTint = if (targetConnected) Color(0xFF5BE38F) else Color.White.copy(alpha = unlockedAlpha),
+                defaultContainer = if (targetConnected) Color(0xFF5BE38F).copy(alpha = 0.24f) else Color.White.copy(alpha = 0.14f),
+                defaultGradient = null,
+                size = bubbleSize,
+                iconSize = iconSize,
+                off = !targetConnected,
+                defaultAccent = if (targetConnected) Color(0xFF5BE38F) else Color.White.copy(alpha = 0.82f),
+            )
+            if (pending != null) {
+                TailscaleLoadingRing(modifier = Modifier.size(bubbleSize), color = ringColor)
+            }
+        }
         return
     }
     val decorated = Modifier
@@ -451,6 +471,29 @@ fun TailscaleSlotIcon(
                 Modifier.pillContentAnimation(left.animation, left.animationSpeed)
             } else Modifier
         )
+    if (pending != null) {
+        Box(modifier = decorated, contentAlignment = Alignment.Center) {
+            val inner = Modifier.size(bareSize * 0.70f)
+            if (option == "padlock_anim") {
+                AnimatedPadlock(
+                    locked = targetConnected,
+                    modifier = inner,
+                    lockedTint = custom ?: Color(0xFF5BE38F),
+                    unlockedTint = custom?.copy(alpha = unlockedAlpha) ?: Color.White.copy(alpha = unlockedAlpha),
+                )
+            } else {
+                Icon(
+                    imageVector = slotVectorFor(IconSlot.Tailscale, option, off = !targetConnected),
+                    contentDescription = null,
+                    tint = custom?.let { if (targetConnected) it else it.copy(alpha = unlockedAlpha) }
+                        ?: if (targetConnected) Color(0xFF5BE38F) else Color.White.copy(alpha = unlockedAlpha),
+                    modifier = inner,
+                )
+            }
+            TailscaleLoadingRing(modifier = Modifier.size(bareSize), color = ringColor)
+        }
+        return
+    }
     if (option == "padlock_anim") {
         AnimatedPadlock(
             locked = connected,

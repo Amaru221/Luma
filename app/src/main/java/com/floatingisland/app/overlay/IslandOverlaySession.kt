@@ -512,10 +512,13 @@ class IslandOverlaySession(
             graph.toggleCallMute(active?.key ?: "call")
         },
         onTailscaleToggle = {
-            val connected = graph.tailscale.value.connected
-            val ok = if (connected) graph.disconnectTailscale() else graph.connectTailscale()
-            if (!ok) {
-                emitNotice(IslandAlert("Tailscale no disponible", AlertIcon.Info, 0xFF9AD7FF, 1_800L))
+            val ts = graph.tailscale.value
+            // While the loading transition is pending, repeated taps are ignored (no duplicate broadcasts).
+            if (ts.pending == null) {
+                val ok = if (ts.connected) graph.disconnectTailscale() else graph.connectTailscale()
+                if (!ok) {
+                    emitNotice(IslandAlert("Tailscale no disponible", AlertIcon.Info, 0xFF9AD7FF, 1_800L))
+                }
             }
         },
         onTailscaleOpen = {
@@ -579,7 +582,15 @@ class IslandOverlaySession(
                 // Light structural log (only when stage content/queue changes, not on payload ticks) so the
                 // real overlay behaviour can be verified from adb/logcat without guessing from pixels.
                 fun labelOf(item: IslandItem): String =
-                    if (item is TailscaleItem) "tailscale(${if (item.connected) "on" else "off"})" else item.key
+                    if (item is TailscaleItem) {
+                        val state = when {
+                            item.pending == com.floatingisland.core.model.TailscaleTransition.Connecting -> "connecting"
+                            item.pending == com.floatingisland.core.model.TailscaleTransition.Disconnecting -> "disconnecting"
+                            item.connected -> "on"
+                            else -> "off"
+                        }
+                        "tailscale($state)"
+                    } else item.key
                 val visual = when (state) {
                     IslandState.Hidden -> "Hidden"
                     is IslandState.Compact -> "Compact(active=${labelOf(state.active)}, queue=[${state.queue.joinToString(",") { labelOf(it) }}])"
@@ -609,7 +620,7 @@ class IslandOverlaySession(
                     is IslandState.Alert -> state.previous
                     is IslandState.Dismissing -> state.nextActive ?: state.active
                 }
-                val tailscaleOffInFront = frontItem is TailscaleItem && !frontItem.connected
+                val tailscaleOffInFront = frontItem is TailscaleItem && !frontItem.effectiveConnected
                 val idleInFront = frontItem is IdleItem
                 val navigationFrom = userPillNavigationFromKey
                 if (navigationFrom != null && frontItem?.key != navigationFrom) {
@@ -912,7 +923,7 @@ class IslandOverlaySession(
                     st is IslandState.Hidden && !isEffectivelyHidden() -> coordinator.send(IslandIntent.Focus(idle))
                     st is IslandState.Compact -> {
                         val active = st.active
-                        if (active is TailscaleItem && !active.connected) coordinator.send(IslandIntent.FocusKeeping(idle))
+                        if (active is TailscaleItem && !active.effectiveConnected) coordinator.send(IslandIntent.FocusKeeping(idle))
                     }
                 }
             }
@@ -1111,7 +1122,8 @@ class IslandOverlaySession(
 
             is IslandEvent.TailscaleChanged -> {
                 val connected = event.connected
-                val rising = connected && !lastTailscaleConnected
+                val pending = event.pending
+                val rising = connected && !lastTailscaleConnected && pending == null
                 lastTailscaleConnected = connected
                 if (!settings.tailscalePillEnabled || !event.installed) {
                     pendingConnectedTailscalePromotion = false
@@ -1123,9 +1135,11 @@ class IslandOverlaySession(
                 // Pinned control while the Home switch is enabled. Connected it is a top principal and
                 // takes the front on the real connection edge; disconnected it ranks below Idle, so the
                 // state collector hands the stage to Idle (or the best queued pill) and keeps Tailscale
-                // Off queued. A payload change is an Update, so the padlock animates in place instead of
-                // re-entering. Once the user swipes to another pill it stays there (R56).
-                showLive(TailscaleItem(key = "tailscale", connected = connected))
+                // Off queued. While an action is in flight (pending Connecting/Disconnecting) the same
+                // item is updated in place so the widget plays its loading transition and never yields
+                // to Idle mid-connect. A payload change is an Update, so the padlock animates in place
+                // instead of re-entering. Once the user swipes to another pill it stays there (R56).
+                showLive(TailscaleItem(key = "tailscale", connected = connected, pending = pending))
             }
 
             is IslandEvent.CallChanged -> {

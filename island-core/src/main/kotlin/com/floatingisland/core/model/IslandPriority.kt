@@ -6,7 +6,7 @@ fun IslandItem.priority(): Int = when (this) {
     // Tailscale is a top principal only while the VPN is connected. Disconnected it is just an idle
     // control: it ranks below Idle (60) and every real pill, so with the Idle pill enabled the resting
     // island stays on Idle and Tailscale Off waits in the queue (one swipe / tap on the stack away).
-    is TailscaleItem -> if (connected) IslandKind.Tailscale.rank else IslandKind.Idle.rank + 1
+    is TailscaleItem -> if (effectiveConnected) IslandKind.Tailscale.rank else IslandKind.Idle.rank + 1
     is MusicItem -> if (isPlaying) IslandKind.Music.rank else IslandKind.Music.rank + 1
     is ChargingItem -> if (isCharging) IslandKind.Charging.rank else IslandKind.Charging.rank + 1
     is FlashlightItem -> if (isOn) IslandKind.Flashlight.rank else IslandKind.Flashlight.rank + 1

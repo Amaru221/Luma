@@ -66,18 +66,31 @@ data class MusicItem(
     val progress: Float get() = if (durationMs <= 0L) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
 }
 
+/** In-flight Tailscale action shown as a loading transition until the VPN state confirms it. */
+enum class TailscaleTransition { Connecting, Disconnecting }
+
 /**
  * Tailscale control pill: a pinned principal control that stays available while the Home switch is on.
  * [connected] mirrors the real VPN state (ConnectivityManager TRANSPORT_VPN owned by
- * com.tailscale.ipn); tapping connect / disconnect sends Tailscale's automation broadcasts.
+ * com.tailscale.ipn); tapping connect / disconnect sends Tailscale's automation broadcasts and sets
+ * [pending] while the VPN acknowledges the action (the widget shows a loading transition until the
+ * real state changes or the timeout clears it).
  * While disconnected it ranks below Idle (see [priority]), so with the Idle pill enabled the island rests
  * on Idle and Tailscale Off stays in the queue until the user swipes or opens the stack to connect it.
+ * While connecting it keeps the connected rank so the loading widget never yields to Idle mid-transition.
  */
 data class TailscaleItem(
     override val key: String = "tailscale",
     val connected: Boolean = false,
+    val pending: TailscaleTransition? = null,
 ) : IslandItem {
     override val kind: IslandKind get() = IslandKind.Tailscale
+
+    /** Connected for presence/priority purposes: also true while a connect action is in flight. */
+    val effectiveConnected: Boolean get() = connected || pending == TailscaleTransition.Connecting
+
+    /** True while the widget must show the loading transition instead of the settled state. */
+    val transitioning: Boolean get() = pending != null
 }
 
 /** Phone call phase shown by the call pill. */

@@ -83,7 +83,7 @@ object PresencePolicy {
         idlePillEnabled: Boolean,
         chosenByUser: Boolean,
     ): IslandItem? = when {
-        active.connected -> null
+        active.effectiveConnected -> null
         chosenByUser && firstQueued != null -> null
         firstQueued != null -> firstQueued
         idlePillEnabled -> com.floatingisland.core.model.IdleItem()

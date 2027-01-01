@@ -235,6 +235,7 @@ private fun HoleLeftWing(item: IslandItem) {
         // the "Tailscale" icon slot can swap it for a classic lock, shield or key and recolor it.
         is TailscaleItem -> TailscaleSlotIcon(
             connected = item.connected,
+            pending = item.pending,
             bareSize = 17.dp,
             bubbleSize = 22.dp,
             iconSize = 13.dp,
@@ -460,12 +461,28 @@ private fun HoleRightWing(item: IslandItem) {
             )
         }
 
-        is TailscaleItem -> WingValue(
-            text = if (item.connected) "On" else "Off",
-            color = if (item.connected) Color(0xFF5BE38F) else Color.White.copy(alpha = 0.58f),
-            fontSize = 11.5f,
-            weight = FontWeight.SemiBold,
-        )
+        is TailscaleItem -> {
+            val pending = item.pending
+            if (pending != null) {
+                val right = LocalPillRightStyle.current
+                val sideColor = right?.color
+                    ?.takeIf { it != com.floatingisland.app.data.IconColorOption.Auto }
+                    ?.argb?.let { Color(it) }
+                Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) {
+                    TailscaleLoadingRing(
+                        modifier = Modifier.size(14.dp),
+                        color = sideColor ?: tailscaleTransitionColor(pending),
+                    )
+                }
+            } else {
+                WingValue(
+                    text = if (item.connected) "On" else "Off",
+                    color = if (item.connected) Color(0xFF5BE38F) else Color.White.copy(alpha = 0.58f),
+                    fontSize = 11.5f,
+                    weight = FontWeight.SemiBold,
+                )
+            }
+        }
 
         is MusicItem -> EqualizerBars(
             active = item.isPlaying,

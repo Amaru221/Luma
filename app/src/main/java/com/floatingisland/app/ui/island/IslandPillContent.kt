@@ -118,6 +118,7 @@ import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.RecordingItem
 import com.floatingisland.core.model.TailscaleItem
+import com.floatingisland.core.model.TailscaleTransition
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
 import com.floatingisland.core.model.VolumeItem
@@ -390,13 +391,21 @@ private fun CallPill(item: CallItem, modifier: Modifier) {
 @Composable
 private fun TailscalePill(item: TailscaleItem, modifier: Modifier) {
     val custom = leftSlotColorOverride(IconSlot.Tailscale)
-    val tint = custom?.let { if (item.connected) it else it.copy(alpha = 0.62f) }
-        ?: if (item.connected) Color(0xFF5BE38F) else Color.White.copy(alpha = 0.62f)
+    val pending = item.pending
+    val tint = when {
+        pending != null -> custom?.let {
+            if (pending == TailscaleTransition.Connecting) it else it.copy(alpha = 0.82f)
+        } ?: tailscaleTransitionColor(pending)
+        custom != null -> if (item.connected) custom else custom.copy(alpha = 0.62f)
+        item.connected -> Color(0xFF5BE38F)
+        else -> Color.White.copy(alpha = 0.62f)
+    }
     val right = LocalPillRightStyle.current
     val rightColor = right?.color?.takeIf { it != IconColorOption.Auto }?.argb?.let { Color(it) }
     PillRow(modifier, horizontalPadding = 9.dp) {
         TailscaleSlotIcon(
             connected = item.connected,
+            pending = pending,
             bareSize = 17.dp,
             bubbleSize = 22.dp,
             iconSize = 13.dp,
@@ -404,7 +413,8 @@ private fun TailscalePill(item: TailscaleItem, modifier: Modifier) {
         )
         Spacer(Modifier.width(5.dp))
         Text(
-            text = if (item.connected) "Tailscale On" else "Tailscale Off",
+            text = pending?.let { tailscalePendingLabel(it) }
+                ?: if (item.connected) "Tailscale On" else "Tailscale Off",
             modifier = Modifier
                 .then(if (right != null) Modifier.pillVariant(right.variant) else Modifier)
                 .then(
@@ -414,6 +424,7 @@ private fun TailscalePill(item: TailscaleItem, modifier: Modifier) {
                 ),
             style = TextStyle(color = rightColor ?: tint, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

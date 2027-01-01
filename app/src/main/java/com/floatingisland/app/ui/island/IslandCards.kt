@@ -137,6 +137,7 @@ import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.RecordingItem
 import com.floatingisland.core.model.TailscaleItem
+import com.floatingisland.core.model.TailscaleTransition
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
 import com.floatingisland.core.model.VolumeItem
@@ -439,24 +440,40 @@ private fun CallActionButton(
 private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
     val glassBgAlpha = LocalCardGlassAlpha.current
     val on = item.connected
+    val pending = item.pending
+    val busy = pending != null
+    // During a loading transition the glyph/colours morph towards the target state while the ring spins.
+    val targetOn = when (pending) {
+        TailscaleTransition.Connecting -> true
+        TailscaleTransition.Disconnecting -> false
+        null -> on
+    }
     val tsSettings = LocalIslandSettings.current
     val tsOption = tsSettings.iconOptionId(IconSlot.Tailscale)
     val tsCustom = tsSettings.iconColorOption(IconSlot.Tailscale).argb?.let { Color(it) }
-    // Accent: the user's icon colour (if any), connected green, or the calm blue of the disconnected state.
+    // Accent: the user's icon colour (if any), the loading transition colour, connected green, or the
+    // calm blue of the disconnected state.
     val accent = when {
+        pending != null -> tsCustom?.let { if (targetOn) it else it.copy(alpha = 0.80f) }
+            ?: tailscaleTransitionColor(pending)
         tsCustom != null -> if (on) tsCustom else tsCustom.copy(alpha = 0.62f)
         on -> Color(0xFF5BE38F)
         else -> Color(0xFF9AD7FF)
     }
     val primaryInteraction = remember { MutableInteractionSource() }
     val openInteraction = remember { MutableInteractionSource() }
-    val ink = if (on) Color.White else Color(0xFF07130C)
+    val ink = if (busy) Color(0xFF07130C) else if (on) Color.White else Color(0xFF07130C)
     val glyphTint = if (tsCustom != null) {
-        if (on) tsCustom else tsCustom.copy(alpha = 0.72f)
-    } else if (on) {
+        if (targetOn) tsCustom else tsCustom.copy(alpha = 0.72f)
+    } else if (targetOn) {
         Color(0xFF07130C)
     } else {
         Color.White.copy(alpha = 0.85f)
+    }
+    val headerRingColor = when {
+        tsCustom != null -> if (targetOn) tsCustom else tsCustom.copy(alpha = 0.80f)
+        targetOn -> Color.White.copy(alpha = 0.92f)
+        else -> tailscaleTransitionColor(TailscaleTransition.Disconnecting)
     }
 
     Box(
@@ -466,14 +483,14 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1712), Color(0xFF070A09)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = if (on) 0.18f else 0.10f), Color.Transparent),
+                        colors = listOf(accent.copy(alpha = if (targetOn) 0.18f else 0.10f), Color.Transparent),
                         center = Offset(size.width * 0.08f, 0f),
                         radius = size.width * 0.62f,
                     )
                 )
             }
             // Minimal layout (R36): compact 30 dp header + slimmer 36 dp actions; no dead middle gap and no
-            // redundant On/Off chip — the status dot + one-line state already say everything.
+            // redundant On/Off chip - the status dot + one-line state already say everything.
             .padding(start = 14.dp, end = 14.dp, top = 11.dp + LocalCardTopInset.current, bottom = 11.dp)
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -486,11 +503,11 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                             when {
                                 tsCustom != null -> Brush.linearGradient(
                                     listOf(
-                                        tsCustom.copy(alpha = if (on) 0.30f else 0.16f),
-                                        tsCustom.copy(alpha = if (on) 0.14f else 0.08f),
+                                        tsCustom.copy(alpha = if (targetOn) 0.30f else 0.16f),
+                                        tsCustom.copy(alpha = if (targetOn) 0.14f else 0.08f),
                                     )
                                 )
-                                on -> Brush.linearGradient(listOf(Color(0xFF9FF0B8), Color(0xFF3BB273)))
+                                targetOn -> Brush.linearGradient(listOf(Color(0xFF9FF0B8), Color(0xFF3BB273)))
                                 else -> Brush.linearGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.06f)))
                             }
                         ),
@@ -499,18 +516,21 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                     if (tsOption == "padlock_anim") {
                         // Padlock animates shut on connect and springs open on disconnect.
                         AnimatedPadlock(
-                            locked = on,
+                            locked = targetOn,
                             modifier = Modifier.size(17.dp),
-                            lockedTint = if (tsCustom != null) glyphTint else if (on) Color(0xFF07130C) else Color.White.copy(alpha = 0.85f),
+                            lockedTint = if (tsCustom != null) glyphTint else if (targetOn) Color(0xFF07130C) else Color.White.copy(alpha = 0.85f),
                             unlockedTint = if (tsCustom != null) tsCustom.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.85f),
                         )
                     } else {
                         Icon(
-                            imageVector = slotVectorFor(IconSlot.Tailscale, tsOption, off = !on),
+                            imageVector = slotVectorFor(IconSlot.Tailscale, tsOption, off = !targetOn),
                             contentDescription = null,
                             tint = glyphTint,
                             modifier = Modifier.size(16.dp),
                         )
+                    }
+                    if (busy) {
+                        TailscaleLoadingRing(modifier = Modifier.size(30.dp), color = headerRingColor)
                     }
                 }
                 Spacer(Modifier.width(9.dp))
@@ -535,9 +555,10 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = if (on) "VPN conectada" else "VPN desconectada",
+                            text = pending?.let { tailscalePendingLabel(it) }
+                                ?: if (on) "VPN conectada" else "VPN desconectada",
                             style = TextStyle(
-                                color = if (on) accent else Color.White.copy(alpha = 0.58f),
+                                color = if (busy || on) accent else Color.White.copy(alpha = 0.58f),
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium,
                             ),
@@ -555,34 +576,47 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Slim primary action (36 dp): Conectar / Desconectar.
+                // Slim primary action (36 dp): Conectar / Desconectar (or the loading transition label).
                 Row(
                     modifier = Modifier
                         .weight(1f)
                         .height(36.dp)
                         .pressScale(primaryInteraction, pressedScale = 0.96f)
                         .clip(RoundedCornerShape(50))
-                        .background(if (on) Color(0xFFD54B44) else Color(0xFF66E09A))
+                        .background(
+                            when {
+                                busy -> accent
+                                on -> Color(0xFFD54B44)
+                                else -> Color(0xFF66E09A)
+                            }
+                        )
                         .clickable(
                             interactionSource = primaryInteraction,
                             indication = null,
+                            enabled = !busy,
                             role = Role.Button,
                             onClick = callbacks.onTailscaleToggle,
                         ),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = if (on) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = ink,
-                        modifier = Modifier.size(15.dp),
-                    )
+                    if (busy) {
+                        TailscaleLoadingRing(modifier = Modifier.size(15.dp), color = ink)
+                    } else {
+                        Icon(
+                            imageVector = if (on) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = ink,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        text = if (on) "Desconectar" else "Conectar",
+                        text = pending?.let { tailscalePendingLabel(it) }
+                            ?: if (on) "Desconectar" else "Conectar",
                         style = TextStyle(color = ink, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 // Quiet secondary action: "Abrir app" as a low-key chip instead of a second big filled button.
