@@ -1136,6 +1136,14 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 89 - Fix reconocimiento de reproducción de YouTube en la píldora de música (rama `fix/youtube-media-recognition`, cerrado en código; falta YouTube real en Nothing A065)
+
+- **Causa:** el `MediaSessionSource` event-driven solo enlazaba el callback de la sesión seleccionada; si YouTube (u otra app de vídeo) se vuelve activa con estado inicial no usable (`STATE_NONE`/pausado sin metadatos) y publica `PLAYING` después, el listener de sesiones activas no se dispara y nunca se detectaba (regresión frente al polling de 500 ms).
+- **Fix:** `MediaSessionSource` enlaza callbacks `onPlaybackStateChanged`/`onMetadataChanged`/`onSessionDestroyed` en todas las sesiones activas mediante `boundSessions` por `MediaSession.Token`, desregistrándolos al desaparecer/emitGone; `setActiveController` compara por token para no limpiar seeks pendientes ni rebotar callbacks entre ticks.
+- **Validación:** 293 unitarios OK (90 core + 203 app); builds debug y release OK. Pendiente probar con YouTube real en Nothing A065.
+
+---
+
 ---
 
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
@@ -1486,6 +1494,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 86 | R86 | Pedido: corregir barra de progreso y seek de reproducción/vídeo (rama `fix/media-seek-slider` desde `main`) | `MediaChangeDetector` con seeks pausados/saltos; `MediaSessionSource` seek siempre + objetivo pendiente optimista con timeout 1,4 s y `MediaSessionPolicy.seekTargetMs`/`isSeekSettled`; `WaveSlider.onProgressCommit` (seek único al soltar, live en brillo/volumen) + `rememberUpdatedState`; overlay con posición optimista; `WaveSliderGestureTest` | 292 unitarios OK (90 core + 202 app); 3 tests instrumentados OK (2 gestos + 108 goldens); builds debug/release OK; pendiente validar con app de vídeo real en Nothing A065 | **Hecho en emulador** (falta dispositivo físico) |
 | 87 | R87 | Pedido: corregir que la linterna no permite modificar los lúmenes del flash (rama `fix/flashlight-brightness` desde `main`) | `TorchKit.bestCamera` elige cámara con flash de mayor rango de fuerza; `TorchSource` enumera cámaras, reintenta detección temprana (2×1,5 s), refresca en `setTorch`, verifica `getTorchStrengthLevel`, preactiva/reintenta con pulso off→on oculto 400 ms y deduplica niveles mapeados iguales; UI sin cambios | 293 unitarios OK (90 core + 203 app); builds debug/release OK; emulador: Live Turn on/off con `turnOnTorchWithStrengthLevel level=10/10` y CameraService; HAL con max=1 mantiene aviso; pendiente hardware real Nothing A065 | **Hecho en emulador** (falta dispositivo físico) |
 | 88 | R88 | Pedido: generar la 1.8.2, tag y lanzar release | Bump `versionCode 20` / `versionName 1.8.2`; `assembleRelease` firmada R8; `releases/luma-1.8.2.apk`, `luma-1.8.2-mapping.txt.gz`, `SHA256SUMS.txt` y `RELEASE_NOTES.md` en inglés solo 1.8.2; READMEs ES/EN/FR/PT actualizados a 1.8.2 (293 tests, 108 goldens, 279 reglas, fixes de seek y linterna); Baseline Profile 279 reglas | APK 1 923 459 B SHA-256 `89a209d2.8e0b3a`; mapping 2 759 847 B SHA-256 `f0330f59.2c5c`; `apksigner` v2 y `zipalign` OK; 293 tests / 3 instrumentados (108 goldens + 2 gestos) OK; instalado y arrancado en emulador (versionName 1.8.2, versionCode 20); tag `v1.8.2` y GitHub Release publicados | **Hecho** |
+| 89 | R89 | Pedido: nueva rama para corregir que la píldora de música no reconoce la reproducción de YouTube (rama `fix/youtube-media-recognition` desde `main`) | `MediaSessionSource` enlaza callbacks de estado/metadatos en todas las sesiones activas (`boundSessions` por token), no solo en la elegida; `setActiveController` por token; desregistro al desaparecer/emitGone | 293 unitarios OK (90 core + 203 app); builds debug y release OK; pendiente verificar con YouTube real en Nothing A065 | **Hecho en código** (falta prueba real) |
 
 ---
 

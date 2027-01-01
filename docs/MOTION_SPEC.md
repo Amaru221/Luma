@@ -594,3 +594,11 @@ es `null` y no se compone el canvas (cero animación en Música, Idle, overlays 
 | `TorchSource` | Reintenta detección de capacidades 2 veces cada 1,5 s si el máximo inicial es <= 1 y refresca en `setTorch`; `tryStrength` llama a `turnOnTorchWithStrengthLevel` y verifica con `getTorchStrengthLevel`; si falla o aplica el nivel por defecto reintenta con preactivación `setTorchMode(true)` + fuerza (pulso interno off→on si ya estaba encendida) ocultando callbacks `off` 400 ms; deduplica llamadas si el nivel mapeado no cambió; `currentLevel` se sincroniza con `onTorchModeChanged`/`onTorchStrengthLevelChanged`. |
 | Límite de plataforma | Con `strengthMaximumLevel <= 1` la API pública no permite variar lúmenes; la tarjeta muestra "Brightness fixed on this phone". |
 | Verificación | 293 unitarios OK (incluye selección de cámara en `TorchKitTest`); builds debug/release OK; emulador API 34 con flash virtual verifica encendido en nivel 10/10 y apagado. Pendiente hardware real. |
+
+## 37. Detección event-driven de sesiones de vídeo (ronda 89)
+
+| Pieza | Regla / valor |
+|---|---|
+| `MediaSessionSource` | Callbacks `onPlaybackStateChanged` / `onMetadataChanged` / `onSessionDestroyed` registrados en **todas** las sesiones activas (mapa `boundSessions` por `MediaSession.Token`), con desregistro cuando dejan de estar activas o en `emitGone`. Así una sesión que nace activa pero no usable (YouTube con `STATE_NONE`/pausa sin metadatos) y luego pasa a `PLAYING` despierta el refresh sin polling. |
+| Selección/controles | `MediaSessionPolicy.selectSession` sigue prefiriendo reproducción activa (PLAYING/BUFFERING/FAST_FORWARDING) aunque no haya metadatos; `setActiveController` identifica la sesión por token para no reiniciar el seek pendiente. |
+| Verificación | 293 unitarios OK; builds debug/release OK; pendiente YouTube real en Nothing A065. |
