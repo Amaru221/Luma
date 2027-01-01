@@ -269,6 +269,84 @@ class PillCustomizationTest {
     }
 
     @Test
+    fun `x and instagram notification rows get their own brand icon option and preview`() {
+        assertEquals(ChatBrand.X, messageBrandForTick(TickSlot.XNotifications))
+        assertEquals(ChatBrand.Instagram, messageBrandForTick(TickSlot.InstagramNotifications))
+        assertEquals("brand_x", messageBrandOptionId(ChatBrand.X))
+        assertEquals("brand_instagram", messageBrandOptionId(ChatBrand.Instagram))
+        assertTrue(isMessageBrandOptionId("brand_x"))
+        assertTrue(isMessageBrandOptionId("brand_instagram"))
+        assertEquals(
+            pillCustomKey(IconSlot.Message, TickSlot.XNotifications),
+            messageContactKeyForBrand(ChatBrand.X),
+        )
+        assertEquals(
+            pillCustomKey(IconSlot.Message, TickSlot.InstagramNotifications),
+            messageContactKeyForBrand(ChatBrand.Instagram),
+        )
+        val xSpec = previewSpecFor(IconEditTarget(slot = IconSlot.Message, tickSlot = TickSlot.XNotifications))
+        assertEquals(ChatBrand.X, (xSpec.item as NotificationItem).brand)
+        assertEquals(TickSlot.XNotifications, xSpec.alert?.tickSlot)
+        assertEquals(ChatBrand.X, xSpec.alert?.brand)
+        val instagramSpec = previewSpecFor(IconEditTarget(slot = IconSlot.Message, tickSlot = TickSlot.InstagramNotifications))
+        assertEquals(ChatBrand.Instagram, (instagramSpec.item as NotificationItem).brand)
+        assertEquals(TickSlot.InstagramNotifications, instagramSpec.alert?.tickSlot)
+        assertEquals(ChatBrand.Instagram, instagramSpec.alert?.brand)
+        // Both social rows resolve their own customization keys and tick owners.
+        assertEquals(
+            pillCustomKey(IconSlot.Message, TickSlot.XNotifications),
+            NotificationItem(sender = "A", message = "B", brand = ChatBrand.X).pillCustomKey(),
+        )
+        assertEquals(
+            pillCustomKey(IconSlot.Message, TickSlot.InstagramNotifications),
+            NotificationItem(sender = "A", message = "B", brand = ChatBrand.Instagram).pillCustomKey(),
+        )
+        assertEquals(
+            TickSlot.XNotifications,
+            tickSlotFor(IslandAlert("Nueva notificación", AlertIcon.Message, 0xFFE7E9EA, brand = ChatBrand.X)),
+        )
+        assertEquals(
+            TickSlot.InstagramNotifications,
+            tickSlotFor(IslandAlert("Nueva notificación", AlertIcon.Message, 0xFFE1306C, brand = ChatBrand.Instagram)),
+        )
+    }
+
+    @Test
+    fun `additional social networks get their own brand option preview and contact keys`() {
+        val expected = listOf(
+            Triple(TickSlot.ThreadsNotifications, ChatBrand.Threads, "brand_threads"),
+            Triple(TickSlot.FacebookNotifications, ChatBrand.Facebook, "brand_facebook"),
+            Triple(TickSlot.TikTokNotifications, ChatBrand.TikTok, "brand_tiktok"),
+            Triple(TickSlot.LinkedInNotifications, ChatBrand.LinkedIn, "brand_linkedin"),
+            Triple(TickSlot.RedditNotifications, ChatBrand.Reddit, "brand_reddit"),
+            Triple(TickSlot.PinterestNotifications, ChatBrand.Pinterest, "brand_pinterest"),
+            Triple(TickSlot.BlueskyNotifications, ChatBrand.Bluesky, "brand_bluesky"),
+            Triple(TickSlot.MastodonNotifications, ChatBrand.Mastodon, "brand_mastodon"),
+        )
+        expected.forEach { (tick, brand, optionId) ->
+            assertEquals(brand, messageBrandForTick(tick))
+            assertEquals(optionId, messageBrandOptionId(brand))
+            assertTrue(isMessageBrandOptionId(optionId))
+            assertEquals(
+                pillCustomKey(IconSlot.Message, tick),
+                messageContactKeyForBrand(brand),
+            )
+            val spec = previewSpecFor(IconEditTarget(slot = IconSlot.Message, tickSlot = tick))
+            assertEquals(brand, (spec.item as NotificationItem).brand)
+            assertEquals(tick, spec.alert?.tickSlot)
+            assertEquals(brand, spec.alert?.brand)
+            assertEquals(
+                pillCustomKey(IconSlot.Message, tick),
+                NotificationItem(sender = "A", message = "B", brand = brand).pillCustomKey(),
+            )
+            assertEquals(
+                tick,
+                tickSlotFor(IslandAlert("Nueva notificación", AlertIcon.Message, 0xFF123456, brand = brand)),
+            )
+        }
+    }
+
+    @Test
     fun `live preview uses the exact overlay geometry for hole mode, flat mode and custom sizes`() {
         val charging = ChargingItem(percent = 82)
         val hole = previewPillGeometry(IslandSettings.DEFAULTS, charging, null, screenWidthDp = 360f)

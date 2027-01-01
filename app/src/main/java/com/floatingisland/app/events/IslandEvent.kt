@@ -135,6 +135,18 @@ data class LiveStatus(
     val lastSignalReply: String? = null,
     /** Last text captured by the Discord message test receiver (RemoteInput round trip). */
     val lastDiscordReply: String? = null,
+    /** Last text captured by the X notification test receiver (RemoteInput round trip). */
+    val lastXReply: String? = null,
+    /** Last text captured by the Instagram notification test receiver (RemoteInput round trip). */
+    val lastInstagramReply: String? = null,
+    val lastThreadsReply: String? = null,
+    val lastFacebookReply: String? = null,
+    val lastTikTokReply: String? = null,
+    val lastLinkedInReply: String? = null,
+    val lastRedditReply: String? = null,
+    val lastPinterestReply: String? = null,
+    val lastBlueskyReply: String? = null,
+    val lastMastodonReply: String? = null,
     /** Tailscale control pill status. */
     val tailscaleInstalled: Boolean = false,
     val tailscaleConnected: Boolean = false,

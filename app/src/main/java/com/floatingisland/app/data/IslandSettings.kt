@@ -109,6 +109,18 @@ data class IslandSettings(
     val discordMessagesEnabled: Boolean = true,
     /** Discord voice/video call pill (resolve from the Discord call notification actions). */
     val discordCallsEnabled: Boolean = false,
+    /** N28: X (Twitter) notifications and direct messages (brand pill + direct actions/inline reply). */
+    val xNotificationsEnabled: Boolean = true,
+    /** N28: Instagram notifications and direct messages (brand pill + direct actions/inline reply). */
+    val instagramNotificationsEnabled: Boolean = true,
+    val threadsNotificationsEnabled: Boolean = true,
+    val facebookNotificationsEnabled: Boolean = true,
+    val tiktokNotificationsEnabled: Boolean = true,
+    val linkedinNotificationsEnabled: Boolean = true,
+    val redditNotificationsEnabled: Boolean = true,
+    val pinterestNotificationsEnabled: Boolean = true,
+    val blueskyNotificationsEnabled: Boolean = true,
+    val mastodonNotificationsEnabled: Boolean = true,
     /** Pinned Tailscale control pill (On/Off): stays available to connect / disconnect Tailscale. */
     val tailscalePillEnabled: Boolean = false,
     /** N2: silence notification pills while the system Do Not Disturb filter is active. */

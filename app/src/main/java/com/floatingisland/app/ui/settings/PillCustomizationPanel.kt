@@ -198,6 +198,16 @@ private fun previewAlertForTick(tick: TickSlot): IslandAlert = when (tick) {
     TickSlot.TelegramMessages -> IslandAlert("Nuevo mensaje", AlertIcon.Message, 0xFF2AABEE, brand = ChatBrand.Telegram, tickSlot = tick)
     TickSlot.SignalMessages -> IslandAlert("Nuevo mensaje", AlertIcon.Message, 0xFF3A76F0, brand = ChatBrand.Signal, tickSlot = tick)
     TickSlot.DiscordMessages -> IslandAlert("Nuevo mensaje", AlertIcon.Message, 0xFF5865F2, brand = ChatBrand.Discord, tickSlot = tick)
+    TickSlot.XNotifications -> IslandAlert("Nueva notificación", AlertIcon.Message, 0xFFE7E9EA, brand = ChatBrand.X, tickSlot = tick)
+    TickSlot.InstagramNotifications -> IslandAlert("Nueva notificación", AlertIcon.Message, 0xFFE1306C, brand = ChatBrand.Instagram, tickSlot = tick)
+    TickSlot.ThreadsNotifications -> IslandAlert("Nueva notificación", AlertIcon.Message, 0xFFE7E9EA, brand = ChatBrand.Threads, tickSlot = tick)
+    TickSlot.FacebookNotifications -> IslandAlert("Nueva notificación", AlertIcon.Message, 0xFF1877F2, brand = ChatBrand.Facebook, tickSlot = tick)
+    TickSlot.TikTokNotifications -> IslandAlert("Nueva notificación", AlertIcon.Message, 0xFFFE2C55, brand = ChatBrand.TikTok, tickSlot = tick)
+    TickSlot.LinkedInNotifications -> IslandAlert("Nueva notificación", AlertIcon.Message, 0xFF0A66C2, brand = ChatBrand.LinkedIn, tickSlot = tick)
+    TickSlot.RedditNotifications -> IslandAlert("Nueva notificación", AlertIcon.Message, 0xFFFF4500, brand = ChatBrand.Reddit, tickSlot = tick)
+    TickSlot.PinterestNotifications -> IslandAlert("Nueva notificación", AlertIcon.Message, 0xFFE60023, brand = ChatBrand.Pinterest, tickSlot = tick)
+    TickSlot.BlueskyNotifications -> IslandAlert("Nueva notificación", AlertIcon.Message, 0xFF1185FE, brand = ChatBrand.Bluesky, tickSlot = tick)
+    TickSlot.MastodonNotifications -> IslandAlert("Nueva notificación", AlertIcon.Message, 0xFF6364FF, brand = ChatBrand.Mastodon, tickSlot = tick)
     TickSlot.Notifications -> IslandAlert("Nueva notificación", AlertIcon.Message, 0xFF7FD8A4, tickSlot = tick)
     TickSlot.Browser -> IslandAlert("Nueva pestaña", AlertIcon.Info, 0xFF8FC7FF, tickSlot = tick)
     TickSlot.Calls -> IslandAlert("Llamada entrante", AlertIcon.Phone, 0xFF66E09A, tickSlot = tick)
@@ -249,6 +259,16 @@ private fun previewItemForTick(tick: TickSlot): IslandItem? = when (tick) {
     TickSlot.TelegramMessages -> NotificationItem(appLabel = "Telegram", sender = "Diego", message = "Te paso la ubicación", accent = 0xFF2AABEE, brand = ChatBrand.Telegram, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
     TickSlot.SignalMessages -> NotificationItem(appLabel = "Signal", sender = "Emma", message = "¿Nos vemos esta tarde?", accent = 0xFF3A76F0, brand = ChatBrand.Signal, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
     TickSlot.DiscordMessages -> NotificationItem(appLabel = "Discord", sender = "Alex", message = "¿Entras a la llamada?", accent = 0xFF5865F2, brand = ChatBrand.Discord, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.XNotifications -> NotificationItem(appLabel = "X", sender = "Lucía", message = "Te ha mencionado en una publicación", accent = 0xFFE7E9EA, brand = ChatBrand.X, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.InstagramNotifications -> NotificationItem(appLabel = "Instagram", sender = "Marta", message = "Le ha gustado tu publicación", accent = 0xFFE1306C, brand = ChatBrand.Instagram, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.ThreadsNotifications -> NotificationItem(appLabel = "Threads", sender = "Lucía", message = "Ha respondido a tu hilo", accent = 0xFFE7E9EA, brand = ChatBrand.Threads, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.FacebookNotifications -> NotificationItem(appLabel = "Facebook", sender = "Carlos", message = "Le ha gustado tu publicación", accent = 0xFF1877F2, brand = ChatBrand.Facebook, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.TikTokNotifications -> NotificationItem(appLabel = "TikTok", sender = "Sofía", message = "Ha comentado tu vídeo", accent = 0xFFFE2C55, brand = ChatBrand.TikTok, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.LinkedInNotifications -> NotificationItem(appLabel = "LinkedIn", sender = "Elena", message = "Te ha enviado una invitación", accent = 0xFF0A66C2, brand = ChatBrand.LinkedIn, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.RedditNotifications -> NotificationItem(appLabel = "Reddit", sender = "Alex", message = "Ha respondido a tu comentario", accent = 0xFFFF4500, brand = ChatBrand.Reddit, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.PinterestNotifications -> NotificationItem(appLabel = "Pinterest", sender = "Nora", message = "Ha guardado tu idea", accent = 0xFFE60023, brand = ChatBrand.Pinterest, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.BlueskyNotifications -> NotificationItem(appLabel = "Bluesky", sender = "Marta", message = "Te ha mencionado en una publicación", accent = 0xFF1185FE, brand = ChatBrand.Bluesky, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
+    TickSlot.MastodonNotifications -> NotificationItem(appLabel = "Mastodon", sender = "Diego", message = "Ha respondido a tu publicación", accent = 0xFF6364FF, brand = ChatBrand.Mastodon, avatarPhotoId = PREVIEW_CONTACT_PHOTO_ID)
     TickSlot.Notifications, TickSlot.Browser -> NotificationItem(appLabel = "Noticias", sender = "Marta", message = "Nueva actualización disponible")
     TickSlot.Calls -> CallItem(callerName = "Mamá", state = CallState.Ringing, origin = CallOrigin.Phone)
     TickSlot.WhatsAppCalls -> CallItem(callerName = "Emma", state = CallState.Ringing, origin = CallOrigin.WhatsApp)
@@ -1280,6 +1300,16 @@ private fun PanelIconTab(
                                 ChatBrand.Telegram -> "Telegram"
                                 ChatBrand.Signal -> "Signal"
                                 ChatBrand.Discord -> "Discord"
+                                ChatBrand.X -> "X"
+                                ChatBrand.Instagram -> "Instagram"
+                                ChatBrand.Threads -> "Threads"
+                                ChatBrand.Facebook -> "Facebook"
+                                ChatBrand.TikTok -> "TikTok"
+                                ChatBrand.LinkedIn -> "LinkedIn"
+                                ChatBrand.Reddit -> "Reddit"
+                                ChatBrand.Pinterest -> "Pinterest"
+                                ChatBrand.Bluesky -> "Bluesky"
+                                ChatBrand.Mastodon -> "Mastodon"
                             },
                         )
                     )

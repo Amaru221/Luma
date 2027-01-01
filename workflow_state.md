@@ -111,12 +111,14 @@
 | N14 | Colores **por tarjeta** individuales (P3 implementa paleta global de acento + Material You dinámico) | Pendiente (pospuesto al final por decisión del usuario) |
 | N15 | Tema claro / contraste alto (la app es dark-first) | Pendiente (pospuesto al final por decisión del usuario) |
 | N16 | Orden libre y múltiples widgets Idle simultáneos (P3 ofrece Both / Clock / Weather) | **Hecho** (ronda 79): `PillOrder` en core + editor en Inicio + `idle:clock`/`idle:weather` simultáneos en overlay, pila y ajustes; 270 tests y emulador |
-| N17 | Región táctil real por `OnComputeInternalInsets` bloqueada en API 34 con targetSdk 35 (`touchableRegion` está en lista `max-target-r`, hidden API denied) → se usa fallback Tight/Fullscreen. Alternativas: bypass de hidden API, targetSdk ≤ 30 o esperar API pública. Probar plegables en hardware | Pendiente (limitación conocida) |
+| N17 | Región táctil real por `OnComputeInternalInsets` bloqueada en API 34 con targetSdk 35 (`touchableRegion` está en lista `max-target-r`, hidden API denied) → se usa fallback Tight/Fullscreen. Alternativas: bypass de hidden API, targetSdk ≤ 30 o esperar API pública. Probar plegables en hardware | Pendiente (pospuesto al final por decisión del usuario; limitación conocida) |
 | N18 | Demo a 60/90/120 fps: el Macrobenchmark con UiAutomator + Perfetto reporta overrun positivo (frameDurationCpuMs p50 13,7 ms) mientras los taps `adb` dan 90 Hz con 0,35 % de jank. Coste principal: wallpaper animado a pantalla completa (`ApricotDuskWallpaper`) + waveform/equalizer continuos. Optimizar/throttlear el wallpaper, medir sin sobrecoste de UiAutomator y valorar solicitar 120 Hz si el sistema lo permite | Pendiente (nuevo) |
 | N19 | Baseline Profile a nivel de método con `BaselineProfileRule`: requiere dispositivo rooteado/userdebug o Gradle Managed Device con imagen AOSP (teléfono y emulador actuales son build `user`) | Pendiente (entorno) |
 | N25 | **E1 (nueva, primera) · Ventana de actualización y modal de novedades:** diálogo de actualización más estético y con notas legibles sin quedar colapsado, mostrando iconos si las notas los traen; modal al abrir la app tras una actualización con las notas del parche de esa versión, bien indentadas, con iconos si vienen y mostrado una vez por versión | **Hecho** (ronda 56; modal post-actualización y diálogo rediseñado; release 1.4.0) |
 | N26 | **E2 (nueva, segunda) · Documentación multilingüe y release notes:** README.md por defecto en inglés + README.es.md / README.fr.md / README.pt.md seleccionables desde el propio README; notas de release en inglés y cada release contiene solo las notas de su versión (no acumula versiones anteriores) | **Hecho** (ronda 57; 4 README + RELEASE_NOTES EN solo 1.4.0; release 1.4.0) |
 | N27 | **E3 (nueva, tercera) · Internacionalización completa ES/EN/FR/PT:** `i18n/L10n.kt` + `assets/i18n/{en,es,fr,pt}.json` (1116 claves, plantillas `{0}`), wrapper `Text` localizado, `LocalAppLanguage` en el tema con autodetección del idioma del sistema y fallback inglés, recursos `values{-es,-fr,-pt}/strings.xml`, traducción ES/EN/FR/PT de UI, píldoras, tarjetas, avisos, Demo/Lab y textos reales antes en inglés; parser de bloques de código Markdown pulido | **Hecho** (rondas 58–59; 205 tests, 84 goldens; release 1.5.0) |
+| N28 | **Integración de notificaciones con Twitter (X) e Instagram:** paquetes de X (`com.twitter.android` + Lite) e Instagram (`com.instagram.android` + Lite), `SocialKit`/`XKit`/`InstagramKit`, identidad de marca (iconos `ic_brand_x`/`ic_brand_instagram`, colores y `ChatBrand.X`/`Instagram`) en píldoras, tarjetas, avisos, pila y filas de Inicio, interruptores dedicados `xNotificationsEnabled`/`instagramNotificationsEnabled` en DataStore/Inicio/`PillPolicy`, extracción de remitente/texto (MessagingStyle o notificación social), acciones directas/respuesta inline (`ReplyKit`), helpers `XTest`/`InstagramTest` en Live y claves i18n ES/EN/FR/PT | **Hecho** (ronda 80): 275 tests, 102 goldens, emulador con píldora/tarjeta X e Instagram y respuesta inline X |
+| N29 | **Más redes sociales (Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky y Mastodon oficial):** `SocialKit`/kits para `com.instagram.barcelona`, `com.facebook.katana`/`lite`, `com.zhiliaoapp.musically`/`com.ss.android.ugc.trill`, `com.linkedin.android`, `com.reddit.frontpage`, `com.pinterest`, `xyz.blueskyweb.app` y `org.joinmastodon.android`; `ChatBrand`, `TickSlot`, iconos `ic_brand_*`, colores, interruptores dedicados en DataStore/Inicio/`PillPolicy`, panel de personalización, helpers `XTest`… y 8 helpers nuevos en Live con receptores; 33 claves i18n ES/EN/FR/PT | **Hecho** (ronda 81): 279 tests, 102 goldens, emulador con las 8 redes reconocidas y grupo de ajustes con marcas |
 | N20 | **E4 (antes E1) · Tailscale conectado, swipe y hora:** no rebotar al deslizar, respetar la píldora elegida por el usuario, incluir Idle en la rotación cuando esté activado y mantener rank 19 de Tailscale conectado (decisión D1 tomada) | **Implementado y verificado en local** (ronda 60; pendiente commit/release) |
 | N21 | **E5 (antes E2) · Idle honesto y formatos:** `hasWeatherFor` oculta tiempo/bloques/tono si Tiempo está apagado o no hay lectura real (sin «22° Newcastle» demo); la píldora compacta (con/sin hueco) sigue Reloj/Tiempo/Both; tarjeta sin clima con fondo neutro y fallback a reloj; Demo marcado `weatherSource="Demo"`; fecha ES/EN/FR/PT + hora 24 h (`IdleClockFormat`); tests y goldens nuevos | **Implementado y verificado en local** (ronda 61; 211 tests, 87 goldens; pendiente commit/release) |
 | N22 | **E6 (antes E3) · Prioridades y convivencia:** ocupar/priorizar con `PresencePolicy.takesFrontOverPrincipal` (notificaciones toman el frente brevemente sobre carga/música/linterna/Tailscale conectado/grabación/temporizador vía `FocusKeeping` y devuelven el turno; HUD de volumen siempre encima salvo llamada/navegación; linterna sobre carga), texto de Inicio alineado con el orden real y subtítulo de Navegación ajustado; tests | **Implementado en local** (ronda 62; 212 tests OK; pendiente verificación fina en Nothing, commit/release) |
@@ -1010,10 +1012,63 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
-## Punto activo: pendientes (N16 cerrado)
+## Ronda 80 - N28: Integración de notificaciones con Twitter (X) e Instagram (cerrado)
 
-- **Pospuestos al final por decisión del usuario:** N13 (App search real), N14 (colores por tarjeta), N15 (tema claro/contraste alto).
-- **Pendientes técnicos:** N17 (región táctil real con `OnComputeInternalInsets`), N18 (Demo 60/90/120 fps), N19 (BaselineProfile method-level; requiere dispositivo/emulador userdebug), N7 (verificación en hardware real: música, linterna, grabación), N10 (media real en emulador).
+### Pedido del usuario
+> "Adelante con n28" (integración de notificaciones con Twitter/X e Instagram).
+
+### Implementación
+- **Modelo y fuentes (`SocialKit.kt`, `ChatBrandKit.kt`):** `SocialKit`/`XKit`/`InstagramKit` reconocen `com.twitter.android` + `com.twitter.android.lite` y `com.instagram.android` + `com.instagram.lite`, además de los tags de prueba (`floating_island_x_notification_test`, `floating_island_instagram_notification_test`). `ChatBrand` añade `X` e `Instagram`; `TickSlot` añade `XNotifications` e `InstagramNotifications`.
+- **Notificaciones (`AppGraph.mapNotification`):** las notificaciones de X/Instagram se mapean por la misma ruta de marca que los chats (extracción MessagingStyle de remitente/texto, título/texto social con fallback, foto de contacto, acciones directas y `RemoteInput` de respuesta inline), con `appLabel` y acento propios (`X` #E7E9EA; `Instagram` #E1306C). `PillPolicy` y `NotificationRulePolicy` aplican los interruptores dedicados `xNotificationsEnabled` e `instagramNotificationsEnabled` (activados por defecto), independientes de “Notificaciones” y del resto de apps; `featureFlagsChanged` incluye todos los interruptores de chat/redes para resync al cambiarlos.
+- **Ajustes e UI:** `IslandSettings` + DataStore (`x_notifications_enabled`, `instagram_notifications_enabled`); nuevo grupo **“Redes sociales”** en Inicio con filas “Notificaciones de X” y “Notificaciones de Instagram” (icono de marca, color, tick propio, editor de icono/tic); panel de personalización con opciones `brand_x`/`brand_instagram`, previsualizaciones y claves de contacto propias; drawables originales `ic_brand_x.xml` e `ic_brand_instagram.xml`; `BrandIcons` pinta X en burbuja oscura/glifo claro e Instagram en círculo rosa con cámara blanca.
+- **Pruebas y Live:** `XTest`/`InstagramTest` + receptores (`XTestReceiver`, `InstagramTestReceiver`, `RemoteInput` + “Mark as read”) registrados en el manifest y filas en Live (“Prueba de notificación de X” / “Prueba de notificación de Instagram”) con estado de respuesta recibida; `SocialKitTest`, `ChatBrandKitTest`, `PillCustomizationTest`, `IslandSettingsTest` ampliados.
+- **i18n:** 10 claves nuevas en ES/EN/FR/PT (1324 por idioma).
+
+### Verificación en emulador API 34 (`opentv_phone`) - build final
+- **Inicio:** grupo “Social networks” con filas X e Instagram, iconos de marca y subtítulos localizados (`239`).
+- **X:** notificación de prueba `floating_island_x_notification_test` → `Compact(active=notification:com.twitter.android, queue=[charging,idle])`; píldora con icono X y “1 msg” (`240`); tarjeta `Lucía · X · Te ha mencionado en una publicación` con Reply / Mark as read y pila de Charges/Idle (`241`); pulsar Reply abre “Reply to Lucía”, enviar `Hola todo bien` → log `IslandX: RemoteInput reply received: "Hola todo bien" (results=true)`, notificación cancelada y estado de escena actualizado.
+- **Instagram:** notificación de prueba `floating_island_instagram_notification_test` → `Compact(active=notification:com.instagram.android, queue=[charging])`; píldora rosa con cámara (`242`); tarjeta `Martha · Instagram · Le ha gustado tu publicación` con Reply / Mark as read y pila de Carga (`243`).
+- **Tests/builds/goldens:** **275 tests unitarios OK** (86 core + 189 app); **102 goldens OK** (`connectedDebugAndroidTest`); debug **19 579 430 B**; release firmada R8 **1 899 847 B**. Capturas `239`–`243` en `docs/screenshots/`.
+- **Limitación:** verificado en emulador API 34 con las notificaciones de prueba; la pasada en Nothing A065 con apps reales X/Instagram queda pendiente.
+
+### Definición de Done (N28) - todas las casillas cumplidas
+- [x] X e Instagram reconocidos con identidad de marca propia en Inicio, píldora, tarjeta, pila y personalización.
+- [x] Interruptores dedicados en DataStore/Inicio/PillPolicy y respuesta inline/acciones directas cuando la notificación las ofrece.
+- [x] Helpers de prueba en Live, tests unitarios, goldens, builds y verificación en emulador con capturas/logcat.
+- [x] `workflow_state.md`, `docs/ITERATION_LOG.md` y `docs/MOTION_SPEC.md` actualizados.
+
+---
+
+## Ronda 81 - N29: Más redes sociales (Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky y Mastodon oficial) (cerrado)
+
+### Pedido del usuario
+> "Adelante threads, Facebook, tiktok, LinkedIn reddit Pinterest bluesky y mastodon el cliente oficial".
+
+### Implementación
+- **Kits sociales:** `ThreadsKit` (`com.instagram.barcelona`), `FacebookKit` (`com.facebook.katana`, `com.facebook.lite`), `TikTokKit` (`com.zhiliaoapp.musically`, `com.ss.android.ugc.trill`), `LinkedInKit` (`com.linkedin.android`), `RedditKit` (`com.reddit.frontpage`), `PinterestKit` (`com.pinterest`), `BlueskyKit` (`xyz.blueskyweb.app`) y `MastodonKit` (`org.joinmastodon.android`), todos en `SocialKits.all` (10 fuentes con X e Instagram) con tag y reply key propios.
+- **Modelo y personalización:** `ChatBrand` añade `Threads`, `Facebook`, `TikTok`, `LinkedIn`, `Reddit`, `Pinterest`, `Bluesky` y `Mastodon`; `TickSlot` añade sus 8 `*Notifications`; `BrandIcons` con tintes y drawables originales (`ic_brand_threads/facebook/tiktok/linkedin/reddit/pinterest/bluesky/mastodon`); `IconCustomization`, `PillCustomization`, `PillCustomizationRender` y `PillCustomizationPanel` con opciones `brand_*`, previews, claves de contacto y etiquetas propias.
+- **Ajustes e UI:** 8 interruptores `*NotificationsEnabled` (default ON) en `IslandSettings`/DataStore (`threads_notifications_enabled`…`mastodon_notifications_enabled`), integrados en `PillPolicy`, `featureFlagsChanged` y el grupo “Redes sociales” de Inicio (subtítulo genérico actualizado y 8 filas nuevas); 33 claves i18n nuevas en ES/EN/FR/PT (1356 por idioma).
+- **Pruebas y Live:** `ThreadsTest`…`MastodonTest` + receptores en manifest y filas `SocialTestRow` en Live con Publish/Again y estado de respuesta; `SocialKitTest` (+2), `ChatBrandKitTest` (+1), `PillCustomizationTest` (+1) e `IslandSettingsTest` ampliados.
+
+### Verificación en emulador API 34 (`opentv_phone`) - build final
+- **Ajustes (244):** grupo “Social Networks” con iconos y switches de X, Instagram, Threads, Facebook, TikTok, LinkedIn, Reddit y Pinterest visibles (Bluesky/Mastodon en la misma lista, accesibles por scroll).
+- **Publicación de prueba desde Live (logcat):** Threads `Compact(active=notification:com.instagram.barcelona, queue=[charging])`; Facebook `notification:com.facebook.katana`; TikTok `notification:com.zhiliaoapp.musically`; LinkedIn `notification:com.linkedin.android`; Reddit `notification:com.reddit.frontpage`; Pinterest `notification:com.pinterest` (encolada, reconocida); Bluesky `notification:xyz.blueskyweb.app`; Mastodon `notification:org.joinmastodon.android`. Cada una usa su tag real y se limpia por TTL de N2.
+- **Regresión N28:** X e Instagram conservan píldora/tarjeta/reply inline verificados (capturas `239`–`243`).
+- **Tests/builds/goldens:** **279 tests unitarios OK** (86 core + 193 app); **102 goldens OK** (`connectedDebugAndroidTest`); debug **19 582 145 B**; release firmada R8 **1 923 387 B**. Captura `244_emulator_n29_social_networks_settings.png`.
+- **Limitación:** verificado con notificaciones de prueba en emulador; pasada en Nothing A065 con apps reales pendiente.
+
+### Definición de Done (N29) - todas las casillas cumplidas
+- [x] Las 8 redes reconocidas con marca, color, icono, tick y personalización propios.
+- [x] Interruptores dedicados, i18n, panel y helpers de prueba en Live.
+- [x] Tests, goldens, builds debug/release y verificación en emulador con logcat/captura.
+- [x] `workflow_state.md`, `docs/ITERATION_LOG.md` y `docs/MOTION_SPEC.md` actualizados.
+
+---
+
+## Punto activo: pendientes (N16, N28 y N29 cerrados)
+
+- **Pospuestos al final por decisión del usuario:** N13 (App search real), N14 (colores por tarjeta), N15 (tema claro/contraste alto), N17 (región táctil real con `OnComputeInternalInsets` / limitación conocida).
+- **Pendientes técnicos:** N18 (Demo 60/90/120 fps), N19 (BaselineProfile method-level; requiere dispositivo/emulador userdebug), N7 (verificación en hardware real: música, linterna, grabación), N10 (media real en emulador).
 
 ---
 
@@ -1349,6 +1404,8 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 77 | R77 | Pedido: N2/N8 - DND, cooldown por app, TTL configurable y limpieza al volver a primer plano | `NotificationRules.kt`, DND real en `AppGraph`/overlay, cooldown por app, TTL 2-15 s, `removeAllNotificationItems("foreground")`, ajustes en Home y Live; 19 claves i18n | 252 tests OK (70 core + 182 app); 102 goldens; debug 19 431 990 B; release 1 880 167 B; capturas 222-226 | **Hecho** |
 | 78 | R78 | Pedido: N3 - persistencia y recuperación tras muerte del proceso | `IslandRecovery`/`IslandIntent.Restore` en core, `OverlayRecoveryStore` en SharedPreferences, persistencia selectiva y restauración tras resync; 6 tests nuevos | 258 tests OK (76 core + 182 app); 102 goldens; debug 19 891 773 B; release 1 896 551 B; reconexión y `am force-stop` verificados; capturas 227-228 | **Hecho** |
 | 79 | R79 | Pedido: N16 - orden libre de píldoras y múltiples widgets Idle simultáneos | `PillOrder` en core + `IslandReducer`/`IslandCoordinator` con orden libre y `Restore` coherente; `IdleItem.widgetStyle`, `IdleWidgetStyle` en core, extras `idle:clock`/`idle:weather` persistidos (`idle_extra_widgets`), `syncIdleExtras`/`pushExtraIdleUpdates`, recuperación; `PillOrderDialog` y chips en Inicio; render en tarjeta/píldora/pila; 12 claves i18n ES/EN/FR/PT; 10 tests nuevos (9 `PillOrderTest` + 1 recuperación) y 2 en `IslandSettingsTest` | 270 unitarios OK (86 core + 184 app); 102 goldens OK; debug 19 892 205 B; release firmada 1 897 823 B; emulador: extras simultáneos y swipe/pila, orden libre en vivo con Idle primero respetado en overlay y tras Restore, reset a defaults; capturas 229-238 | **Hecho** |
+| 80 | R80 | Pedido: N28 - integración de notificaciones con Twitter (X) e Instagram | `SocialKit`/`XKit`/`InstagramKit` + `ChatBrand.X`/`Instagram` + `TickSlot.XNotifications`/`InstagramNotifications`; `AppGraph.mapNotification` con marca, MessagingStyle, acciones y reply inline; interruptores `xNotificationsEnabled`/`instagramNotificationsEnabled` en DataStore/Inicio/`PillPolicy`; dibujables originales X/Instagram; panel de personalización y tick propios; `XTest`/`InstagramTest` en Live con receptores; 10 claves i18n ES/EN/FR/PT; 5 tests nuevos | 275 unitarios OK (86 core + 189 app); 102 goldens OK; debug 19 579 430 B; release firmada 1 899 847 B; emulador: Settings (`239`), píldora/tarjeta X (`240`,`241`) y reply inline X (`IslandX`), píldora/tarjeta Instagram (`242`,`243`) | **Hecho** |
+| 81 | R81 | Pedido: N29 - Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky y Mastodon oficial | 8 `SocialKit` nuevos (`ThreadsKit`…`MastodonKit`) y registro de 10 fuentes; `ChatBrand`/`TickSlot` +8; 8 drawables de marca y colores; 8 interruptores en DataStore/Inicio/`PillPolicy`/`featureFlagsChanged`; panel de personalización y previews; 8 helpers de prueba + receptores en Live; 33 claves i18n ES/EN/FR/PT; 4 tests nuevos | 279 unitarios OK (86 core + 193 app); 102 goldens OK; debug 19 582 145 B; release firmada 1 923 387 B; emulador: ajustes (`244`) y publicación de prueba reconocida en logcat para las 8 redes (Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky, Mastodon) | **Hecho** |
 
 ---
 

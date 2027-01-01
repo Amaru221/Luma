@@ -147,6 +147,24 @@
             android:name=".events.DiscordTestReceiver"
             android:exported="false" />
 
+        <!-- N28: X (Twitter) and Instagram test notification receivers (inline reply + mark as read). -->
+        <receiver
+            android:name=".events.XTestReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".events.InstagramTestReceiver"
+            android:exported="false" />
+
+        <receiver android:name=".events.ThreadsTestReceiver" android:exported="false" />
+        <receiver android:name=".events.FacebookTestReceiver" android:exported="false" />
+        <receiver android:name=".events.TikTokTestReceiver" android:exported="false" />
+        <receiver android:name=".events.LinkedInTestReceiver" android:exported="false" />
+        <receiver android:name=".events.RedditTestReceiver" android:exported="false" />
+        <receiver android:name=".events.PinterestTestReceiver" android:exported="false" />
+        <receiver android:name=".events.BlueskyTestReceiver" android:exported="false" />
+        <receiver android:name=".events.MastodonTestReceiver" android:exported="false" />
+
         <!-- In-app updater: result of the PackageInstaller session (system confirmation + final status). -->
         <receiver
             android:name=".update.UpdateInstallReceiver"

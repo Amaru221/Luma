@@ -1101,6 +1101,90 @@ class AppGraph(private val context: Context) {
         _status.value = _status.value.copy(lastDiscordReply = text)
     }
 
+    /** Clears the last captured X test reply when a new X test notification is posted. */
+    fun onXTestPosted() {
+        _status.value = _status.value.copy(lastXReply = null)
+    }
+
+    /** Called by [XTestReceiver] when a RemoteInput reply to the X test notification arrives. */
+    fun onXReplyReceived(text: String) {
+        _status.value = _status.value.copy(lastXReply = text)
+    }
+
+    /** Clears the last captured Instagram test reply when a new Instagram test notification is posted. */
+    fun onInstagramTestPosted() {
+        _status.value = _status.value.copy(lastInstagramReply = null)
+    }
+
+    /** Called by [InstagramTestReceiver] when a RemoteInput reply to the Instagram test notification arrives. */
+    fun onInstagramReplyReceived(text: String) {
+        _status.value = _status.value.copy(lastInstagramReply = text)
+    }
+
+    fun onThreadsTestPosted() {
+        _status.value = _status.value.copy(lastThreadsReply = null)
+    }
+
+    fun onThreadsReplyReceived(text: String) {
+        _status.value = _status.value.copy(lastThreadsReply = text)
+    }
+
+    fun onFacebookTestPosted() {
+        _status.value = _status.value.copy(lastFacebookReply = null)
+    }
+
+    fun onFacebookReplyReceived(text: String) {
+        _status.value = _status.value.copy(lastFacebookReply = text)
+    }
+
+    fun onTikTokTestPosted() {
+        _status.value = _status.value.copy(lastTikTokReply = null)
+    }
+
+    fun onTikTokReplyReceived(text: String) {
+        _status.value = _status.value.copy(lastTikTokReply = text)
+    }
+
+    fun onLinkedInTestPosted() {
+        _status.value = _status.value.copy(lastLinkedInReply = null)
+    }
+
+    fun onLinkedInReplyReceived(text: String) {
+        _status.value = _status.value.copy(lastLinkedInReply = text)
+    }
+
+    fun onRedditTestPosted() {
+        _status.value = _status.value.copy(lastRedditReply = null)
+    }
+
+    fun onRedditReplyReceived(text: String) {
+        _status.value = _status.value.copy(lastRedditReply = text)
+    }
+
+    fun onPinterestTestPosted() {
+        _status.value = _status.value.copy(lastPinterestReply = null)
+    }
+
+    fun onPinterestReplyReceived(text: String) {
+        _status.value = _status.value.copy(lastPinterestReply = text)
+    }
+
+    fun onBlueskyTestPosted() {
+        _status.value = _status.value.copy(lastBlueskyReply = null)
+    }
+
+    fun onBlueskyReplyReceived(text: String) {
+        _status.value = _status.value.copy(lastBlueskyReply = text)
+    }
+
+    fun onMastodonTestPosted() {
+        _status.value = _status.value.copy(lastMastodonReply = null)
+    }
+
+    fun onMastodonReplyReceived(text: String) {
+        _status.value = _status.value.copy(lastMastodonReply = text)
+    }
+
     /**
      * Filters and maps a status bar notification. Returns null for notifications the island must ignore:
      * our own app, ongoing/foreground service, group summaries, transport/media-style notifications (media
@@ -1110,10 +1194,13 @@ class AppGraph(private val context: Context) {
         val rawPackage = sbn.packageName
         val ownPackage = rawPackage == context.packageName
         // Our own notifications are ignored, except the explicit inline-reply test notification (N1)
-        // and the chat-app test notifications (tagged so they ride the real WhatsApp / Telegram path).
+        // and the chat/social test notifications (tagged so they ride the real app path).
         val chatKit = VoipKits.forSource(rawPackage, sbn.tag)
-        if (ownPackage && sbn.tag != ReplyTest.TAG && chatKit == null) return null
-        val packageName = chatKit?.virtualPackageFor(rawPackage, sbn.tag) ?: rawPackage
+        val socialKit = SocialKits.forSource(rawPackage, sbn.tag)
+        if (ownPackage && sbn.tag != ReplyTest.TAG && chatKit == null && socialKit == null) return null
+        val packageName = chatKit?.virtualPackageFor(rawPackage, sbn.tag)
+            ?: socialKit?.virtualPackageFor(rawPackage, sbn.tag)
+            ?: rawPackage
         if (sbn.isOngoing) return null
         val notification = sbn.notification
         val flags = notification.flags
@@ -1142,11 +1229,12 @@ class AppGraph(private val context: Context) {
         var displayText = text.ifEmpty { "Nueva notificación" }
         var contactPhotoId: String? = null
 
-        if (chatKit != null) {
-            // WhatsApp / Telegram (and their variants): brand identity, sender / group from MessagingStyle
-            // and the latest message text. The reply RemoteInput action keeps flowing through ReplyKit below.
-            appLabel = chatKit.appLabel(packageName)
-            accent = chatKit.accent
+        if (chatKit != null || socialKit != null) {
+            // WhatsApp / Telegram / Signal / Discord / X / Instagram: brand identity, sender / group from
+            // MessagingStyle (when the app provides it) and the latest message/notification text. The reply
+            // RemoteInput action keeps flowing through ReplyKit below.
+            appLabel = chatKit?.appLabel(packageName) ?: socialKit?.appLabel(packageName) ?: appLabel
+            accent = chatKit?.accent ?: socialKit?.accent ?: accent
             var conversationTitle: String? = null
             var latestMessage: String? = null
             var latestSender: String? = null
@@ -1174,8 +1262,16 @@ class AppGraph(private val context: Context) {
             }
             // Contact photo: MessagingStyle sender Person icon first, then the notification's large icon.
             contactPhotoId = storeContactPhoto("contact:${sbn.key}", senderIcon ?: notification.getLargeIcon())
-            displayTitle = chatKit.messageSender(conversationTitle, title, latestSender, fallback = appLabel)
-            displayText = chatKit.messageText(latestMessage, bigText, shortText, linesText)
+            displayTitle = when {
+                chatKit != null -> chatKit.messageSender(conversationTitle, title, latestSender, fallback = appLabel)
+                socialKit != null -> socialKit.messageSender(conversationTitle, title, latestSender, fallback = appLabel)
+                else -> displayTitle
+            }
+            displayText = when {
+                chatKit != null -> chatKit.messageText(latestMessage, bigText, shortText, linesText)
+                socialKit != null -> socialKit.messageText(latestMessage, bigText, shortText, linesText)
+                else -> displayText
+            }
         }
 
         // Plan the visible actions: a RemoteInput reply action first (primary), then direct actions.

@@ -143,6 +143,16 @@ fun IslandItem.pillCustomKey(): String? = when (this) {
             ChatBrand.Telegram -> TickSlot.TelegramMessages
             ChatBrand.Signal -> TickSlot.SignalMessages
             ChatBrand.Discord -> TickSlot.DiscordMessages
+            ChatBrand.X -> TickSlot.XNotifications
+            ChatBrand.Instagram -> TickSlot.InstagramNotifications
+            ChatBrand.Threads -> TickSlot.ThreadsNotifications
+            ChatBrand.Facebook -> TickSlot.FacebookNotifications
+            ChatBrand.TikTok -> TickSlot.TikTokNotifications
+            ChatBrand.LinkedIn -> TickSlot.LinkedInNotifications
+            ChatBrand.Reddit -> TickSlot.RedditNotifications
+            ChatBrand.Pinterest -> TickSlot.PinterestNotifications
+            ChatBrand.Bluesky -> TickSlot.BlueskyNotifications
+            ChatBrand.Mastodon -> TickSlot.MastodonNotifications
             null -> TickSlot.Notifications
         },
     )
@@ -255,6 +265,16 @@ fun messageContactKeyForBrand(brand: ChatBrand?): String? = when (brand) {
     ChatBrand.Telegram -> pillCustomKey(IconSlot.Message, TickSlot.TelegramMessages)
     ChatBrand.Signal -> pillCustomKey(IconSlot.Message, TickSlot.SignalMessages)
     ChatBrand.Discord -> pillCustomKey(IconSlot.Message, TickSlot.DiscordMessages)
+    ChatBrand.X -> pillCustomKey(IconSlot.Message, TickSlot.XNotifications)
+    ChatBrand.Instagram -> pillCustomKey(IconSlot.Message, TickSlot.InstagramNotifications)
+    ChatBrand.Threads -> pillCustomKey(IconSlot.Message, TickSlot.ThreadsNotifications)
+    ChatBrand.Facebook -> pillCustomKey(IconSlot.Message, TickSlot.FacebookNotifications)
+    ChatBrand.TikTok -> pillCustomKey(IconSlot.Message, TickSlot.TikTokNotifications)
+    ChatBrand.LinkedIn -> pillCustomKey(IconSlot.Message, TickSlot.LinkedInNotifications)
+    ChatBrand.Reddit -> pillCustomKey(IconSlot.Message, TickSlot.RedditNotifications)
+    ChatBrand.Pinterest -> pillCustomKey(IconSlot.Message, TickSlot.PinterestNotifications)
+    ChatBrand.Bluesky -> pillCustomKey(IconSlot.Message, TickSlot.BlueskyNotifications)
+    ChatBrand.Mastodon -> pillCustomKey(IconSlot.Message, TickSlot.MastodonNotifications)
     null -> null
 }
 
@@ -270,6 +290,10 @@ fun IslandSettings.messageContactDisplayFor(key: String?): MessageContactDisplay
 private val PHASE1_COMPACT_ONLY_TICKS = setOf(
     TickSlot.Charging,
     TickSlot.WhatsAppMessages, TickSlot.TelegramMessages, TickSlot.SignalMessages, TickSlot.DiscordMessages,
+    TickSlot.XNotifications, TickSlot.InstagramNotifications,
+    TickSlot.ThreadsNotifications, TickSlot.FacebookNotifications, TickSlot.TikTokNotifications,
+    TickSlot.LinkedInNotifications, TickSlot.RedditNotifications, TickSlot.PinterestNotifications,
+    TickSlot.BlueskyNotifications, TickSlot.MastodonNotifications,
     TickSlot.Notifications, TickSlot.Browser,
     TickSlot.Calls, TickSlot.WhatsAppCalls, TickSlot.TelegramCalls, TickSlot.SignalCalls, TickSlot.DiscordCalls,
 )

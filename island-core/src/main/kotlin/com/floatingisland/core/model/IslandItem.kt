@@ -162,8 +162,11 @@ data class FlashlightItem(
     override val kind: IslandKind get() = IslandKind.Flashlight
 }
 
-/** Chat apps with a known brand glyph (drawn by default on their message/call pills). */
-enum class ChatBrand { WhatsApp, Telegram, Signal, Discord }
+/** Chat/social apps with a known brand glyph (drawn by default on their message/call pills). */
+enum class ChatBrand {
+    WhatsApp, Telegram, Signal, Discord, X, Instagram,
+    Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky, Mastodon,
+}
 
 /**
  * Independent right-hand tick owners: every pill / alert row customizes its own tick glyph, chip shape
@@ -173,6 +176,9 @@ enum class ChatBrand { WhatsApp, Telegram, Signal, Discord }
 enum class TickSlot {
     Charging, FullCharge, LowBattery,
     WhatsAppMessages, TelegramMessages, SignalMessages, DiscordMessages,
+    XNotifications, InstagramNotifications,
+    ThreadsNotifications, FacebookNotifications, TikTokNotifications, LinkedInNotifications,
+    RedditNotifications, PinterestNotifications, BlueskyNotifications, MastodonNotifications,
     Calls, WhatsAppCalls, TelegramCalls, SignalCalls, DiscordCalls,
     Notifications, Browser, Navigation, LockPulse,
     Volume, Timer,

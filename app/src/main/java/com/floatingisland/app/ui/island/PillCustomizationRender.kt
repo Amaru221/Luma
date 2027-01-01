@@ -60,6 +60,10 @@ private fun tickSlotIconSlot(tick: TickSlot): IconSlot? = when (tick) {
     TickSlot.FullCharge -> null
     TickSlot.LowBattery -> IconSlot.LowBattery
     TickSlot.WhatsAppMessages, TickSlot.TelegramMessages, TickSlot.SignalMessages, TickSlot.DiscordMessages,
+    TickSlot.XNotifications, TickSlot.InstagramNotifications,
+    TickSlot.ThreadsNotifications, TickSlot.FacebookNotifications, TickSlot.TikTokNotifications,
+    TickSlot.LinkedInNotifications, TickSlot.RedditNotifications, TickSlot.PinterestNotifications,
+    TickSlot.BlueskyNotifications, TickSlot.MastodonNotifications,
     TickSlot.Notifications, TickSlot.Browser -> IconSlot.Message
     TickSlot.Calls, TickSlot.WhatsAppCalls, TickSlot.TelegramCalls, TickSlot.SignalCalls, TickSlot.DiscordCalls -> IconSlot.Call
     TickSlot.Navigation -> IconSlot.Navigation
@@ -320,6 +324,16 @@ fun messageBrandForTick(tick: TickSlot?): ChatBrand? = when (tick) {
     TickSlot.TelegramMessages -> ChatBrand.Telegram
     TickSlot.SignalMessages -> ChatBrand.Signal
     TickSlot.DiscordMessages -> ChatBrand.Discord
+    TickSlot.XNotifications -> ChatBrand.X
+    TickSlot.InstagramNotifications -> ChatBrand.Instagram
+    TickSlot.ThreadsNotifications -> ChatBrand.Threads
+    TickSlot.FacebookNotifications -> ChatBrand.Facebook
+    TickSlot.TikTokNotifications -> ChatBrand.TikTok
+    TickSlot.LinkedInNotifications -> ChatBrand.LinkedIn
+    TickSlot.RedditNotifications -> ChatBrand.Reddit
+    TickSlot.PinterestNotifications -> ChatBrand.Pinterest
+    TickSlot.BlueskyNotifications -> ChatBrand.Bluesky
+    TickSlot.MastodonNotifications -> ChatBrand.Mastodon
     else -> null
 }
 
@@ -329,10 +343,24 @@ fun messageBrandOptionId(brand: ChatBrand): String = when (brand) {
     ChatBrand.Telegram -> "brand_telegram"
     ChatBrand.Signal -> "brand_signal"
     ChatBrand.Discord -> "brand_discord"
+    ChatBrand.X -> "brand_x"
+    ChatBrand.Instagram -> "brand_instagram"
+    ChatBrand.Threads -> "brand_threads"
+    ChatBrand.Facebook -> "brand_facebook"
+    ChatBrand.TikTok -> "brand_tiktok"
+    ChatBrand.LinkedIn -> "brand_linkedin"
+    ChatBrand.Reddit -> "brand_reddit"
+    ChatBrand.Pinterest -> "brand_pinterest"
+    ChatBrand.Bluesky -> "brand_bluesky"
+    ChatBrand.Mastodon -> "brand_mastodon"
 }
 
 fun isMessageBrandOptionId(id: String?): Boolean =
-    id == "brand_whatsapp" || id == "brand_telegram" || id == "brand_signal" || id == "brand_discord"
+    id == "brand_whatsapp" || id == "brand_telegram" || id == "brand_signal" ||
+        id == "brand_discord" || id == "brand_x" || id == "brand_instagram" ||
+        id == "brand_threads" || id == "brand_facebook" || id == "brand_tiktok" ||
+        id == "brand_linkedin" || id == "brand_reddit" || id == "brand_pinterest" ||
+        id == "brand_bluesky" || id == "brand_mastodon"
 
 /**
  * Resolves the effective Message glyph for a WhatsApp/Telegram pill: the explicit panel choice, the

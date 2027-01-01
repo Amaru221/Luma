@@ -23,12 +23,22 @@ import com.floatingisland.app.data.PillIconShape
 import com.floatingisland.core.model.CallOrigin
 import com.floatingisland.core.model.ChatBrand
 
-/** Brand-coloured glyph of a chat app, brightened so it reads well on the pure-black and glass capsules. */
+/** Brand-coloured glyph of a chat/social app, brightened so it reads well on black and glass capsules. */
 internal fun brandTint(brand: ChatBrand): Color = when (brand) {
     ChatBrand.WhatsApp -> Color(0xFF3EDC7A)
     ChatBrand.Telegram -> Color(0xFF3BB4F0)
     ChatBrand.Signal -> Color(0xFF5B93FF)
     ChatBrand.Discord -> Color(0xFF8B95FF)
+    ChatBrand.X -> Color(0xFFE7E9EA)
+    ChatBrand.Instagram -> Color(0xFFE1306C)
+    ChatBrand.Threads -> Color(0xFFE7E9EA)
+    ChatBrand.Facebook -> Color(0xFF3B8BFF)
+    ChatBrand.TikTok -> Color(0xFFFE2C55)
+    ChatBrand.LinkedIn -> Color(0xFF3B9BFF)
+    ChatBrand.Reddit -> Color(0xFFFF6A3D)
+    ChatBrand.Pinterest -> Color(0xFFFF3B5C)
+    ChatBrand.Bluesky -> Color(0xFF3BA3FF)
+    ChatBrand.Mastodon -> Color(0xFF8A8CFF)
 }
 
 internal fun brandDrawable(brand: ChatBrand): Int = when (brand) {
@@ -36,11 +46,42 @@ internal fun brandDrawable(brand: ChatBrand): Int = when (brand) {
     ChatBrand.Telegram -> R.drawable.ic_brand_telegram
     ChatBrand.Signal -> R.drawable.ic_brand_signal
     ChatBrand.Discord -> R.drawable.ic_brand_discord
+    ChatBrand.X -> R.drawable.ic_brand_x
+    ChatBrand.Instagram -> R.drawable.ic_brand_instagram
+    ChatBrand.Threads -> R.drawable.ic_brand_threads
+    ChatBrand.Facebook -> R.drawable.ic_brand_facebook
+    ChatBrand.TikTok -> R.drawable.ic_brand_tiktok
+    ChatBrand.LinkedIn -> R.drawable.ic_brand_linkedin
+    ChatBrand.Reddit -> R.drawable.ic_brand_reddit
+    ChatBrand.Pinterest -> R.drawable.ic_brand_pinterest
+    ChatBrand.Bluesky -> R.drawable.ic_brand_bluesky
+    ChatBrand.Mastodon -> R.drawable.ic_brand_mastodon
 }
 
-/** Apps whose own icon is a solid brand-coloured circle with a white glyph (WhatsApp, Signal, Discord). */
-internal fun brandUsesSolidCircle(brand: ChatBrand): Boolean =
-    brand == ChatBrand.WhatsApp || brand == ChatBrand.Signal || brand == ChatBrand.Discord
+/** Apps whose own icon is a solid brand-coloured circle with a white glyph. */
+internal fun brandUsesSolidCircle(brand: ChatBrand): Boolean = when (brand) {
+    ChatBrand.WhatsApp, ChatBrand.Signal, ChatBrand.Discord, ChatBrand.Instagram,
+    ChatBrand.Facebook, ChatBrand.TikTok, ChatBrand.LinkedIn, ChatBrand.Reddit,
+    ChatBrand.Pinterest, ChatBrand.Bluesky, ChatBrand.Mastodon -> true
+    ChatBrand.Telegram, ChatBrand.X, ChatBrand.Threads -> false
+}
+
+internal fun brandLabel(brand: ChatBrand): String = when (brand) {
+    ChatBrand.WhatsApp -> "WhatsApp"
+    ChatBrand.Telegram -> "Telegram"
+    ChatBrand.Signal -> "Signal"
+    ChatBrand.Discord -> "Discord"
+    ChatBrand.X -> "X"
+    ChatBrand.Instagram -> "Instagram"
+    ChatBrand.Threads -> "Threads"
+    ChatBrand.Facebook -> "Facebook"
+    ChatBrand.TikTok -> "TikTok"
+    ChatBrand.LinkedIn -> "LinkedIn"
+    ChatBrand.Reddit -> "Reddit"
+    ChatBrand.Pinterest -> "Pinterest"
+    ChatBrand.Bluesky -> "Bluesky"
+    ChatBrand.Mastodon -> "Mastodon"
+}
 
 /**
  * Brand icon rendered like the real app icon:
@@ -66,12 +107,7 @@ internal fun BrandGlyph(
         ) {
             Icon(
                 painter = painterResource(brandDrawable(brand)),
-                contentDescription = contentDescription ?: when (brand) {
-                    ChatBrand.WhatsApp -> "WhatsApp"
-                    ChatBrand.Signal -> "Signal"
-                    ChatBrand.Discord -> "Discord"
-                    ChatBrand.Telegram -> "Telegram"
-                },
+                contentDescription = contentDescription ?: brandLabel(brand),
                 tint = Color.White,
                 modifier = Modifier.size(size * if (brand == ChatBrand.WhatsApp) 0.80f else 0.66f),
             )
@@ -79,7 +115,7 @@ internal fun BrandGlyph(
     } else {
         Icon(
             painter = painterResource(brandDrawable(brand)),
-            contentDescription = contentDescription ?: "Telegram",
+            contentDescription = contentDescription ?: brandLabel(brand),
             tint = tint,
             modifier = modifier.size(size),
         )
@@ -137,7 +173,7 @@ internal fun BrandAvatarBubble(
     ) {
         Icon(
             painter = painterResource(brandDrawable(brand)),
-            contentDescription = "Telegram",
+            contentDescription = brandLabel(brand),
             tint = tint,
             modifier = Modifier.size(size * 0.68f),
         )

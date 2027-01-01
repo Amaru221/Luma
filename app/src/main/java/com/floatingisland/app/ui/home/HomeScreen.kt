@@ -558,6 +558,141 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
             }
 
             PillGroup(
+                title = "Redes sociales",
+                subtitle = "Notificaciones y mensajes de tus redes sociales con su icono y color",
+            ) {
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Notificaciones de X",
+                    subtitle = "Mensajes directos, menciones y avisos de X (Twitter) con respuesta inline si la app la ofrece",
+                    checked = settings.xNotificationsEnabled,
+                    onCheckedChange = { value -> update { it.copy(xNotificationsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    tickSlot = TickSlot.XNotifications,
+                    brand = ChatBrand.X,
+                    onEdit = { iconEditTarget = it },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Notificaciones de Instagram",
+                    subtitle = "Mensajes directos, me gusta, comentarios y seguidores de Instagram",
+                    checked = settings.instagramNotificationsEnabled,
+                    onCheckedChange = { value -> update { it.copy(instagramNotificationsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    tickSlot = TickSlot.InstagramNotifications,
+                    brand = ChatBrand.Instagram,
+                    onEdit = { iconEditTarget = it },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Notificaciones de Threads",
+                    subtitle = "Mensajes directos, respuestas y menciones de Threads",
+                    checked = settings.threadsNotificationsEnabled,
+                    onCheckedChange = { value -> update { it.copy(threadsNotificationsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    tickSlot = TickSlot.ThreadsNotifications,
+                    brand = ChatBrand.Threads,
+                    onEdit = { iconEditTarget = it },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Notificaciones de Facebook",
+                    subtitle = "Comentarios, menciones, mensajes y avisos de Facebook",
+                    checked = settings.facebookNotificationsEnabled,
+                    onCheckedChange = { value -> update { it.copy(facebookNotificationsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    tickSlot = TickSlot.FacebookNotifications,
+                    brand = ChatBrand.Facebook,
+                    onEdit = { iconEditTarget = it },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Notificaciones de TikTok",
+                    subtitle = "Me gusta, comentarios, seguidores y mensajes de TikTok",
+                    checked = settings.tiktokNotificationsEnabled,
+                    onCheckedChange = { value -> update { it.copy(tiktokNotificationsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    tickSlot = TickSlot.TikTokNotifications,
+                    brand = ChatBrand.TikTok,
+                    onEdit = { iconEditTarget = it },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Notificaciones de LinkedIn",
+                    subtitle = "Mensajes, invitaciones, menciones y avisos de LinkedIn",
+                    checked = settings.linkedinNotificationsEnabled,
+                    onCheckedChange = { value -> update { it.copy(linkedinNotificationsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    tickSlot = TickSlot.LinkedInNotifications,
+                    brand = ChatBrand.LinkedIn,
+                    onEdit = { iconEditTarget = it },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Notificaciones de Reddit",
+                    subtitle = "Respuestas, menciones, mensajes y avisos de Reddit",
+                    checked = settings.redditNotificationsEnabled,
+                    onCheckedChange = { value -> update { it.copy(redditNotificationsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    tickSlot = TickSlot.RedditNotifications,
+                    brand = ChatBrand.Reddit,
+                    onEdit = { iconEditTarget = it },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Notificaciones de Pinterest",
+                    subtitle = "Notificaciones y mensajes de Pinterest",
+                    checked = settings.pinterestNotificationsEnabled,
+                    onCheckedChange = { value -> update { it.copy(pinterestNotificationsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    tickSlot = TickSlot.PinterestNotifications,
+                    brand = ChatBrand.Pinterest,
+                    onEdit = { iconEditTarget = it },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Notificaciones de Bluesky",
+                    subtitle = "Menciones, respuestas, me gusta y mensajes de Bluesky",
+                    checked = settings.blueskyNotificationsEnabled,
+                    onCheckedChange = { value -> update { it.copy(blueskyNotificationsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    tickSlot = TickSlot.BlueskyNotifications,
+                    brand = ChatBrand.Bluesky,
+                    onEdit = { iconEditTarget = it },
+                )
+                RowDivider()
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Notificaciones de Mastodon",
+                    subtitle = "Menciones, respuestas, mensajes directos y avisos del cliente oficial de Mastodon",
+                    checked = settings.mastodonNotificationsEnabled,
+                    onCheckedChange = { value -> update { it.copy(mastodonNotificationsEnabled = value) } },
+                    settings = settings,
+                    slot = IconSlot.Message,
+                    tickSlot = TickSlot.MastodonNotifications,
+                    brand = ChatBrand.Mastodon,
+                    onEdit = { iconEditTarget = it },
+                )
+            }
+
+            PillGroup(
                 title = "Llamadas y notificaciones",
                 subtitle = "Llamadas del teléfono y VoIP, notificaciones de apps, navegador y navegación",
             ) {

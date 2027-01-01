@@ -67,9 +67,10 @@ object PillPolicy {
         return NotificationCategory.Other
     }
 
-    /** Chat apps have their own message switch and never depend on the generic Notifications toggle. */
+    /** Chat/social apps have their own switch and never depend on the generic Notifications toggle. */
     fun isChatPackage(packageName: String): Boolean =
-        VoipKits.all.any { it.isAppPackage(packageName) }
+        VoipKits.all.any { it.isAppPackage(packageName) } ||
+            SocialKits.all.any { it.isAppPackage(packageName) }
 
     /**
      * True when notifications from [packageName] may be shown with the current feature switches.
@@ -82,6 +83,16 @@ object PillPolicy {
         if (TelegramKit.isTelegramPackage(packageName)) return settings.telegramMessagesEnabled
         if (SignalKit.isSignalPackage(packageName)) return settings.signalMessagesEnabled
         if (DiscordKit.isDiscordPackage(packageName)) return settings.discordMessagesEnabled
+        if (XKit.isXPackage(packageName)) return settings.xNotificationsEnabled
+        if (InstagramKit.isInstagramPackage(packageName)) return settings.instagramNotificationsEnabled
+        if (ThreadsKit.isAppPackage(packageName)) return settings.threadsNotificationsEnabled
+        if (FacebookKit.isAppPackage(packageName)) return settings.facebookNotificationsEnabled
+        if (TikTokKit.isAppPackage(packageName)) return settings.tiktokNotificationsEnabled
+        if (LinkedInKit.isAppPackage(packageName)) return settings.linkedinNotificationsEnabled
+        if (RedditKit.isAppPackage(packageName)) return settings.redditNotificationsEnabled
+        if (PinterestKit.isAppPackage(packageName)) return settings.pinterestNotificationsEnabled
+        if (BlueskyKit.isAppPackage(packageName)) return settings.blueskyNotificationsEnabled
+        if (MastodonKit.isAppPackage(packageName)) return settings.mastodonNotificationsEnabled
         return when (categoryOf(packageName)) {
             NotificationCategory.Browser -> settings.pillBrowserEnabled
             NotificationCategory.Navigation -> settings.pillNavigationEnabled

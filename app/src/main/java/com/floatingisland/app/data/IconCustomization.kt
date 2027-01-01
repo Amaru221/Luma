@@ -265,6 +265,16 @@ val TickSlot.label: String
         TickSlot.TelegramMessages -> "Mensajes de Telegram"
         TickSlot.SignalMessages -> "Mensajes de Signal"
         TickSlot.DiscordMessages -> "Mensajes de Discord"
+        TickSlot.XNotifications -> "Notificaciones de X"
+        TickSlot.InstagramNotifications -> "Notificaciones de Instagram"
+        TickSlot.ThreadsNotifications -> "Notificaciones de Threads"
+        TickSlot.FacebookNotifications -> "Notificaciones de Facebook"
+        TickSlot.TikTokNotifications -> "Notificaciones de TikTok"
+        TickSlot.LinkedInNotifications -> "Notificaciones de LinkedIn"
+        TickSlot.RedditNotifications -> "Notificaciones de Reddit"
+        TickSlot.PinterestNotifications -> "Notificaciones de Pinterest"
+        TickSlot.BlueskyNotifications -> "Notificaciones de Bluesky"
+        TickSlot.MastodonNotifications -> "Notificaciones de Mastodon"
         TickSlot.Calls -> "Llamadas"
         TickSlot.WhatsAppCalls -> "Llamadas de WhatsApp"
         TickSlot.TelegramCalls -> "Llamadas de Telegram"
@@ -316,6 +326,16 @@ fun tickSlotFor(alert: IslandAlert): TickSlot? = when {
         ChatBrand.Telegram -> TickSlot.TelegramMessages
         ChatBrand.Signal -> TickSlot.SignalMessages
         ChatBrand.Discord -> TickSlot.DiscordMessages
+        ChatBrand.X -> TickSlot.XNotifications
+        ChatBrand.Instagram -> TickSlot.InstagramNotifications
+        ChatBrand.Threads -> TickSlot.ThreadsNotifications
+        ChatBrand.Facebook -> TickSlot.FacebookNotifications
+        ChatBrand.TikTok -> TickSlot.TikTokNotifications
+        ChatBrand.LinkedIn -> TickSlot.LinkedInNotifications
+        ChatBrand.Reddit -> TickSlot.RedditNotifications
+        ChatBrand.Pinterest -> TickSlot.PinterestNotifications
+        ChatBrand.Bluesky -> TickSlot.BlueskyNotifications
+        ChatBrand.Mastodon -> TickSlot.MastodonNotifications
         null -> TickSlot.Notifications
     }
     alert.icon == AlertIcon.Phone -> when (alert.brand) {

@@ -109,7 +109,17 @@ import com.floatingisland.app.events.ReplyTest
 import com.floatingisland.app.events.VolumeKit
 import com.floatingisland.app.events.TelegramTest
 import com.floatingisland.app.events.SignalTest
+import com.floatingisland.app.events.BlueskyTest
 import com.floatingisland.app.events.DiscordTest
+import com.floatingisland.app.events.FacebookTest
+import com.floatingisland.app.events.InstagramTest
+import com.floatingisland.app.events.LinkedInTest
+import com.floatingisland.app.events.MastodonTest
+import com.floatingisland.app.events.PinterestTest
+import com.floatingisland.app.events.RedditTest
+import com.floatingisland.app.events.ThreadsTest
+import com.floatingisland.app.events.TikTokTest
+import com.floatingisland.app.events.XTest
 import com.floatingisland.app.events.WhatsAppTest
 import com.floatingisland.app.events.WeatherTest
 import com.floatingisland.app.onboarding.permissionStepActionLabel
@@ -514,6 +524,9 @@ private fun LiveControls(
     var lastTelegramTest by remember { mutableStateOf<String?>(null) }
     var lastSignalTest by remember { mutableStateOf<String?>(null) }
     var lastDiscordTest by remember { mutableStateOf<String?>(null) }
+    var lastXTest by remember { mutableStateOf<String?>(null) }
+    var lastInstagramTest by remember { mutableStateOf<String?>(null) }
+    var socialPosted by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var pendingWhatsAppPost by remember { mutableStateOf<(() -> Unit)?>(null) }
     val waPermissionRule = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) pendingWhatsAppPost?.invoke()
@@ -1052,6 +1065,147 @@ private fun LiveControls(
             }
         }
 
+        // N28: X (Twitter) notification test: rides the real X brand path (white X identity, sender/text,
+        // inline RemoteInput reply).
+        LiveSourceRow(
+            icon = Icons.Rounded.ChatBubble,
+            title = "Prueba de notificación de X",
+            subtitle = when {
+                status.lastXReply != null -> "Respuesta recibida: \"${status.lastXReply}\""
+                lastXTest != null -> "Publicado: $lastXTest · abre la isla para responder"
+                else -> "Publica una notificación de X con Reply inline"
+            },
+        ) {
+            DockButton(
+                icon = Icons.Rounded.Send,
+                label = if (status.lastXReply == null) "Publicar" else "Otra vez",
+                onClick = {
+                    postWhatsApp {
+                        graph.onXTestPosted()
+                        lastXTest = if (XTest.postMessage(context)) XTest.DEFAULT_SENDER else null
+                    }
+                },
+                style = DockButtonStyle.Outline,
+                height = 34.dp,
+            )
+        }
+
+        // N28: Instagram notification test: rides the real Instagram brand path (pink camera identity,
+        // sender/text, inline RemoteInput reply).
+        LiveSourceRow(
+            icon = Icons.Rounded.ChatBubble,
+            title = "Prueba de notificación de Instagram",
+            subtitle = when {
+                status.lastInstagramReply != null -> "Respuesta recibida: \"${status.lastInstagramReply}\""
+                lastInstagramTest != null -> "Publicado: $lastInstagramTest · abre la isla para responder"
+                else -> "Publica una notificación de Instagram con Reply inline"
+            },
+        ) {
+            DockButton(
+                icon = Icons.Rounded.Send,
+                label = if (status.lastInstagramReply == null) "Publicar" else "Otra vez",
+                onClick = {
+                    postWhatsApp {
+                        graph.onInstagramTestPosted()
+                        lastInstagramTest = if (InstagramTest.postMessage(context)) InstagramTest.DEFAULT_SENDER else null
+                    }
+                },
+                style = DockButtonStyle.Outline,
+                height = 34.dp,
+            )
+        }
+
+        // N29: additional social notification tests (Threads, Facebook, TikTok, LinkedIn, Reddit,
+        // Pinterest, Bluesky and the official Mastodon client), each riding its real brand path.
+        SocialTestRow(
+            title = "Prueba de notificación de Threads",
+            reply = status.lastThreadsReply,
+            posted = socialPosted["threads"],
+            defaultSubtitle = "Publica una notificación de Threads con Reply inline",
+        ) {
+            postWhatsApp {
+                graph.onThreadsTestPosted()
+                if (ThreadsTest.postMessage(context)) socialPosted = socialPosted + ("threads" to ThreadsTest.DEFAULT_SENDER)
+            }
+        }
+        SocialTestRow(
+            title = "Prueba de notificación de Facebook",
+            reply = status.lastFacebookReply,
+            posted = socialPosted["facebook"],
+            defaultSubtitle = "Publica una notificación de Facebook con Reply inline",
+        ) {
+            postWhatsApp {
+                graph.onFacebookTestPosted()
+                if (FacebookTest.postMessage(context)) socialPosted = socialPosted + ("facebook" to FacebookTest.DEFAULT_SENDER)
+            }
+        }
+        SocialTestRow(
+            title = "Prueba de notificación de TikTok",
+            reply = status.lastTikTokReply,
+            posted = socialPosted["tiktok"],
+            defaultSubtitle = "Publica una notificación de TikTok con Reply inline",
+        ) {
+            postWhatsApp {
+                graph.onTikTokTestPosted()
+                if (TikTokTest.postMessage(context)) socialPosted = socialPosted + ("tiktok" to TikTokTest.DEFAULT_SENDER)
+            }
+        }
+        SocialTestRow(
+            title = "Prueba de notificación de LinkedIn",
+            reply = status.lastLinkedInReply,
+            posted = socialPosted["linkedin"],
+            defaultSubtitle = "Publica una notificación de LinkedIn con Reply inline",
+        ) {
+            postWhatsApp {
+                graph.onLinkedInTestPosted()
+                if (LinkedInTest.postMessage(context)) socialPosted = socialPosted + ("linkedin" to LinkedInTest.DEFAULT_SENDER)
+            }
+        }
+        SocialTestRow(
+            title = "Prueba de notificación de Reddit",
+            reply = status.lastRedditReply,
+            posted = socialPosted["reddit"],
+            defaultSubtitle = "Publica una notificación de Reddit con Reply inline",
+        ) {
+            postWhatsApp {
+                graph.onRedditTestPosted()
+                if (RedditTest.postMessage(context)) socialPosted = socialPosted + ("reddit" to RedditTest.DEFAULT_SENDER)
+            }
+        }
+        SocialTestRow(
+            title = "Prueba de notificación de Pinterest",
+            reply = status.lastPinterestReply,
+            posted = socialPosted["pinterest"],
+            defaultSubtitle = "Publica una notificación de Pinterest con Reply inline",
+        ) {
+            postWhatsApp {
+                graph.onPinterestTestPosted()
+                if (PinterestTest.postMessage(context)) socialPosted = socialPosted + ("pinterest" to PinterestTest.DEFAULT_SENDER)
+            }
+        }
+        SocialTestRow(
+            title = "Prueba de notificación de Bluesky",
+            reply = status.lastBlueskyReply,
+            posted = socialPosted["bluesky"],
+            defaultSubtitle = "Publica una notificación de Bluesky con Reply inline",
+        ) {
+            postWhatsApp {
+                graph.onBlueskyTestPosted()
+                if (BlueskyTest.postMessage(context)) socialPosted = socialPosted + ("bluesky" to BlueskyTest.DEFAULT_SENDER)
+            }
+        }
+        SocialTestRow(
+            title = "Prueba de notificación de Mastodon",
+            reply = status.lastMastodonReply,
+            posted = socialPosted["mastodon"],
+            defaultSubtitle = "Publica una notificación de Mastodon con Reply inline",
+        ) {
+            postWhatsApp {
+                graph.onMastodonTestPosted()
+                if (MastodonTest.postMessage(context)) socialPosted = socialPosted + ("mastodon" to MastodonTest.DEFAULT_SENDER)
+            }
+        }
+
         // N1: posts a notification from this app with a real RemoteInput "Reply" action; reply from the
         // island and the received text shows up here (and in logcat as "IslandReply").
         LiveSourceRow(
@@ -1237,3 +1391,31 @@ private fun rampF(value: Float, start: Float, end: Float): Float =
 
 @Suppress("unused")
 private val unusedWidth: androidx.compose.ui.unit.Dp = 0.dp
+
+/** N29: compact Live row used by the additional social notification tests. */
+@Composable
+private fun SocialTestRow(
+    title: String,
+    reply: String?,
+    posted: String?,
+    defaultSubtitle: String,
+    onPost: () -> Unit,
+) {
+    LiveSourceRow(
+        icon = Icons.Rounded.ChatBubble,
+        title = title,
+        subtitle = when {
+            reply != null -> "Respuesta recibida: \"$reply\""
+            posted != null -> "Publicado: $posted · abre la isla para responder"
+            else -> defaultSubtitle
+        },
+    ) {
+        DockButton(
+            icon = Icons.Rounded.Send,
+            label = if (reply == null && posted == null) "Publicar" else "Otra vez",
+            onClick = onPost,
+            style = DockButtonStyle.Outline,
+            height = 34.dp,
+        )
+    }
+}
