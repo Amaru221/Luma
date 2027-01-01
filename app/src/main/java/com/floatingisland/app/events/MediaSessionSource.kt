@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
@@ -29,10 +30,12 @@ private const val MEDIA_SEEK_TIMEOUT_MS = 1_400L
 /**
  * Event-driven [android.media.session.MediaController] source (requires notification listener access
  * via [IslandNotificationListenerService]). Instead of polling active sessions every 500 ms forever,
- * it registers an active-sessions listener and a per-controller callback for metadata/playback changes.
- * A 1-second progress ticker runs ONLY while a media session is actually playing, so idle/screen-off
- * time has no polling wakeups. It emits throttled [MediaSnapshot]s through `onSnapshot`; artwork
- * bitmaps are cached in [IslandArtworkStore] and colours derived with [ArtworkPalette].
+ * it registers an active-sessions listener and metadata/playback callbacks on every active session
+ * (so an initially unusable video session such as YouTube waking into PLAYING is noticed without
+ * polling). A 1-second progress ticker runs ONLY while a media session is actually playing, so
+ * idle/screen-off time has no polling wakeups. It emits throttled [MediaSnapshot]s through
+ * `onSnapshot`; artwork bitmaps are cached in [IslandArtworkStore] and colours derived with
+ * [ArtworkPalette].
  */
 class MediaSessionSource(
     private val context: Context,
@@ -56,8 +59,14 @@ class MediaSessionSource(
     private var startJob: Job? = null
     private var progressJob: Job? = null
     private var activeSessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
-    private var boundController: MediaController? = null
+    /**
+     * Callback bound to EVERY active session (keyed by session token), not only the currently
+     * selected one. Video apps such as YouTube may appear as active before publishing their playing
+     * state/metadata; binding all of them lets that transition wake the source without polling.
+     */
+    private val boundSessions = HashMap<MediaSession.Token, BoundSession>()
     @Volatile private var activeController: MediaController? = null
+    private var activeControllerToken: MediaSession.Token? = null
     @Volatile private var shuffle = false
     @Volatile private var repeatMode = 0
     /** Target of an in-flight progress-bar seek; shown optimistically until the app reports it or times out. */
@@ -65,11 +74,10 @@ class MediaSessionSource(
     @Volatile private var pendingSeekDeadlineMs: Long = 0L
     private var seekJob: Job? = null
 
-    private val controllerCallback = object : MediaController.Callback() {
-        override fun onPlaybackStateChanged(state: PlaybackState?) = scheduleRefresh()
-        override fun onMetadataChanged(metadata: MediaMetadata?) = scheduleRefresh()
-        override fun onSessionDestroyed() = scheduleRefresh()
-    }
+    private class BoundSession(
+        val controller: MediaController,
+        val callback: MediaController.Callback,
+    )
 
     fun start() {
         if (startJob != null) return
@@ -108,6 +116,7 @@ class MediaSessionSource(
             runCatching { manager.removeOnActiveSessionsChangedListener(listener) }
         }
         activeSessionsListener = null
+        unbindSessionCallbacks()
         setActiveController(null)
         detector.reset()
         updateProgressTicker(null)
@@ -139,22 +148,51 @@ class MediaSessionSource(
         scope.launch(Dispatchers.Default) { tick() }
     }
 
+    /** Binds/unbinds playback-state and metadata callbacks for all currently active sessions. */
+    @Synchronized
+    private fun bindSessionCallbacks(sessions: List<MediaController>) {
+        val activeTokens = sessions.mapTo(HashSet()) { it.sessionToken }
+        val iterator = boundSessions.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (entry.key !in activeTokens) {
+                runCatching { entry.value.controller.unregisterCallback(entry.value.callback) }
+                iterator.remove()
+            }
+        }
+        for (controller in sessions) {
+            val token = controller.sessionToken
+            if (boundSessions.containsKey(token)) continue
+            val callback = object : MediaController.Callback() {
+                override fun onPlaybackStateChanged(state: PlaybackState?) = scheduleRefresh()
+                override fun onMetadataChanged(metadata: MediaMetadata?) = scheduleRefresh()
+                override fun onSessionDestroyed() = scheduleRefresh()
+            }
+            if (runCatching { controller.registerCallback(callback, mainHandler) }.isSuccess) {
+                boundSessions[token] = BoundSession(controller, callback)
+            }
+        }
+    }
+
+    @Synchronized
+    private fun unbindSessionCallbacks() {
+        boundSessions.values.forEach { bound ->
+            runCatching { bound.controller.unregisterCallback(bound.callback) }
+        }
+        boundSessions.clear()
+    }
+
     @Synchronized
     private fun setActiveController(controller: MediaController?) {
-        if (boundController === controller) {
+        val token = controller?.sessionToken
+        if (token == activeControllerToken) {
             activeController = controller
             return
         }
         // Switching to another session (or losing it) invalidates any seek still waiting for the old one.
         clearPendingSeek()
-        boundController?.let { old ->
-            runCatching { old.unregisterCallback(controllerCallback) }
-        }
-        boundController = controller
         activeController = controller
-        if (controller != null) {
-            runCatching { controller.registerCallback(controllerCallback, mainHandler) }
-        }
+        activeControllerToken = token
     }
 
     @Synchronized
@@ -348,6 +386,10 @@ class MediaSessionSource(
 
     private fun readCurrent(): MediaSnapshot? {
         val sessions = manager.getActiveSessions(component)
+        // Keep callbacks on all active sessions: YouTube-style sessions can be active while their
+        // state is still unusable (STATE_NONE / paused without metadata) and only publish PLAYING
+        // later, without an active-sessions change. Without this callback we would never notice.
+        bindSessionCallbacks(sessions)
         if (sessions.isEmpty()) {
             setActiveController(null)
             return null

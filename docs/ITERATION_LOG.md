@@ -1777,3 +1777,9 @@ Wi‑Fi on, avión off).
 - **Documentación:** READMEs ES/EN/FR/PT actualizados a 1.8.2 (luma-1.8.2.apk, SHA-256, 293 tests, 108 goldens, 279 reglas de perfil, novedades de seek y linterna); `workflow_state.md` actualizado con la ronda 88.
 - **Publicación:** commit de release en `main`, tag `v1.8.2` y GitHub Release con APK + mapping.
 - **Pendiente:** validación física en Nothing A065 con app de vídeo real y flash real.
+
+## Ronda 89 - Fix reconocimiento de reproducción de YouTube en la píldora de música (rama `fix/youtube-media-recognition`)
+
+- **Análisis:** tras convertir `MediaSessionSource` en event-driven (ronda 83), solo se registraba `MediaController.Callback` en el controlador **seleccionado**. YouTube (y apps de vídeo similares) pueden marcar su sesión como activa antes de publicar `STATE_PLAYING` (estado inicial `STATE_NONE`/pausado sin metadatos); el listener de sesiones activas no vuelve a dispararse cuando la sesión existente cambia de estado, así que la reproducción nunca se detectaba (el polling de 500 ms anterior lo cubría).
+- **Corrección (`MediaSessionSource`):** se mantiene un mapa de callbacks (`boundSessions`, por `MediaSession.Token`) registrado en **todas** las sesiones activas, no solo en la elegida; cualquier `onPlaybackStateChanged` / `onMetadataChanged` / `onSessionDestroyed` de cualquier sesión activa programa un refresh. Al perder acceso o desaparecer sesiones se desregistran los callbacks. `setActiveController` compara por token (no por instancia de `MediaController`) para no limpiar el seek pendiente ni rebotar callbacks entre ticks.
+- **Validación:** 293 unitarios OK (90 core + 203 app); builds debug y release OK. Pendiente verificar con YouTube real en Nothing A065 (el emulador no trae la app).
