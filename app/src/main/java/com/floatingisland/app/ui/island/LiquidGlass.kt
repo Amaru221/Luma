@@ -60,7 +60,7 @@ private fun lerpF(a: Float, b: Float, t: Float): Float = a + (b - a) * t
  *  - deep indigo legibility scrim (`#0f1021`) with vivid theme colour spots (primary top-left,
  *    secondary top-right, tertiary bottom-centre) like the CSS body backdrop;
  *  - the reference card fill `linear-gradient(135deg, white .16, white .05)`;
- *  - soft top gloss and bottom thickening shadow, plus restrained liquid droplets.
+ *  - soft top gloss and bottom thickening shadow.
  * Combined with the platform window backdrop blur (API 31+) the app or wallpaper behind shows through.
  */
 internal fun DrawScope.drawLiquidGlassBase(
@@ -188,12 +188,6 @@ internal fun DrawScope.drawLiquidGlassBase(
         cornerRadius = corner,
     )
 
-    // 6. Restrained liquid droplets: top-left glint and a small lower-right reflection.
-    val dropX = rect.left + w * 0.16f
-    val dropY = rect.top + h * 0.24f
-    drawCircle(Color.White.copy(alpha = 0.26f), radius = h * 0.060f, center = Offset(dropX, dropY))
-    drawCircle(Color.White.copy(alpha = 0.78f), radius = h * 0.028f, center = Offset(dropX - h * 0.01f, dropY - h * 0.01f))
-    drawCircle(Color.White.copy(alpha = 0.18f), radius = h * 0.032f, center = Offset(rect.right - w * 0.12f, rect.bottom - h * 0.70f))
 }
 
 /**
@@ -292,7 +286,7 @@ internal fun DrawScope.drawLiquidGlassOverlay(
         }
     }
 
-    // 4. Specular dashes + glint (short white highlights like the CSS inset glow).
+    // 4. Specular dashes (short white highlights like the CSS inset glow).
     val dashInset = radiusPx * 1.05f
     val dashLen = w * 0.22f
     if (w > dashInset * 2f + dashLen * 0.5f) {
@@ -321,11 +315,6 @@ internal fun DrawScope.drawLiquidGlassOverlay(
             strokeWidth = 1.3.dp.toPx(),
             cap = androidx.compose.ui.graphics.StrokeCap.Round,
         )
-        val glintX = rect.left + dashInset + dashLen * 0.10f
-        val glintY = rect.top + h * 0.24f
-        val glintR = 1.15f.dp.toPx().coerceAtMost(h * 0.08f)
-        drawCircle(Color.White.copy(alpha = 0.24f * fade), radius = glintR * 2.6f, center = Offset(glintX, glintY))
-        drawCircle(Color.White.copy(alpha = 0.86f * fade), radius = glintR, center = Offset(glintX, glintY))
     }
 
     // 5. Bottom lens line: mostly white with a hint of the active accent / theme.
