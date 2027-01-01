@@ -92,18 +92,29 @@ interface VoipKit {
             .firstOrNull { !it.isNullOrBlank() }?.trim()
             ?: "Nuevo mensaje"
 
-    /** Maps a notification action label (English/Spanish) to a canonical VoIP call action. */
+    /** Maps a notification action label (English/Spanish/French/Portuguese) to a canonical VoIP call action. */
     fun callActionOf(label: String?): VoipCallAction? {
         val l = label?.trim()?.lowercase(Locale.US).orEmpty()
         if (l.isEmpty()) return null
         return when {
-            l.contains("unmute") || l.contains("quitar silencio") || l.contains("activar micro") -> VoipCallAction.Unmute
-            l.contains("mute") || l.contains("silenc") -> VoipCallAction.Mute
+            l.contains("unmute") || l.contains("quitar silencio") || l.contains("activar micro") ||
+                l.contains("reactivar micro") || l.contains("desmutar") || l.contains("ativar microfone") ||
+                l.contains("reativar microfone") || l.contains("réactiver le micro") ||
+                l.contains("reactiver le micro") || l.contains("couper le mode muet") -> VoipCallAction.Unmute
+            l.contains("mute") || l.contains("silenc") || l.contains("micrófono") || l.contains("microfono") ||
+                l.contains("micro") || l.contains("microphone") || l.contains("microfone") || l.contains("muet") ||
+                l.contains("sourdine") || l.contains("stumm") -> VoipCallAction.Mute
             l == "answer" || l.contains("answer") || l.contains("accept") || l.contains("contestar") ||
-                l.contains("responder") || l.contains("atender") -> VoipCallAction.Answer
-            l.contains("decline") || l.contains("reject") || l.contains("rechaz") || l.contains("declinar") -> VoipCallAction.Decline
+                l.contains("responder") || l.contains("atender") || l.contains("aceitar") ||
+                l.contains("répondre") || l.contains("repondre") || l.contains("accepter") ||
+                l.contains("annahme") -> VoipCallAction.Answer
+            l.contains("decline") || l.contains("reject") || l.contains("rechaz") || l.contains("declinar") ||
+                l.contains("recusar") || l.contains("rejeitar") || l.contains("refuser") ||
+                l.contains("rejeter") || l.contains("abgelehnt") || l.contains("ablehnen") -> VoipCallAction.Decline
             l.contains("hang up") || l.contains("hangup") || l.contains("end call") || l == "end" ||
-                l.contains("colgar") || l.contains("finalizar") -> VoipCallAction.HangUp
+                l.contains("colgar") || l.contains("finalizar") || l.contains("encerrar") ||
+                l.contains("desligar") || l.contains("raccrocher") || l.contains("terminer") ||
+                l.contains("auflegen") -> VoipCallAction.HangUp
             else -> null
         }
     }
@@ -156,11 +167,13 @@ interface VoipKit {
         title: String,
         text: String,
         actionLabels: List<String>,
+        hasAnswerIntent: Boolean = false,
+        hasEndIntent: Boolean = false,
     ): Boolean {
         if (!isSource(packageName, tag)) return false
         val actions = actionLabels.mapNotNull(::callActionOf).toSet()
-        val hasAnswer = VoipCallAction.Answer in actions
-        val hasEnd = VoipCallAction.Decline in actions || VoipCallAction.HangUp in actions
+        val hasAnswer = VoipCallAction.Answer in actions || hasAnswerIntent
+        val hasEnd = VoipCallAction.Decline in actions || VoipCallAction.HangUp in actions || hasEndIntent
         val callStyle = styleName?.contains("CallStyle") == true
         val categoryCall = category.equals("call", ignoreCase = true)
         val explicitCall = callStyle || categoryCall || callTypeKnown
@@ -195,6 +208,8 @@ interface VoipKit {
         title: String,
         text: String,
         actionLabels: List<String>,
+        hasAnswerIntent: Boolean = false,
+        hasEndIntent: Boolean = false,
     ): VoipCallDraft? {
         val callTypeKnown = callTypeIncoming != null
         if (!isCallNotification(
@@ -209,12 +224,14 @@ interface VoipKit {
                 title = title,
                 text = text,
                 actionLabels = actionLabels,
+                hasAnswerIntent = hasAnswerIntent,
+                hasEndIntent = hasEndIntent,
             )
         ) return null
         val callWord = callWordRegex()
         val actions = actionLabels.mapNotNull(::callActionOf).toSet()
-        val hasAnswer = VoipCallAction.Answer in actions
-        val hasEnd = VoipCallAction.Decline in actions || VoipCallAction.HangUp in actions
+        val hasAnswer = VoipCallAction.Answer in actions || hasAnswerIntent
+        val hasEnd = VoipCallAction.Decline in actions || VoipCallAction.HangUp in actions || hasEndIntent
         val blob = "$title $text"
         val ringing = when {
             hasAnswer -> true

@@ -635,3 +635,13 @@ es `null` y no se compone el canvas (cero animación en Música, Idle, overlays 
 | Tarjetas y widgets | 12 `CardKind` (Idle, Charging, Call, Music, Flashlight, Volume, Notification, Navigation, Tailscale, Timer, Recording, Transfer); `CardCustomization(finish, accent)` por tarjeta en DataStore `card_customizations`. `CardFinish.Auto` sigue `pillStyle`; `Solid` = alpha 1; `Glass` = alpha 0.34. `IconColorOption` distinto de Auto pinta luz radial en esquinas + borde redondeado 36 dp (1,2 dp, 55 %) sobre la tarjeta y tiñe el acento de Call/Music/Notification. |
 | Panel de tarjeta (`CardCustomizationPanel`) | Vista previa 140 dp con fondo base + velo según acabado y acento; selector de acabado en 3 tiles; fila horizontal de muestras de color (Automático + 15); para Idle: estilo del widget (`IdleWidgetStyle`) y chips de widgets adicionales; pie fijo con «Restablecer tarjeta» y «Listo», cuerpo con scroll y `heightIn(max = 92 % de pantalla)`. |
 | Verificación | 306 unitarios OK (95 core + 211 app); 108 goldens + 2 WaveSlider OK; builds debug/release OK; emulador API 34 con capturas de Inicio, acordeones, panel de píldora, panel de tarjeta y persistencia. |
+
+## 41. Responder y colgar llamadas VoIP (`CallStyle` extras + BAL) (ronda 94)
+
+| Pieza | Regla / valor |
+|---|---|
+| Extras `CallStyle` | `AppGraph.handleVoipCall` lee `Notification.EXTRA_ANSWER_INTENT` (`android.answerIntent`), `EXTRA_DECLINE_INTENT` (`android.declineIntent`) y `EXTRA_HANG_UP_INTENT` (`android.hangUpIntent`) con `getParcelable` por API; esos intents tienen prioridad y las acciones con título (`callActionOf`) actúan de respaldo. |
+| Parseo (`VoipKit`) | `parseCall` acepta `hasAnswerIntent`/`hasEndIntent` para clasificar ringing/ongoing aunque `notification.actions` no traiga títulos; `callActionOf` amplía etiquetas ES/EN/FR/PT. |
+| Envío (`sendCallIntent`) | Android 14+ (API 34): `ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()` + `PendingIntent.send(context, 0, Intent(), null, null, null, options)`; versiones anteriores: `send()`. Aplica a responder, colgar/rechazar y silenciar. |
+| Tarjeta de llamada | Botones con claves propias `Responder llamada` / `Colgar llamada` / `Rechazar llamada` (ES/EN/FR/PT) para no colisionar con `Responder` = Reply. |
+| Verificación | 310 unitarios OK (95 core + 215 app); 108 goldens + 2 WaveSlider OK; builds debug/release OK; emulador API 34: test CallStyle Responder -> `Call action: Answer`, tarjeta activa con temporizador; Colgar -> `Call action: Hang up`. Pendiente WhatsApp/Discord reales en Nothing A065. |

@@ -188,6 +188,52 @@ class SignalDiscordKitTest {
     }
 
     @Test
+    fun `callstyle platform extras keep signal and discord calls answerable without action titles`() {
+        listOf(SignalKit to "org.thoughtcrime.securesms", DiscordKit to "com.discord").forEach { (kit, pkg) ->
+            val incoming = kit.parseCall(
+                packageName = pkg,
+                tag = null,
+                category = "call",
+                styleName = "android.app.Notification\$CallStyle",
+                hasFullScreenIntent = true,
+                isOngoing = false,
+                hasReplyRemoteInput = false,
+                callTypeIncoming = true,
+                callIsVideo = true,
+                callPersonName = "Alex",
+                title = "${kit.label} video call",
+                text = "",
+                actionLabels = emptyList(),
+                hasAnswerIntent = true,
+                hasEndIntent = true,
+            )
+            assertNotNull(incoming)
+            assertTrue(incoming!!.ringing)
+            assertTrue(incoming.isVideo)
+            assertEquals("Alex", incoming.callerName)
+
+            val ongoing = kit.parseCall(
+                packageName = pkg,
+                tag = null,
+                category = "call",
+                styleName = "android.app.Notification\$CallStyle",
+                hasFullScreenIntent = false,
+                isOngoing = true,
+                hasReplyRemoteInput = false,
+                callTypeIncoming = false,
+                callIsVideo = false,
+                callPersonName = "Alex",
+                title = "${kit.label} call",
+                text = "",
+                actionLabels = emptyList(),
+                hasEndIntent = true,
+            )
+            assertNotNull(ongoing)
+            assertFalse(ongoing!!.ringing)
+        }
+    }
+
+    @Test
     fun `signal and discord switches gate their own messages and calls independently`() {
         assertTrue(PillPolicy.notificationAllowed("org.thoughtcrime.securesms", allOn))
         assertTrue(PillPolicy.notificationAllowed("com.discord", allOn))

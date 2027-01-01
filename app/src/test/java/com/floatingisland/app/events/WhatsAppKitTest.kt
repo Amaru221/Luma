@@ -23,6 +23,8 @@ class WhatsAppKitTest {
         title: String = "WhatsApp call",
         text: String = "",
         actionLabels: List<String> = emptyList(),
+        hasAnswerIntent: Boolean = false,
+        hasEndIntent: Boolean = false,
     ): WhatsAppCallDraft? = WhatsAppKit.parseCall(
         packageName = packageName,
         tag = tag,
@@ -37,6 +39,8 @@ class WhatsAppKitTest {
         title = title,
         text = text,
         actionLabels = actionLabels,
+        hasAnswerIntent = hasAnswerIntent,
+        hasEndIntent = hasEndIntent,
     )
 
     @Test
@@ -82,6 +86,56 @@ class WhatsAppKitTest {
         assertEquals(WhatsAppCallAction.Unmute, WhatsAppKit.callActionOf("Quitar silencio"))
         assertNull(WhatsAppKit.callActionOf("Reply"))
         assertNull(WhatsAppKit.callActionOf(""))
+    }
+
+    @Test
+    fun `CallStyle notifications without action titles still parse and ring from platform extras`() {
+        // Android CallStyle renders Answer / Decline / Hang up buttons itself and stores the real
+        // PendingIntents in extras; the notification action titles can be null/empty.
+        val incoming = parse(
+            callTypeIncoming = true,
+            callIsVideo = true,
+            callPersonName = "Ana",
+            title = "WhatsApp video call",
+            text = "",
+            actionLabels = emptyList(),
+            hasAnswerIntent = true,
+            hasEndIntent = true,
+        )
+        assertNotNull(incoming)
+        assertTrue(incoming!!.ringing)
+        assertTrue(incoming.isVideo)
+        assertEquals("Ana", incoming.callerName)
+
+        val ongoing = parse(
+            isOngoing = true,
+            callTypeIncoming = false,
+            callPersonName = "Luis",
+            title = "WhatsApp call",
+            actionLabels = emptyList(),
+            hasEndIntent = true,
+        )
+        assertNotNull(ongoing)
+        assertFalse(ongoing!!.ringing)
+        assertEquals("Luis", ongoing.callerName)
+    }
+
+    @Test
+    fun `maps french and portuguese call action labels too`() {
+        assertEquals(WhatsAppCallAction.Answer, WhatsAppKit.callActionOf("Atender"))
+        assertEquals(WhatsAppCallAction.Answer, WhatsAppKit.callActionOf("Aceitar"))
+        assertEquals(WhatsAppCallAction.Answer, WhatsAppKit.callActionOf("Répondre"))
+        assertEquals(WhatsAppCallAction.Answer, WhatsAppKit.callActionOf("Accepter"))
+        assertEquals(WhatsAppCallAction.Decline, WhatsAppKit.callActionOf("Recusar"))
+        assertEquals(WhatsAppCallAction.Decline, WhatsAppKit.callActionOf("Rejeitar"))
+        assertEquals(WhatsAppCallAction.Decline, WhatsAppKit.callActionOf("Refuser"))
+        assertEquals(WhatsAppCallAction.HangUp, WhatsAppKit.callActionOf("Encerrar"))
+        assertEquals(WhatsAppCallAction.HangUp, WhatsAppKit.callActionOf("Desligar"))
+        assertEquals(WhatsAppCallAction.HangUp, WhatsAppKit.callActionOf("Raccrocher"))
+        assertEquals(WhatsAppCallAction.Mute, WhatsAppKit.callActionOf("Couper le micro"))
+        assertEquals(WhatsAppCallAction.Unmute, WhatsAppKit.callActionOf("Desmutar"))
+        assertEquals(WhatsAppCallAction.Unmute, WhatsAppKit.callActionOf("Ativar microfone"))
+        assertNull(WhatsAppKit.callActionOf("Devolver llamada"))
     }
 
     @Test

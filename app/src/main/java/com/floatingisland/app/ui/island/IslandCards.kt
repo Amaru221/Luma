@@ -420,7 +420,7 @@ private fun CallCard(item: CallItem, callbacks: IslandCallbacks, modifier: Modif
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (ringing) {
                     CallActionButton(
-                        label = "Rechazar",
+                        label = "Rechazar llamada",
                         icon = Icons.Rounded.CallEnd,
                         container = Color(0xFFC7443E),
                         tint = Color.White,
@@ -428,7 +428,7 @@ private fun CallCard(item: CallItem, callbacks: IslandCallbacks, modifier: Modif
                         modifier = Modifier.weight(1f),
                     )
                     CallActionButton(
-                        label = "Responder",
+                        label = "Responder llamada",
                         icon = Icons.Rounded.Call,
                         container = Color(0xFF66E09A),
                         tint = Color(0xFF07130C),
@@ -447,7 +447,7 @@ private fun CallCard(item: CallItem, callbacks: IslandCallbacks, modifier: Modif
                         )
                     }
                     CallActionButton(
-                        label = "Colgar",
+                        label = "Colgar llamada",
                         icon = Icons.Rounded.CallEnd,
                         container = Color(0xFFD54B44),
                         tint = Color.White,
