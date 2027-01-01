@@ -69,6 +69,8 @@ class SettingsRepository(
         val respectDnd = booleanPreferencesKey("respect_dnd_enabled")
         val notificationCooldown = intPreferencesKey("notification_cooldown_seconds")
         val notificationTtl = longPreferencesKey("notification_ttl_ms")
+        val pillOrder = stringPreferencesKey("pill_order")
+        val idleExtraWidgets = stringSetPreferencesKey("idle_extra_widgets")
         val statusPulses = booleanPreferencesKey("status_pulses_enabled")
         val disabledStatusPulses = stringSetPreferencesKey("disabled_status_pulses")
         val entranceEffect = stringPreferencesKey("entrance_effect")
@@ -135,6 +137,8 @@ class SettingsRepository(
                         respectDndEnabled = prefs[Keys.respectDnd] ?: IslandSettings.DEFAULTS.respectDndEnabled,
                         notificationCooldownSeconds = prefs[Keys.notificationCooldown] ?: IslandSettings.DEFAULTS.notificationCooldownSeconds,
                         notificationTtlMs = prefs[Keys.notificationTtl] ?: IslandSettings.DEFAULTS.notificationTtlMs,
+                        pillOrder = prefs[Keys.pillOrder].orEmpty().split(',').filter { it.isNotBlank() },
+                        idleExtraWidgets = prefs[Keys.idleExtraWidgets] ?: IslandSettings.DEFAULTS.idleExtraWidgets,
                         statusPulsesEnabled = prefs[Keys.statusPulses] ?: IslandSettings.DEFAULTS.statusPulsesEnabled,
                         disabledStatusPulses = prefs[Keys.disabledStatusPulses] ?: IslandSettings.DEFAULTS.disabledStatusPulses,
                         entranceEffect = prefs[Keys.entranceEffect].toEnum(EntranceEffect.None),
@@ -191,6 +195,8 @@ class SettingsRepository(
                 pillHeightDp = it.normalizedPillHeightDp,
                 notificationCooldownSeconds = it.normalizedNotificationCooldownSeconds,
                 notificationTtlMs = it.normalizedNotificationTtlMs,
+                pillOrder = it.normalizedPillOrder.kinds.map { kind -> kind.name },
+                idleExtraWidgets = it.normalizedExtraIdleWidgets,
             )
         }
         _settings.value = next
@@ -235,6 +241,8 @@ class SettingsRepository(
                     prefs[Keys.respectDnd] = next.respectDndEnabled
                     prefs[Keys.notificationCooldown] = next.notificationCooldownSeconds
                     prefs[Keys.notificationTtl] = next.notificationTtlMs
+                    prefs[Keys.pillOrder] = next.pillOrder.joinToString(",")
+                    prefs[Keys.idleExtraWidgets] = next.idleExtraWidgets
                     prefs[Keys.statusPulses] = next.statusPulsesEnabled
                     prefs[Keys.disabledStatusPulses] = next.disabledStatusPulses
                     prefs[Keys.entranceEffect] = next.entranceEffect.name

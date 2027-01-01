@@ -1,5 +1,6 @@
 package com.floatingisland.app.data
 
+import com.floatingisland.core.machine.PillOrder
 import com.floatingisland.core.motion.IslandDimens
 
 /** Accent palette used when Material You dynamic color is unavailable or disabled. */
@@ -12,12 +13,8 @@ enum class AccentPalette(val label: String) {
     Coral("Coral"),
 }
 
-/** Which parts of the Idle card are shown. */
-enum class IdleWidgetStyle(val label: String) {
-    Both("Reloj + tiempo"),
-    Clock("Reloj"),
-    Weather("Tiempo"),
-}
+/** Widget style enum lives in `:island-core` so extra IdleItem widgets can carry their own style. */
+typealias IdleWidgetStyle = com.floatingisland.core.model.IdleWidgetStyle
 
 /** Which overlay backend the floating island uses. */
 enum class OverlayEngine(val label: String) {
@@ -120,6 +117,16 @@ data class IslandSettings(
     val notificationCooldownSeconds: Int = 0,
     /** N2: how long a notification pill stays on stage before releasing it (ms). */
     val notificationTtlMs: Long = 6_500L,
+    /**
+     * N16: free pill order (IslandKind names, highest priority first). Empty = the recommended default
+     * order (identical to the original fixed priorities).
+     */
+    val pillOrder: List<String> = emptyList(),
+    /**
+     * N16: extra simultaneous Idle widgets (IdleWidgetStyle names; Clock and/or Weather) added alongside
+     * the main Idle pill/card. Empty = only the main Idle widget (original behaviour).
+     */
+    val idleExtraWidgets: Set<String> = emptySet(),
     /** Status pulses (icon + tick, no text) when system states change: Wi-Fi, headphones, BT, airplane… */
     val statusPulsesEnabled: Boolean = true,
     /**
@@ -190,6 +197,20 @@ data class IslandSettings(
         get() = normalizedNotificationCooldownSeconds * 1_000L
     val normalizedNotificationTtlMs: Long
         get() = notificationTtlMs.coerceIn(2_000L, 15_000L)
+
+    /** N16: effective free pill order (decoded, deduplicated, missing kinds appended). */
+    val normalizedPillOrder: PillOrder
+        get() = PillOrder.normalized(pillOrder)
+    val hasCustomPillOrder: Boolean
+        get() = !normalizedPillOrder.isDefault
+
+    /** N16: only Clock/Weather make sense as extra simultaneous Idle widgets. */
+    val extraIdleStyles: Set<IdleWidgetStyle>
+        get() = idleExtraWidgets.mapNotNull { name ->
+            runCatching { IdleWidgetStyle.valueOf(name) }.getOrNull()
+        }.filter { it != IdleWidgetStyle.Both }.toSet()
+    val normalizedExtraIdleWidgets: Set<String>
+        get() = extraIdleStyles.map { it.name }.toSet()
 
     companion object {
         const val TOP_OFFSET_MIN_DP = 8f

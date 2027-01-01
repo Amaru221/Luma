@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandPalette
@@ -158,12 +159,26 @@ private fun stackSummary(item: IslandItem): StackSummary = when (item) {
     is NotesItem -> StackSummary(Icons.Rounded.Checklist, IslandColors.Mint, item.title, "${item.doneCount}/${item.entries.size} done")
     is AppSearchItem -> StackSummary(Icons.Rounded.Search, IslandColors.Violet, "App search", "\u201C${item.query}\u201D")
     is IdleItem -> {
-        val hasWeather = item.hasWeatherFor(LocalIslandSettings.current)
+        val settings = LocalIslandSettings.current
+        val hasWeather = item.hasWeatherFor(settings)
+        val style = item.widgetStyle ?: settings.idleWidget
+        // N16: simultaneous Idle widgets (extra Clock/Weather) get a distinct title so the stack makes
+        // clear which one is active; the main Idle widget keeps the original resting summary.
+        val title = when {
+            style == IdleWidgetStyle.Clock -> "Reloj · ${item.time}"
+            style == IdleWidgetStyle.Weather && hasWeather -> "Tiempo · ${item.temperatureC}°"
+            style == IdleWidgetStyle.Weather -> "Reloj · ${item.time}"
+            else -> "En reposo · ${item.time}"
+        }
         StackSummary(
             Icons.Rounded.WbSunny,
             IslandColors.Amber,
-            "En reposo · ${item.time}",
-            if (hasWeather) "${item.temperatureC}° ${item.condition} · ${item.weatherLocation}" else item.greeting,
+            title,
+            if (hasWeather && style != IdleWidgetStyle.Clock) {
+                "${item.temperatureC}° ${item.condition} · ${item.weatherLocation}"
+            } else {
+                item.greeting
+            },
         )
     }
 }

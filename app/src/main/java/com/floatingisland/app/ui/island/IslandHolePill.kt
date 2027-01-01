@@ -419,7 +419,8 @@ private fun HoleLeftWing(item: IslandItem) {
             val hasWeather = item.hasWeatherFor(settings)
             // Weather style shows temperature on the left wing (with the battery on the right wing);
             // without real weather data it falls back to the clock.
-            if (hasWeather && settings.idleWidget == IdleWidgetStyle.Weather) {
+            val style = item.widgetStyle ?: settings.idleWidget
+            if (hasWeather && style == IdleWidgetStyle.Weather) {
                 WingValue(
                     text = "${item.temperatureC}°",
                     color = IslandColors.TextPrimary,
@@ -579,7 +580,7 @@ private fun HoleRightWing(item: IslandItem) {
         is IdleItem -> {
             val settings = LocalIslandSettings.current
             val hasWeather = item.hasWeatherFor(settings)
-            val style = settings.idleWidget
+            val style = item.widgetStyle ?: settings.idleWidget
             val weatherOnly = hasWeather && style == IdleWidgetStyle.Weather
             val battery = item.batteryPercent
             when {

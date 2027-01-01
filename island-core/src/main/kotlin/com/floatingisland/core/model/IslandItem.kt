@@ -256,6 +256,12 @@ data class IdleItem(
      * report it (phone weather notifications, Demo); the card then derives night from [time].
      */
     val isDay: Boolean? = null,
+    /**
+     * N16: optional per-widget content override. Null = use the main settings Idle style; extra
+     * simultaneous Idle widgets (keys "idle:clock" / "idle:weather") carry their own style so they render
+     * as dedicated Clock / Weather widgets in the same stage/queue.
+     */
+    val widgetStyle: IdleWidgetStyle? = null,
 ) : IslandItem {
     override val kind: IslandKind get() = IslandKind.Idle
 }

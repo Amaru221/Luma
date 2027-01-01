@@ -21,5 +21,7 @@ fun IslandItem.priority(): Int = when (this) {
     is NotesItem -> IslandKind.Notes.rank
     is AppSearchItem -> IslandKind.AppSearch.rank
     is NotificationItem -> IslandKind.Notification.rank
-    is IdleItem -> IslandKind.Idle.rank
+    // N16: the primary fallback Idle keeps its rank; extra simultaneous Idle widgets queue right behind
+    // it (and behind Tailscale Off) so they never displace the main resting widget.
+    is IdleItem -> if (key == "idle") IslandKind.Idle.rank else IslandKind.Idle.rank + 2
 }

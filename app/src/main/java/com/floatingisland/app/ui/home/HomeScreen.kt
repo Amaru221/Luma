@@ -91,6 +91,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.floatingisland.app.FloatingIslandApp
 import com.floatingisland.app.data.EntranceEffect
+import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.IconEditTarget
 import com.floatingisland.app.data.IconSlot
 import com.floatingisland.app.data.IslandSettings
@@ -148,6 +149,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
     var iconEditTarget by remember { mutableStateOf<IconEditTarget?>(null) }
     var onboardingCompleted by remember { mutableStateOf(OnboardingStore.isCompleted(context)) }
     var showOnboarding by remember { mutableStateOf(false) }
+    var showPillOrder by remember { mutableStateOf(false) }
     val permissions = rememberPermissionChecklist(context)
     val weather by graph.weather.collectAsState()
     val weatherOnline by graph.weatherOnline.collectAsState()
@@ -420,6 +422,82 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     slot = IconSlot.IdleWeather,
                     onEdit = { iconEditTarget = it },
                 )
+                if (settings.idlePillEnabled) {
+                    RowDivider()
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text(
+                            text = "Widgets Idle simultáneos",
+                            style = TextStyle(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                        Text(
+                            text = "Añade widgets de reloj y tiempo además del principal; se recorren deslizando o desde la pila",
+                            style = TextStyle(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        ChoiceCarousel {
+                            listOf(
+                                IdleWidgetStyle.Clock to "Reloj",
+                                IdleWidgetStyle.Weather to "Tiempo",
+                            ).forEach { (style, label) ->
+                                val selected = style in settings.extraIdleStyles
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        update { current ->
+                                            val next = current.extraIdleStyles.toMutableSet()
+                                            if (selected) next.remove(style) else next.add(style)
+                                            current.copy(idleExtraWidgets = next.map { it.name }.toSet())
+                                        }
+                                    },
+                                    label = { Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            PillGroup(
+                title = "Orden libre de píldoras",
+                subtitle = "Define qué píldora tiene prioridad sobre cuál; por defecto se mantiene el orden recomendado",
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { showPillOrder = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp),
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Tune,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Editar orden", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (settings.hasCustomPillOrder) {
+                            TextButton(onClick = { update { it.copy(pillOrder = emptyList()) } }) {
+                                Text("Restablecer orden", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
             }
 
             PillGroup(
@@ -980,6 +1058,14 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
         OnboardingDialog(
             onDismiss = { finishOnboarding(false) },
             onLaunchOverlay = { finishOnboarding(true) },
+        )
+    }
+
+    if (showPillOrder) {
+        PillOrderDialog(
+            settings = settings,
+            onUpdate = { transform -> update(transform) },
+            onDismiss = { showPillOrder = false },
         )
     }
 }

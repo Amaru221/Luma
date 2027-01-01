@@ -892,7 +892,7 @@ private fun AppSearchPill(item: AppSearchItem, modifier: Modifier) {
 private fun IdlePill(item: IdleItem, modifier: Modifier) {
     val settings = LocalIslandSettings.current
     val hasWeather = item.hasWeatherFor(settings)
-    val style = settings.idleWidget
+    val style = item.widgetStyle ?: settings.idleWidget
     val showWeather = hasWeather && style != IdleWidgetStyle.Clock
     PillRow(modifier, horizontalPadding = 8.dp) {
         when {

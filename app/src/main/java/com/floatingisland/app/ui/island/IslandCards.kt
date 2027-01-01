@@ -2031,7 +2031,7 @@ private fun TransferCard(item: TransferItem, callbacks: IslandCallbacks, modifie
 private fun IdleCard(item: IdleItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
     val glassBgAlpha = LocalCardGlassAlpha.current
     val settings = com.floatingisland.app.ui.theme.LocalIslandSettings.current
-    val style = settings.idleWidget
+    val style = item.widgetStyle ?: settings.idleWidget
     val hasWeather = item.hasWeatherFor(settings)
     val showWeather = hasWeather && style != IdleWidgetStyle.Clock
     // A Weather-only card without real weather gracefully falls back to the clock.

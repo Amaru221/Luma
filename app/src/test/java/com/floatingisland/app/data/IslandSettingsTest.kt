@@ -226,4 +226,42 @@ class IslandSettingsTest {
         assertFalse(reset.isPillSizeCustomized)
         assertEquals(AccentPalette.Violet, reset.accentPalette)
     }
+
+    @Test
+    fun `N16 free pill order defaults to the recommended order and normalizes saved lists`() {
+        val d = IslandSettings.DEFAULTS
+        assertTrue(d.pillOrder.isEmpty())
+        assertTrue(d.normalizedPillOrder.isDefault)
+        assertFalse(d.hasCustomPillOrder)
+        assertEquals(17, d.normalizedPillOrder.kinds.size)
+
+        val custom = d.copy(pillOrder = listOf("Charging", "Call"))
+        assertTrue(custom.hasCustomPillOrder)
+        assertEquals("Charging", custom.normalizedPillOrder.kinds[0].name)
+        assertEquals("Call", custom.normalizedPillOrder.kinds[1].name)
+        assertEquals(17, custom.normalizedPillOrder.kinds.toSet().size)
+
+        // Unknown-only orders fall back to the default; reset (empty) restores default.
+        assertTrue(d.copy(pillOrder = listOf("Bogus")).normalizedPillOrder.isDefault)
+        assertTrue(custom.copy(pillOrder = emptyList()).normalizedPillOrder.isDefault)
+    }
+
+    @Test
+    fun `N16 simultaneous idle widgets accept only Clock and Weather`() {
+        val d = IslandSettings.DEFAULTS
+        assertTrue(d.idleExtraWidgets.isEmpty())
+        assertTrue(d.extraIdleStyles.isEmpty())
+        assertEquals("Clock", IdleWidgetStyle.Clock.name)
+        assertEquals("Weather", IdleWidgetStyle.Weather.name)
+
+        val both = d.copy(idleExtraWidgets = setOf("Clock", "Weather"))
+        assertEquals(setOf(IdleWidgetStyle.Clock, IdleWidgetStyle.Weather), both.extraIdleStyles)
+        assertEquals(setOf("Clock", "Weather"), both.normalizedExtraIdleWidgets)
+
+        // The main "Reloj + tiempo" style and unknown names are dropped from the extra set.
+        val filtered = d.copy(idleExtraWidgets = setOf("Both", "Bogus", "Weather"))
+        assertEquals(setOf(IdleWidgetStyle.Weather), filtered.extraIdleStyles)
+        assertEquals(setOf("Weather"), filtered.normalizedExtraIdleWidgets)
+        assertTrue(d.copy(idleExtraWidgets = setOf("Both")).extraIdleStyles.isEmpty())
+    }
 }

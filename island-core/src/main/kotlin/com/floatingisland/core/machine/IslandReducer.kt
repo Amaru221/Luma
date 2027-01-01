@@ -14,13 +14,23 @@ import com.floatingisland.core.model.priority
  */
 object IslandReducer {
 
-    fun reduce(state: IslandState, intent: IslandIntent): IslandState = when (intent) {
-        is IslandIntent.Show -> show(state, intent.item)
+    private const val FALLBACK_IDLE_KEY = "idle"
+
+    private fun isFallbackIdle(item: IslandItem?): Boolean =
+        item is IdleItem && item.key == FALLBACK_IDLE_KEY
+
+    fun reduce(
+        state: IslandState,
+        intent: IslandIntent,
+        order: PillOrder = PillOrder.Default,
+    ): IslandState = when (intent) {
+        is IslandIntent.Show -> show(state, intent.item, order)
         is IslandIntent.Update -> update(state, intent.item)
         is IslandIntent.Focus -> focus(state, intent.item)
-        is IslandIntent.FocusKeeping -> focusKeeping(state, intent.item)
+        is IslandIntent.FocusKeeping -> focusKeeping(state, intent.item, order)
         is IslandIntent.Pulse -> pulse(state, intent.alert)
         is IslandIntent.Remove -> remove(state, intent.key)
+        is IslandIntent.Restore -> restore(state, intent.activeKey, intent.queueKeys, order)
         is IslandIntent.PromoteQueued -> promoteQueued(state, intent.index)
         IslandIntent.Tap -> tap(state)
         IslandIntent.Collapse -> collapse(state)
@@ -35,55 +45,62 @@ object IslandReducer {
 
     // ---------------------------------------------------------------- Show / Update / Focus
 
-    private fun show(state: IslandState, item: IslandItem): IslandState {
-        val isIdle = item is IdleItem
+    private fun show(state: IslandState, item: IslandItem, order: PillOrder): IslandState {
+        // N16: the fallback Idle pill (key "idle") keeps its special role; additional simultaneous Idle
+        // widgets (key "idle:clock" / "idle:weather") behave like regular lowest-priority widgets.
+        val fallbackIdle = isFallbackIdle(item)
+        val itemRank = order.rankOf(item)
         return when (state) {
             IslandState.Hidden -> IslandState.Compact(item)
 
             is IslandState.Compact -> {
-                if (isIdle) {
+                val activeRank = order.rankOf(state.active)
+                if (fallbackIdle) {
                     if (state.active is IdleItem) IslandState.Compact(item, state.queue) else state
                 } else if (state.active.key == item.key) {
                     IslandState.Compact(item, state.queue)
-                } else if (item.priority() <= state.active.priority()) {
+                } else if (itemRank <= activeRank) {
                     // Equal priority: newest wins (a newer notification replaces the old one). If the item
                     // was already waiting in the queue it is promoted, so its old queued snapshot is removed
                     // (otherwise the same pill would appear twice: active + queued).
                     val base = state.queue.filterNot { it.key == item.key }
-                    val queued = if (state.active is IdleItem) base else enqueue(base, state.active, item.key)
+                    val queued = if (isFallbackIdle(state.active)) base
+                    else enqueue(base, state.active, item.key, order)
                     IslandState.Compact(item, queued)
                 } else {
-                    IslandState.Compact(state.active, enqueue(state.queue, item, state.active.key))
+                    IslandState.Compact(state.active, enqueue(state.queue, item, state.active.key, order))
                 }
             }
 
             is IslandState.Expanded -> {
-                if (isIdle) {
+                val activeRank = order.rankOf(state.active)
+                if (fallbackIdle) {
                     if (state.active is IdleItem) IslandState.Expanded(item, state.queue) else state
                 } else if (state.active.key == item.key) {
                     IslandState.Expanded(item, state.queue)
-                } else if (state.active.priority() == 0 && item.priority() > 0) {
-                    // An active call is never replaced by a lower priority live activity.
-                    IslandState.Expanded(state.active, enqueue(state.queue, item, state.active.key))
-                } else if (item.priority() == 0 && state.active.priority() > 0) {
-                    // Incoming call preempts even an expanded card; the old card waits in the queue and
-                    // the promoted item's old queued snapshot (if any) is removed.
+                } else if (activeRank == 0 && itemRank > 0) {
+                    // An active top-priority item is never replaced by a lower priority live activity.
+                    IslandState.Expanded(state.active, enqueue(state.queue, item, state.active.key, order))
+                } else if (itemRank == 0 && activeRank > 0) {
+                    // The top-priority item preempts even an expanded card; the old card waits in the
+                    // queue and the promoted item's old queued snapshot (if any) is removed.
                     val base = state.queue.filterNot { it.key == item.key }
-                    val queued = if (state.active is IdleItem) base else enqueue(base, state.active, item.key)
+                    val queued = if (isFallbackIdle(state.active)) base
+                    else enqueue(base, state.active, item.key, order)
                     IslandState.Expanded(item, queued)
                 } else {
-                    IslandState.Expanded(state.active, enqueue(state.queue, item, state.active.key))
+                    IslandState.Expanded(state.active, enqueue(state.queue, item, state.active.key, order))
                 }
             }
 
             is IslandState.Alert -> {
-                if (isIdle) state
-                else IslandState.Alert(state.alert, state.previous, enqueue(state.queue, item, state.previous?.key))
+                if (fallbackIdle) state
+                else IslandState.Alert(state.alert, state.previous, enqueue(state.queue, item, state.previous?.key, order))
             }
 
             is IslandState.Dismissing -> {
                 // A new event during an exit animation reverses it: the island comes back as a compact pill.
-                if (isIdle && state.active !is IdleItem) state
+                if (fallbackIdle && state.active !is IdleItem) state
                 else IslandState.Compact(item, state.queue.filterNot { it.key == item.key })
             }
         }
@@ -123,7 +140,7 @@ object IslandReducer {
      * Like [focus] but the item that was on stage is kept in the queue (sorted by priority) instead of
      * being dropped, so every live pill stays reachable by swiping or in the expanded stack.
      */
-    private fun focusKeeping(state: IslandState, item: IslandItem): IslandState {
+    private fun focusKeeping(state: IslandState, item: IslandItem, order: PillOrder): IslandState {
         val previous = when (state) {
             IslandState.Hidden -> null
             is IslandState.Compact -> state.active
@@ -132,8 +149,8 @@ object IslandReducer {
             is IslandState.Dismissing -> state.nextActive ?: state.active
         }
         val remaining = state.queueItems.filterNot { it.key == item.key }
-        val queue = if (previous != null && previous.key != item.key && previous !is IdleItem) {
-            enqueue(remaining, previous, item.key)
+        val queue = if (previous != null && previous.key != item.key && !isFallbackIdle(previous)) {
+            enqueue(remaining, previous, item.key, order)
         } else {
             remaining
         }
@@ -153,21 +170,94 @@ object IslandReducer {
         IslandState.Hidden -> state
         is IslandState.Compact -> when {
             state.active.key != key -> state.copy(queue = state.queue.filterNot { it.key == key })
-            state.queue.isNotEmpty() -> IslandState.Compact(state.queue.first(), state.queue.drop(1))
-            state.active is IdleItem -> IslandState.Dismissing(state.active, emptyList(), DismissTarget.Hidden, null)
+            state.queue.isNotEmpty() -> {
+                val (next, rest) = promoteFromQueue(state.queue)
+                IslandState.Compact(next, rest)
+            }
+            isFallbackIdle(state.active) -> IslandState.Dismissing(state.active, emptyList(), DismissTarget.Hidden, null)
             else -> IslandState.Compact(IdleItem(), emptyList())
         }
         is IslandState.Expanded -> when {
             state.active.key != key -> state.copy(queue = state.queue.filterNot { it.key == key })
-            state.queue.isNotEmpty() -> IslandState.Expanded(state.queue.first(), state.queue.drop(1))
-            state.active is IdleItem -> IslandState.Dismissing(state.active, emptyList(), DismissTarget.Compact, IdleItem())
-            else -> IslandState.Dismissing(state.active, emptyList(), DismissTarget.Compact, IdleItem())
+            state.queue.any { it !is IdleItem } -> {
+                val (next, rest) = promoteFromQueue(state.queue)
+                IslandState.Expanded(next, rest)
+            }
+            else -> IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, IdleItem())
         }
         is IslandState.Alert -> state.copy(
             previous = if (state.previous?.key == key) null else state.previous,
             queue = state.queue.filterNot { it.key == key },
         )
         is IslandState.Dismissing -> state.copy(queue = state.queue.filterNot { it.key == key })
+    }
+
+    // ---------------------------------------------------------------- Recovery (N3)
+
+    /**
+     * Reorders the already-resynced [state] using a persisted [IslandIntent.Restore]: the saved active
+     * pill wins if it is still present, then the rest follow the saved queue order, and any pill that
+     * arrived after the snapshot keeps its current relative order at the end. Missing saved keys are
+     * ignored, duplicates are impossible (items are keyed) and non-restorable pills (transient notice /
+     * volume) stay where they are if the state was not restorable. Hidden and Idle-only states are no-ops.
+     */
+    private fun restore(
+        state: IslandState,
+        activeKey: String?,
+        queueKeys: List<String>,
+        order: PillOrder,
+    ): IslandState {
+        if (state is IslandState.Hidden) return state
+        val primary: IslandItem? = when (state) {
+            IslandState.Hidden -> null
+            is IslandState.Compact -> state.active
+            is IslandState.Expanded -> state.active
+            is IslandState.Alert -> state.previous
+            is IslandState.Dismissing -> state.nextActive ?: state.active
+        }
+        val present = ArrayList<IslandItem>()
+        fun add(item: IslandItem?) {
+            if (item == null || isFallbackIdle(item)) return
+            if (present.none { it.key == item.key }) present.add(item)
+        }
+        add(primary)
+        when (state) {
+            is IslandState.Compact -> state.queue.forEach(::add)
+            is IslandState.Expanded -> state.queue.forEach(::add)
+            is IslandState.Alert -> state.queue.forEach(::add)
+            is IslandState.Dismissing -> {
+                state.queue.forEach(::add)
+                add(state.active)
+            }
+            IslandState.Hidden -> Unit
+        }
+        if (present.isEmpty()) return state
+
+        val savedOrder = (listOfNotNull(activeKey) + queueKeys).filter { it.isNotBlank() }
+        val savedActive = activeKey?.let { key -> present.firstOrNull { it.key == key } }
+        val currentActive = primary?.takeIf { !isFallbackIdle(it) && present.any { p -> p.key == it.key } }
+        // N16: when resync brought back the primary resting Idle, a custom free order that ranks Idle
+        // above the saved real pill keeps the resting pill in front (the saved pill stays queued). With
+        // the default order the restored selection still wins, preserving the N3 behaviour.
+        val idlePrimary: IslandItem? = primary?.takeIf { isFallbackIdle(it) }
+        val idleKeepsFront = idlePrimary != null &&
+            (savedActive == null || order.rankOf(idlePrimary) < order.rankOf(savedActive))
+        val chosenActive: IslandItem = when {
+            idleKeepsFront -> idlePrimary!!
+            savedActive != null -> savedActive
+            currentActive != null -> currentActive
+            else -> savedOrder.firstNotNullOfOrNull { key -> present.firstOrNull { it.key == key } }
+                ?: present.first()
+        }
+        val orderIndex = savedOrder.withIndex().associate { (index, key) -> key to index }
+        val queue = present
+            .filterNot { it.key == chosenActive.key }
+            .sortedBy { item -> orderIndex[item.key] ?: Int.MAX_VALUE }
+        return if (state is IslandState.Expanded) {
+            IslandState.Expanded(chosenActive, queue)
+        } else {
+            IslandState.Compact(chosenActive, queue)
+        }
     }
 
     // ---------------------------------------------------------------- Stack
@@ -182,7 +272,7 @@ object IslandReducer {
         if (index !in state.queue.indices) return state
         val chosen = state.queue[index]
         val rest = state.queue.filterIndexed { i, _ -> i != index }
-        val newQueue = if (state.active is IdleItem) rest else listOf(state.active) + rest
+        val newQueue = if (isFallbackIdle(state.active)) rest else listOf(state.active) + rest
         return IslandState.Expanded(active = chosen, queue = newQueue)
     }
 
@@ -213,17 +303,19 @@ object IslandReducer {
 
     private fun dismissActive(state: IslandState): IslandState = when (state) {
         is IslandState.Expanded -> {
-            if (state.active is IdleItem) {
+            if (isFallbackIdle(state.active)) {
                 IslandState.Dismissing(state.active, emptyList(), DismissTarget.Hidden, null)
             } else {
-                val next = state.queue.firstOrNull() ?: IdleItem()
-                val rest = if (state.queue.isNotEmpty()) state.queue.drop(1) else emptyList()
+                val (next, rest) = promoteFromQueue(state.queue)
                 IslandState.Dismissing(state.active, rest, DismissTarget.Compact, next)
             }
         }
         is IslandState.Compact -> when {
-            state.active is IdleItem -> IslandState.Dismissing(state.active, state.queue, DismissTarget.Hidden, null)
-            state.queue.isNotEmpty() -> IslandState.Compact(state.queue.first(), state.queue.drop(1))
+            isFallbackIdle(state.active) -> IslandState.Dismissing(state.active, state.queue, DismissTarget.Hidden, null)
+            state.queue.isNotEmpty() -> {
+                val (next, rest) = promoteFromQueue(state.queue)
+                IslandState.Compact(next, rest)
+            }
             else -> IslandState.Compact(IdleItem(), emptyList())
         }
         is IslandState.Alert -> compactAfterAlert(state.previous, state.queue)
@@ -238,9 +330,11 @@ object IslandReducer {
     ): IslandState {
         if (state !is IslandState.Compact) return state
         val base = listOf(state.active) + state.queue
-        // R56: while the resting pill is enabled, Idle joins the lateral rotation even when it is not
-        // queued (e.g. Tailscale connected / charging active), so the clock is always reachable by swiping.
-        val all = if (includeIdle && base.none { it is IdleItem }) base + (idleItem ?: IdleItem()) else base
+        // R56: while the resting pill is enabled, the primary Idle joins the lateral rotation even when
+        // it is not queued. With simultaneous Idle widgets (N16) it is added only if the primary Idle
+        // key itself is missing, so extra Idle widgets do not hide the main resting widget from rotation.
+        val primaryIdle = idleItem ?: IdleItem()
+        val all = if (includeIdle && base.none { it is IdleItem && it.key == primaryIdle.key }) base + primaryIdle else base
         if (all.size < 2) return state
         return when (direction) {
             SwipeDirection.Next -> IslandState.Compact(all[1], all.drop(2) + all[0])
@@ -283,20 +377,37 @@ object IslandReducer {
 
     private fun compactAfterAlert(previous: IslandItem?, queue: List<IslandItem>): IslandState {
         if (previous != null) return IslandState.Compact(previous, queue)
-        if (queue.isNotEmpty()) return IslandState.Compact(queue.first(), queue.drop(1))
-        return IslandState.Compact(IdleItem())
+        val (next, rest) = promoteFromQueue(queue)
+        return IslandState.Compact(next, rest)
     }
 
-    /** Enqueue [item] sorted by priority (stable). Replaces a previous snapshot with the same key. */
-    private fun enqueue(queue: List<IslandItem>, item: IslandItem, activeKey: String?): List<IslandItem> {
-        if (item is IdleItem || item.key == activeKey) return queue
+    /**
+     * N16: picks the next active item from [queue]. Extra simultaneous Idle widgets never take the front
+     * from the primary fallback Idle: when only Idle widgets are queued, the main resting Idle is promoted
+     * and the extra widgets stay queued behind it.
+     */
+    private fun promoteFromQueue(queue: List<IslandItem>): Pair<IslandItem, List<IslandItem>> {
+        val first = queue.firstOrNull() ?: return IdleItem() to emptyList()
+        if (first is IdleItem && !isFallbackIdle(first)) return IdleItem() to queue
+        return first to queue.drop(1)
+    }
+
+    /** Enqueue [item] sorted by the active [order] (stable). Replaces a previous snapshot with the same key. */
+    private fun enqueue(
+        queue: List<IslandItem>,
+        item: IslandItem,
+        activeKey: String?,
+        order: PillOrder,
+    ): List<IslandItem> {
+        if (isFallbackIdle(item) || item.key == activeKey) return queue
         val without = queue.filterNot { it.key == item.key }
-        return (without + item).sortedBy { it.priority() }
+        return (without + item).sortedBy { order.rankOf(it) }
     }
 
+    /** Payload refresh keeps the current queue position (user swipe/restore order must not be re-sorted). */
     private fun replaceInQueue(queue: List<IslandItem>, item: IslandItem): List<IslandItem> =
         if (queue.none { it.key == item.key }) queue
-        else queue.map { if (it.key == item.key) item else it }.sortedBy { it.priority() }
+        else queue.map { if (it.key == item.key) item else it }
 }
 
 

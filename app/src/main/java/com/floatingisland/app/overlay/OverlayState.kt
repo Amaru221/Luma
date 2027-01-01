@@ -121,6 +121,8 @@ object OverlayState {
     }
 
     fun stop(context: Context) {
+        // Explicit user/overlay stop: discard any N3 recovery snapshot so the next start is a clean one.
+        OverlayRecoveryStore.clear(context)
         // Only suspend the accessibility overlay when it is the backend currently in use, otherwise
         // stopping the system overlay would silently keep a future accessibility overlay hidden.
         if (useAccessibility(context)) {

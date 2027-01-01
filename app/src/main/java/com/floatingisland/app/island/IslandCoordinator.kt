@@ -3,6 +3,7 @@ package com.floatingisland.app.island
 import com.floatingisland.core.machine.IslandIntent
 import com.floatingisland.core.machine.IslandReducer
 import com.floatingisland.core.machine.IslandState
+import com.floatingisland.core.machine.PillOrder
 import com.floatingisland.core.machine.TimeoutKind
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.BarcodeItem
@@ -50,6 +51,9 @@ class IslandCoordinator(private val scope: CoroutineScope) {
     /** When > 0 replaces the per-type auto-collapse duration (driven by the settings sheet). */
     var autoCollapseMsOverride: Long = 0L
 
+    /** N16: free order of pill kinds used by the reducer (default = the original recommended priority). */
+    var pillOrder: PillOrder = PillOrder.Default
+
     init {
         scope.launch {
             for (intent in intents) handle(intent)
@@ -66,7 +70,7 @@ class IslandCoordinator(private val scope: CoroutineScope) {
         // dismissal) must never collapse the new pulse a few milliseconds after it appears.
         if (intent is IslandIntent.Timeout && intent.token != 0L && intent.token != timerToken) return
         val previous = _state.value
-        val next = IslandReducer.reduce(previous, intent)
+        val next = IslandReducer.reduce(previous, intent, pillOrder)
         if (next == previous) {
             // An explicit Pulse that repeats the alert already on stage refreshes its hold timer.
             if (intent is IslandIntent.Pulse && next is IslandState.Alert) scheduleTimers(next, force = true)

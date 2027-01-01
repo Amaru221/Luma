@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import com.floatingisland.app.data.IslandSettings
+import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.MessageContactDisplay
 import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.data.messageContactDisplayFor
@@ -83,7 +84,10 @@ import com.floatingisland.app.ui.theme.LocalIslandPalette
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.app.ui.theme.islandPaletteFor
 import com.floatingisland.core.machine.IslandIntent
+import com.floatingisland.core.machine.IslandRecovery
+import com.floatingisland.core.machine.IslandRecoverySnapshot
 import com.floatingisland.core.machine.IslandState
+import com.floatingisland.core.machine.PillOrder
 import com.floatingisland.core.machine.displayItem
 import com.floatingisland.core.model.AlertIcon
 import com.floatingisland.core.model.ChatBrand
@@ -195,6 +199,10 @@ class IslandOverlaySession(
     private val notificationHideJobs = HashMap<String, Job>()
     /** Per-app announcement cooldown (N2): suppresses repeated announcements of the same app. */
     private val notificationCooldown = NotificationCooldown()
+    /** N3: true while a persisted snapshot is waiting for the initial source resync to settle. */
+    private var recoveryPending = false
+    /** Last snapshot written to [OverlayRecoveryStore] (key/order only, so payload ticks do not write). */
+    private var lastPersistedRecovery: IslandRecoverySnapshot? = null
     /** Auto-release job of the current compact transient notice (battery, status, feedback). */
     private var noticeHideJob: Job? = null
     /**
@@ -529,6 +537,20 @@ class IslandOverlaySession(
         lastTailscaleConnected = false
         pendingConnectedTailscalePromotion = false
         notificationCooldown.clear()
+        recoveryPending = false
+        lastPersistedRecovery = null
+
+        // N3: load a fresh snapshot from the previous process/session before any state is persisted, so
+        // the resynced sources can be reordered once they have re-populated the stage.
+        val storedRecovery = OverlayRecoveryStore.load(context)
+        val restoredRecovery = storedRecovery?.takeIf {
+            IslandRecovery.isFresh(it.savedAtMs, System.currentTimeMillis())
+        }
+        if (storedRecovery != null && restoredRecovery == null) {
+            Log.i(TAG, "recovery snapshot stale -> discarded")
+            OverlayRecoveryStore.clear(context)
+        }
+        recoveryPending = restoredRecovery != null
 
         applySettings(graph.settings.value)
         scope.launch { graph.settings.collect { settings -> applySettings(settings) } }
@@ -601,7 +623,7 @@ class IslandOverlaySession(
                         when {
                             active is TailscaleItem -> pendingConnectedTailscalePromotion = false
                             queuedConnected && firstQueued is TailscaleItem &&
-                                firstQueued.priority() < active.priority() -> {
+                                coordinator.pillOrder.rankOf(firstQueued) < coordinator.pillOrder.rankOf(active) -> {
                                 coordinator.send(IslandIntent.FocusKeeping(firstQueued))
                             }
                             !queuedConnected -> pendingConnectedTailscalePromotion = false
@@ -633,8 +655,11 @@ class IslandOverlaySession(
                     val firstQueued = state.queue.firstOrNull()
                     when {
                         // Automatic Idle still yields to charging while plugged, but a clock the user
-                        // explicitly swiped to stays in front (R60).
-                        s.pillChargingEnabled && charging.isCharging && !idleChosenByUser ->
+                        // explicitly swiped to stays in front (R60). With a custom free order (N16) the
+                        // user's ranking wins: Idle above Charging keeps the resting pill in front.
+                        s.pillChargingEnabled && charging.isCharging && !idleChosenByUser &&
+                            (coordinator.pillOrder.isDefault ||
+                                coordinator.pillOrder.rankOf(charging) < coordinator.pillOrder.rankOf(state.active)) ->
                             coordinator.send(IslandIntent.Show(charging))
                         !s.idlePillEnabled -> {
                             if (firstQueued != null) coordinator.send(IslandIntent.FocusKeeping(firstQueued))
@@ -712,7 +737,32 @@ class IslandOverlaySession(
             }
         }
         scope.launch { graph.events.collect { event -> handleRealEvent(event) } }
+        scope.launch {
+            // N3: persist only the pill selection/queue order (snapshotOf ignores payload ticks, so a
+            // playing song or a call timer never writes on every tick). Gated while recovery is pending
+            // so the initial Hidden state does not overwrite the snapshot before it is applied.
+            coordinator.state.collect { state ->
+                if (!recoveryPending) persistRecoverySnapshot(state)
+            }
+        }
         graph.resync()
+        if (restoredRecovery != null) {
+            val snapshot = restoredRecovery.snapshot
+            Log.i(TAG, "recovery pending active=${snapshot.activeKey} queue=[${snapshot.queueKeys.joinToString(",")}]")
+            scope.launch {
+                delay(RECOVERY_SETTLE_MS)
+                val deadline = SystemClock.elapsedRealtime() + RECOVERY_WAIT_MS
+                while (coordinator.state.value is IslandState.Hidden && SystemClock.elapsedRealtime() < deadline) {
+                    delay(RECOVERY_POLL_MS)
+                }
+                coordinator.send(IslandIntent.Restore(snapshot.activeKey, snapshot.queueKeys))
+                Log.i(TAG, "recovery restore active=${snapshot.activeKey} queue=[${snapshot.queueKeys.joinToString(",")}]")
+                delay(RECOVERY_APPLY_MS)
+                recoveryPending = false
+                persistRecoverySnapshot(coordinator.state.value)
+                Log.i(TAG, "recovery settled")
+            }
+        }
         registerBatteryReceiverIfNeeded()
         registerLockReceiverIfNeeded()
         refreshVisibility()
@@ -801,12 +851,18 @@ class IslandOverlaySession(
         lastAppliedSettings = settings
         // Keep the cutout-anchored top offset in sync with the calibrated hole height / position.
         refreshConfig()
+        // N16: free pill order (default = original recommended order).
+        coordinator.pillOrder = settings.normalizedPillOrder
         controller.motionSpeed = settings.normalizedSpeed
         coordinator.autoCollapseEnabled = settings.autoCollapseEnabled
         coordinator.autoCollapseMsOverride = if (settings.autoCollapseEnabled) settings.autoCollapseMs else 0L
         pruneDisabled(settings)
         // N2: DND or a freshly enabled "Respect Do Not Disturb" switch clears notification pills at once.
         if (settings.respectDndEnabled && graph.isDndActive()) removeAllNotificationItems("dnd-rule")
+        // N16: reorder the pills currently on stage/queue when the user changes the free order.
+        if (previous != null && previous.normalizedPillOrder != settings.normalizedPillOrder) {
+            reorderStageForPillOrder(settings.normalizedPillOrder)
+        }
         if (previous != null && featureFlagsChanged(previous, settings)) {
             if (settings.pillChargingEnabled && charging.isCharging) {
                 val state = coordinator.state.value
@@ -845,6 +901,11 @@ class IslandOverlaySession(
                     }
                 }
             }
+        }
+        if (previous != null) {
+            // N16: add/remove/update the optional simultaneous Idle widgets (Clock / Weather) alongside
+            // the main Idle pill. Skipped on the initial applySettings (the sticky battery seeds Idle).
+            syncIdleExtras(settings, showNew = true)
         }
         if (touchRegionInstalled) {
             composeView?.requestLayout()
@@ -1126,6 +1187,7 @@ class IslandOverlaySession(
                 if (!settings.pillWeatherEnabled) return
                 idle = WeatherKit.applyToIdle(idle, event.reading)
                 coordinator.send(IslandIntent.Update(idle))
+                pushExtraIdleUpdates()
             }
         }
     }
@@ -1170,13 +1232,112 @@ class IslandOverlaySession(
             else -> null
         }
         val compactPreempt = state is IslandState.Compact && active != null && active.key != item.key &&
-            PresencePolicy.takesFrontOverPrincipal(item, active)
+            if (coordinator.pillOrder.isDefault) {
+                PresencePolicy.takesFrontOverPrincipal(item, active)
+            } else {
+                // N16: with a custom free order the user's ranking is authoritative for preemption.
+                coordinator.pillOrder.rankOf(item) <= coordinator.pillOrder.rankOf(active)
+            }
         val expandedControlOverCharging = state is IslandState.Expanded && active is ChargingItem &&
             (item is VolumeItem || item is FlashlightItem)
         if (compactPreempt || expandedControlOverCharging) {
             coordinator.send(IslandIntent.FocusKeeping(item))
         } else {
             coordinator.send(IslandIntent.Show(item))
+        }
+    }
+
+    /** N3: writes the current pill selection/queue order when it changes (payload-only ticks are ignored). */
+    private fun persistRecoverySnapshot(state: IslandState) {
+        val snapshot = IslandRecovery.snapshotOf(state)
+        if (snapshot == lastPersistedRecovery) return
+        lastPersistedRecovery = snapshot
+        if (snapshot == null) {
+            OverlayRecoveryStore.clear(context)
+        } else {
+            OverlayRecoveryStore.save(context, snapshot)
+        }
+    }
+
+    /** N16: re-sorts the pills currently on stage/queue by a newly edited free order. */
+    private fun reorderStageForPillOrder(order: PillOrder) {
+        val state = coordinator.state.value
+        if (state is IslandState.Hidden) return
+        val items = ArrayList<IslandItem>()
+        fun add(item: IslandItem?) {
+            if (item != null && items.none { it.key == item.key }) items.add(item)
+        }
+        when (state) {
+            is IslandState.Compact -> {
+                add(state.active)
+                state.queue.forEach(::add)
+            }
+            is IslandState.Expanded -> {
+                add(state.active)
+                state.queue.forEach(::add)
+            }
+            is IslandState.Alert -> {
+                add(state.previous)
+                state.queue.forEach(::add)
+            }
+            is IslandState.Dismissing -> {
+                add(state.nextActive ?: state.active)
+                add(state.active)
+                state.queue.forEach(::add)
+            }
+            IslandState.Hidden -> Unit
+        }
+        if (items.size < 2 || items.all { it is IdleItem }) return
+        val sorted = items.sortedBy { order.rankOf(it) }
+        val top = sorted.first()
+        coordinator.send(IslandIntent.Restore(top.key, sorted.drop(1).map { it.key }))
+    }
+
+    // ------------------------------------------------------------------ N16: simultaneous Idle widgets
+
+    /** Builds the enabled extra Idle widgets from the current main Idle payload (Clock and/or Weather). */
+    private fun extraIdleWidgets(settings: IslandSettings, base: IdleItem = idle): List<IdleItem> =
+        settings.extraIdleStyles.sortedBy { it.ordinal }.mapNotNull { style ->
+            val key = when (style) {
+                IdleWidgetStyle.Clock -> IDLE_EXTRA_CLOCK_KEY
+                IdleWidgetStyle.Weather -> IDLE_EXTRA_WEATHER_KEY
+                else -> null
+            } ?: return@mapNotNull null
+            base.copy(key = key, widgetStyle = style)
+        }
+
+    /**
+     * N16: shows/updates/removes the simultaneous Idle widgets. The primary Idle stays the fallback pill
+     * (priority Idle); extra widgets have a slightly lower priority so they queue behind it (or behind
+     * active real pills) and stay reachable by swiping / in the expanded stack.
+     */
+    private fun syncIdleExtras(settings: IslandSettings = graph.settings.value, showNew: Boolean) {
+        val extras = if (settings.idlePillEnabled) extraIdleWidgets(settings) else emptyList()
+        val wanted = extras.map { it.key }.toSet()
+        IDLE_EXTRA_KEYS.forEach { key ->
+            if (key !in wanted && stateHasKey(coordinator.state.value, key)) {
+                coordinator.send(IslandIntent.Remove(key))
+            }
+        }
+        if (!settings.idlePillEnabled || extras.isEmpty()) return
+        if (showNew && coordinator.state.value is IslandState.Hidden) {
+            coordinator.send(IslandIntent.Focus(idle))
+        }
+        extras.forEach { extra ->
+            if (stateHasKey(coordinator.state.value, extra.key)) {
+                coordinator.send(IslandIntent.Update(extra))
+            } else if (showNew) {
+                coordinator.send(IslandIntent.Show(extra))
+            }
+        }
+    }
+
+    private fun pushExtraIdleUpdates() {
+        val settings = graph.settings.value
+        if (!settings.idlePillEnabled) return
+        val state = coordinator.state.value
+        extraIdleWidgets(settings).forEach { extra ->
+            if (stateHasKey(state, extra.key)) coordinator.send(IslandIntent.Update(extra))
         }
     }
 
@@ -2030,6 +2191,7 @@ class IslandOverlaySession(
         if (sticky == null) {
             updateIdleClock()
             coordinator.send(IslandIntent.Focus(idle))
+            syncIdleExtras(graph.settings.value, showNew = true)
         }
     }
 
@@ -2101,6 +2263,9 @@ class IslandOverlaySession(
 
             else -> emitBatteryAlert(batteryAlert, percent)
         }
+        // N16: keep the optional simultaneous Idle widgets in sync with the fresh battery reading and
+        // settings (shows new ones after the primary Idle seed, updates existing payloads, removes disabled).
+        syncIdleExtras(settings, showNew = true)
     }
 
     private fun emitBatteryAlert(alert: BatteryAlert?, percent: Int) {
@@ -2145,6 +2310,7 @@ class IslandOverlaySession(
             greeting = WeatherKit.greetingForHour(hour),
         )
         coordinator.send(IslandIntent.Update(idle))
+        pushExtraIdleUpdates()
     }
 
     private data class OverlayConfig(val screenWidthDp: Float, val topOffsetDp: Float)
@@ -2165,5 +2331,13 @@ class IslandOverlaySession(
         // HUD hold intentionally outlasts it: the island's volume pill becomes visible once the system
         // panel fades and stays long enough to read/tap.
         private const val VOLUME_HUD_HOLD_MS = 4_200L
+        /** N3: wait for the initial resync before applying the persisted pill selection/order. */
+        private const val RECOVERY_SETTLE_MS = 1_200L
+        private const val RECOVERY_WAIT_MS = 2_500L
+        private const val RECOVERY_POLL_MS = 150L
+        private const val RECOVERY_APPLY_MS = 120L
+        private const val IDLE_EXTRA_CLOCK_KEY = "idle:clock"
+        private const val IDLE_EXTRA_WEATHER_KEY = "idle:weather"
+        private val IDLE_EXTRA_KEYS = listOf(IDLE_EXTRA_CLOCK_KEY, IDLE_EXTRA_WEATHER_KEY)
     }
 }

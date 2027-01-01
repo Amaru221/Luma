@@ -32,6 +32,16 @@ sealed interface IslandIntent {
     /** Removes an event that ended (unplugged, playback stopped, recording stopped…). */
     data class Remove(val key: String) : IslandIntent
 
+    /**
+     * Recovery after a process death / service reconnect (N3): reorders the items already re-populated
+     * by the sources' resync so the persisted active pill and queue order win, ignoring saved keys that
+     * are no longer active and keeping newly arrived items. No-op on Hidden / idle-only states.
+     */
+    data class Restore(
+        val activeKey: String?,
+        val queueKeys: List<String> = emptyList(),
+    ) : IslandIntent
+
     /** Brings the queued item at [index] (0 = first mini-card in the stack) to the front, keeping the old active behind it. */
     data class PromoteQueued(val index: Int) : IslandIntent
 
