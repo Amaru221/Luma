@@ -585,3 +585,12 @@ es `null` y no se compone el canvas (cero animación en Música, Idle, overlays 
 | `MediaSessionSource` | `seekTo` llama a `transportControls.seekTo` aunque la máscara de acciones no incluya `ACTION_SEEK_TO`; posición optimista `pendingSeekTargetMs`, seguimiento 0/250/600/1100/1550 ms, resolución al acercarse al objetivo (`MediaSessionPolicy.isSeekSettled`, tolerancia 1,5 s) y timeout 1,4 s; se limpia al cambiar sesión, `emitGone` o cambiar de pista. `MediaSessionPolicy.seekTargetMs(fraction, durationMs)` mapea 0..1 a ms. |
 | Overlay | `onSeek` calcula el objetivo, actualiza optimistamente el `MusicItem` activo y llama a `graph.mediaSeekTo(target)`. Las sesiones sin duración en `MediaMetadata` no tienen objetivo posible (limitación de la API MediaSession). |
 | Verificación | 292 unitarios OK; `WaveSliderGestureTest` (2 tests) + 108 goldens en 3 tests instrumentados OK; builds debug/release OK. Pendiente app de vídeo real en Nothing A065. |
+
+## 36. Linterna: selección de cámara y niveles de fuerza del flash (ronda 87)
+
+| Pieza | Regla / valor |
+|---|---|
+| `TorchKit.bestCamera` | Entre las cámaras con `FLASH_INFO_AVAILABLE` elige la de mayor `FLASH_INFO_STRENGTH_MAXIMUM_LEVEL` (empate: trasera; luego orden de `cameraIdList`). `TorchKit` mapea 0..1 <-> nivel 1..max. |
+| `TorchSource` | Reintenta detección de capacidades 2 veces cada 1,5 s si el máximo inicial es <= 1 y refresca en `setTorch`; `tryStrength` llama a `turnOnTorchWithStrengthLevel` y verifica con `getTorchStrengthLevel`; si falla o aplica el nivel por defecto reintenta con preactivación `setTorchMode(true)` + fuerza (pulso interno off→on si ya estaba encendida) ocultando callbacks `off` 400 ms; deduplica llamadas si el nivel mapeado no cambió; `currentLevel` se sincroniza con `onTorchModeChanged`/`onTorchStrengthLevelChanged`. |
+| Límite de plataforma | Con `strengthMaximumLevel <= 1` la API pública no permite variar lúmenes; la tarjeta muestra "Brightness fixed on this phone". |
+| Verificación | 293 unitarios OK (incluye selección de cámara en `TorchKitTest`); builds debug/release OK; emulador API 34 con flash virtual verifica encendido en nivel 10/10 y apagado. Pendiente hardware real. |

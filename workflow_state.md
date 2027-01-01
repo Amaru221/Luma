@@ -1116,6 +1116,15 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 87 - Fix linterna: niveles de potencia del flash (rama `fix/flashlight-brightness`, cerrado en emulador; falta hardware real)
+
+- **Detección:** `TorchKit.bestCamera` elige la cámara con flash de mayor `FLASH_INFO_STRENGTH_MAXIMUM_LEVEL` (trasera en empate) entre todas las cámaras con flash; `TorchSource` registra candidatas, reintenta capacidades 2 veces cada 1,5 s si el máximo inicial es <= 1 y refresca en `setTorch`. Incluye `FLASH_INFO_STRENGTH_DEFAULT_LEVEL` como respaldo del máximo.
+- **Aplicación:** `tryStrength` verifica `getTorchStrengthLevel`; si el HAL ignora el nivel al encender desde apagado o rechaza el cambio estando encendida, reintenta con preactivación (`setTorchMode(true)` + fuerza / pulso interno off→on) suprimiendo el callback `off` interno 400 ms; deduplica niveles mapeados iguales durante el arrastre y sincroniza `currentLevel` con los callbacks del sistema.
+- **Límite:** HAL con `strengthMaximumLevel = 1` sigue sin soporte público de lúmenes; la tarjeta mantiene el aviso "Brightness fixed on this phone".
+- **Validación:** **293 unitarios OK** (90 core + 203 app; +1 `TorchKitTest` de selección de cámara); builds debug/release OK; emulador API 34: Live -> Turn on `turnOnTorchWithStrengthLevel level=10/10` + `CameraService Torch strength changed to 10`, Turn off `Torch for camera id 1 turned off`. Pendiente probar en Nothing A065 real.
+
+---
+
 ---
 
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
@@ -1464,6 +1473,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 84 | R84 | Pedido: agregar transición de carga en el widget Tailscale mientras se conecta o desconecta (rama `feature/tailscale-loading-transition` desde optimización) | `TailscaleTransition`/`TailscaleItem.pending` + prioridad `effectiveConnected`; `TailscaleTransitionPolicy` y `AppGraph` con pending + timeout 15 s; overlay in-place; `TailscaleLoadingRing` 30 fps, tarjeta/píldoras/hueco/pila con textos ES/EN/FR/PT; 6 goldens nuevos | 289 unitarios OK (90 core + 199 app); 108 goldens OK en emulador API 34; debug 19 330 678 B; release local R8 1 923 459 B SHA-256 `b9004801.a7e0f`; falta prueba con Tailscale real en Nothing A065 | **Hecho en emulador** (pendiente dispositivo físico) |
 | 85 | R85 | Pedido: generar nueva release publicada como 1.8.1 | Bump `versionCode 19` / `versionName 1.8.1`; `assembleRelease` firmada R8; `releases/luma-1.8.1.apk`, `luma-1.8.1-mapping.txt.gz`, `SHA256SUMS.txt` y `RELEASE_NOTES.md` en inglés solo 1.8.1; READMEs ES/EN/FR/PT actualizados a 1.8.1 (optimización + transición Tailscale, 289 tests, 108 goldens, 278 reglas de perfil) | APK 1 923 459 B SHA-256 `17bae34d.20421b`; mapping 2 756 101 B SHA-256 `baaf637a.857e0`; `apksigner` v2 y `zipalign` OK; 289 tests / 108 goldens OK; instalado y arrancado en emulador (versionName 1.8.1, versionCode 19); tag `v1.8.1` y GitHub Release publicados | **Hecho** |
 | 86 | R86 | Pedido: corregir barra de progreso y seek de reproducción/vídeo (rama `fix/media-seek-slider` desde `main`) | `MediaChangeDetector` con seeks pausados/saltos; `MediaSessionSource` seek siempre + objetivo pendiente optimista con timeout 1,4 s y `MediaSessionPolicy.seekTargetMs`/`isSeekSettled`; `WaveSlider.onProgressCommit` (seek único al soltar, live en brillo/volumen) + `rememberUpdatedState`; overlay con posición optimista; `WaveSliderGestureTest` | 292 unitarios OK (90 core + 202 app); 3 tests instrumentados OK (2 gestos + 108 goldens); builds debug/release OK; pendiente validar con app de vídeo real en Nothing A065 | **Hecho en emulador** (falta dispositivo físico) |
+| 87 | R87 | Pedido: corregir que la linterna no permite modificar los lúmenes del flash (rama `fix/flashlight-brightness` desde `main`) | `TorchKit.bestCamera` elige cámara con flash de mayor rango de fuerza; `TorchSource` enumera cámaras, reintenta detección temprana (2×1,5 s), refresca en `setTorch`, verifica `getTorchStrengthLevel`, preactiva/reintenta con pulso off→on oculto 400 ms y deduplica niveles mapeados iguales; UI sin cambios | 293 unitarios OK (90 core + 203 app); builds debug/release OK; emulador: Live Turn on/off con `turnOnTorchWithStrengthLevel level=10/10` y CameraService; HAL con max=1 mantiene aviso; pendiente hardware real Nothing A065 | **Hecho en emulador** (falta dispositivo físico) |
 
 ---
 
