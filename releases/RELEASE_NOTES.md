@@ -1,47 +1,40 @@
-# Luma 1.8.1 - Release notes
+# Luma 1.8.2 - Release notes
 
-**Date:** 1 January 2027 - **Package:** `com.floatingisland.app` - **versionCode:** 19 - **versionName:** 1.8.1
-**File:** [`luma-1.8.1.apk`](luma-1.8.1.apk) (1,923,459 bytes - ~1.92 MB) - **Signature:** Luma distribution key (self-signed, RSA 4096)
+**Date:** 1 January 2027 - **Package:** `com.floatingisland.app` - **versionCode:** 20 - **versionName:** 1.8.2
+**File:** [`luma-1.8.2.apk`](luma-1.8.2.apk) (1,923,459 bytes - ~1.92 MB) - **Signature:** Luma distribution key (self-signed, RSA 4096)
 **Requirements:** Android 8.0+ (API 26) - **targetSdk:** 35 (Android 15)
 
-Luma **1.8.1** is a performance, battery and polish update on top of 1.8.0: decorative animations now refresh at a reduced rate, the Demo wallpaper and cards do far less work per frame, background polling was replaced by event-driven sources, and the Tailscale widget shows a loading transition while it connects or disconnects. All 1.8.0 features and existing settings/data are preserved.
+Luma **1.8.2** is a bug-fix update on top of 1.8.1: the playback progress bar now seeks reliably for video and paused playback, and flashlight brightness works better on phones whose flash HAL exposes torch strength levels. All 1.8.1 optimizations, the Tailscale loading transition and every 1.8.0 feature remain included, and existing settings/data are preserved.
 
 ---
 
-## What's new in 1.8.1
+## What's new in 1.8.2
 
-### Performance and smoother frames
-- **Reduced refresh only for slow decorative animations:** the Demo wallpaper blobs (30 fps), charging hills (20 fps), charging ring shimmer, recording pulses, waveform, wave slider, equalizer, search cursor, lock shimmer and pill pulse/shimmer now update at 20-30 fps instead of every display frame. Morphing, expansion, gestures and entrance effects keep full refresh.
-- **Demo wallpaper split into layers:** the base gradient, film grain and vignette are static layers that are no longer redrawn every frame; only the drifting glows/orbits follow the animation phase. The wallpaper and the Demo simulated ticker pause when the app is not in the foreground.
-- **Less per-frame work in cards:** `ChargingCard` caches its paths, brushes, colours and radii; `ChargingRing` caches its contour geometry and reuses segment/highlight paths. The Demo ticker no longer sends payload updates for off-scene items.
-- **Event-driven media and background cleanup:**
-  - The media session source no longer polls every 500 ms: it listens for active-session and playback/metadata callbacks, with a 1-second progress ticker only while media is playing and the screen is interactive.
-  - The Idle clock updates on the minute boundary and is skipped while the island is hidden or the screen is locked.
-  - Tailscale's periodic safety refresh is relaxed from 2.5 s to 15 s (network callbacks remain the primary path).
-  - Open-Meteo only refreshes while the weather feature is enabled, at a relaxed 60-minute cadence (10 minutes after an error).
-  - Each overlay session cancels its own coroutine scope on stop (no leaked collectors on reconnect); accessibility window events are debounced; repeated diagnostic logs were reduced.
-- **Baseline Profile refreshed** to 278 class rules covering all current features.
+### Playback progress bar and video seeking
+- **Seek always reaches the player:** `MediaSessionSource` now calls `transportControls.seekTo` even when a video session omits `ACTION_SEEK_TO` from its advertised action mask.
+- **Immediate visual feedback:** the card updates the active track position optimistically while the media source keeps a pending seek target, resolves it once the player reports a nearby position and reverts to the real playhead after a 1.4 s timeout if the player ignores the request.
+- **Paused playback and position jumps:** `MediaChangeDetector` now emits seeks while paused and large position jumps even within the same second, so dragging the bar on a paused video updates the UI instead of snapping back.
+- **One seek per drag:** the music/video slider previews the knob locally while dragging and commits a single seek on release, avoiding a flood of `seekTo` calls to the player. Brightness and volume sliders remain live while dragging.
+- **Limitation:** if a media app does not publish duration in its `MediaMetadata` (`METADATA_KEY_DURATION`), Android exposes no total duration to map the bar to a target position.
 
-### Tailscale loading transition
-- When you tap **Connect** or **Disconnect** in the Tailscale card, the widget now plays a **loading transition** until the VPN confirms the new state:
-  - a rotating loading ring around the padlock/icon, the status line and primary button switch to **Connecting… / Disconnecting…**, and the action is disabled while the transition is in progress (repeated taps are ignored).
-  - the compact pill shows the ring and label and widens slightly to fit; the camera-hole pill shows the ring on the icon and right wing; stack summaries and Live reflect the transition too.
-  - while connecting, Tailscale keeps its connected priority and never yields to the Idle pill mid-transition.
-  - the transition resolves as soon as the real VPN state changes; a 15-second timeout reverts to the real state if Tailscale does not answer.
-- New strings are localized in **ES / EN / FR / PT**.
+### Flashlight brightness (flash lumens)
+- **Better flash camera selection:** the torch source enumerates every camera with a flash and chooses the one advertising the highest `FLASH_INFO_STRENGTH_MAXIMUM_LEVEL` (preferring the rear camera on ties), instead of stopping at the first camera with a flash.
+- **Capability detection:** if the HAL is not ready at early startup (maximum reported as 1), capabilities are retried up to twice every 1.5 s and refreshed when toggling/adjusting the torch.
+- **Reliable brightness application:** the requested strength level is verified with `getTorchStrengthLevel`; if a HAL ignores the level when switching from off or rejects an update while on, the source retries with pre-activation (`setTorchMode(true)` + strength, or an internal off/on pulse with its transient off callback hidden for 400 ms so the island pill does not flicker). Unchanged mapped levels are deduplicated during slider drags.
+- **Platform limit:** on phones whose flash HAL still reports a single strength level (`strengthMaximumLevel = 1`), Android's public API cannot dim the LED; the Flashlight card keeps the honest "Brightness fixed on this phone" note instead of a slider that would do nothing.
 
 ### Compatibility
-- Version bump to **1.8.1 (versionCode 19)**; settings, pill customizations, overlay state and all 1.8.0 features (onboarding, notification rules, recovery, free pill order, simultaneous Idle widgets and social notifications for 10 networks) are preserved.
-- Release signing key is unchanged, so 1.8.1 installs over 1.8.0 and earlier release-signed installs without uninstalling.
+- Version bump to **1.8.2 (versionCode 20)**; settings, customizations, overlay state and all 1.8.1 features (performance/battery optimizations, Tailscale loading transition) and 1.8.0 features are preserved.
+- Release signing key is unchanged, so 1.8.2 installs over 1.8.1 and earlier release-signed installs without uninstalling.
 
 ---
 
 ## Tests and quality
-- **289 unit tests passing** (90 `island-core` + 199 `:app`), including new tests for the Tailscale transition policy, priority/pill-order rules and compact pill width.
-- **108 golden screenshots** verified on the API 34 emulator (6 new golden states for Tailscale connecting/disconnecting in pill, camera-hole pill and card; existing goldens unchanged).
-- **Emulator measurements saved** in `docs/measurements/` (`perf_emulator_after.*` and `battery_emulator_after.*`; `screen_off_idle` and `charging` report 0 s CPU in the emulator protocol).
-- Release APK verified with `apksigner` (APK Signature Scheme v2) and `zipalign`; release installed and launched on the API 34 emulator (`versionName=1.8.1`, `versionCode=19`).
-- Final FPS/battery validation on physical hardware (Nothing A065) is recommended and tracked separately; the update does not force 120 Hz.
+- **293 unit tests passing** (90 `island-core` + 203 `:app`), including new tests for the Tailscale transition, media seek detection/policy, WaveSlider gesture commits and flashlight camera selection.
+- **108 golden screenshots + 2 WaveSlider gesture tests** verified on the API 34 emulator (3 instrumented tests OK).
+- **Baseline Profile** regenerated to **279 class rules** (includes the new TorchKit camera candidate).
+- Release APK verified with `apksigner` (APK Signature Scheme v2) and `zipalign`; release installed and launched on the API 34 emulator (`versionName=1.8.2`, `versionCode=20`, onboarding visible).
+- Physical-hardware validation of a real video app and real flashlight brightness on Nothing A065 remains recommended; emulator activity does not exercise the physical LED.
 
 ---
 
@@ -49,21 +42,21 @@ Luma **1.8.1** is a performance, battery and polish update on top of 1.8.0: deco
 
 | File | What it is |
 |---|---|
-| `luma-1.8.1.apk` | Signed release APK, R8-minified and zipaligned. Ready to install and used by the in-app updater. |
-| `luma-1.8.1-mapping.txt.gz` | Compressed R8 mapping for this version (to deobfuscate crash traces). |
+| `luma-1.8.2.apk` | Signed release APK, R8-minified and zipaligned. Ready to install and used by the in-app updater. |
+| `luma-1.8.2-mapping.txt.gz` | Compressed R8 mapping for this version (to deobfuscate crash traces). |
 | `SHA256SUMS.txt` | SHA-256 hashes of the APK and mapping. |
 | `RELEASE_NOTES.md` | This document (used as the body of the GitHub release). |
 
 **APK SHA-256:**
 
 ```
-17bae34d961880865e521c6513d0953d352a7c324d2ec8fd737079b12320421b  luma-1.8.1.apk
+89a209d24eec0abbc9db678bf87dae14225d7d356890e1631520814b8f8e0b3a  luma-1.8.2.apk
 ```
 
 **Mapping SHA-256:**
 
 ```
-baaf637a4b114452b30c6bf0b991bdd018accf67b2e77e3709f1e8cf48d857e0  luma-1.8.1-mapping.txt.gz
+f0330f592906afec5896cedf332c744b08a32d574366c9a29251afb356d22c5c  luma-1.8.2-mapping.txt.gz
 ```
 
 **Signing certificate fingerprint (SHA-256):**
@@ -79,13 +72,13 @@ The key and its credentials live in `signing/` (`luma-release.jks` + `keystore.p
 ## Installation
 
 ### From the phone
-1. Copy `luma-1.8.1.apk` to the phone (or download it from the repository / GitHub release).
+1. Copy `luma-1.8.2.apk` to the phone (or download it from the repository / GitHub release).
 2. Open the file with the file manager and allow "Install unknown apps" for that app when asked.
-3. Open **Luma**; 1.8.1 updates over 1.8.0 keeping your settings and onboarding state.
+3. Open **Luma**; 1.8.2 updates over 1.8.1 keeping your settings and onboarding state.
 
 ### Via ADB
 ```powershell
-adb install -r releases\luma-1.8.1.apk
+adb install -r releases\luma-1.8.2.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
 

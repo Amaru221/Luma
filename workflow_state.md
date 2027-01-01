@@ -1125,6 +1125,17 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 88 - Release 1.8.2 (cerrado)
+
+- **Versión:** bump a `versionName 1.8.2` / `versionCode 20` en `app/build.gradle.kts`; `:island-core:test :app:testDebugUnitTest :app:assembleRelease` OK (293 tests: 90 core + 203 app); Baseline Profile regenerado a 279 reglas de clase.
+- **Contenido:** fixes de la ronda 86 (seek de la barra de progreso en vídeo/pausa) y 87 (selección de cámara con niveles de fuerza y aplicación fiable del brillo de linterna) sobre 1.8.1.
+- **Artefactos:** `releases/luma-1.8.2.apk` (1 923 459 B; SHA-256 `89a209d24eec0abbc9db678bf87dae14225d7d356890e1631520814b8f8e0b3a`), `releases/luma-1.8.2-mapping.txt.gz` (2 759 847 B; SHA-256 `f0330f592906afec5896cedf332c744b08a32d574366c9a29251afb356d22c5c`), `releases/SHA256SUMS.txt` y `releases/RELEASE_NOTES.md` en inglés solo de 1.8.2.
+- **Validación:** 293 unitarios OK; 3 tests instrumentados OK en emulador API 34 (goldens 108 + 2 `WaveSliderGestureTest`); `apksigner` v2 OK (certificado `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`), `zipalign` OK; release instalada/arrancada en emulador (`versionName=1.8.2`, `versionCode=20`, onboarding visible).
+- **Publicación:** commit de release en `main`, tag `v1.8.2` y GitHub Release con APK + mapping.
+- **Pendiente:** validación física en Nothing A065 con app de vídeo real y flash real.
+
+---
+
 ---
 
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
@@ -1474,6 +1485,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 85 | R85 | Pedido: generar nueva release publicada como 1.8.1 | Bump `versionCode 19` / `versionName 1.8.1`; `assembleRelease` firmada R8; `releases/luma-1.8.1.apk`, `luma-1.8.1-mapping.txt.gz`, `SHA256SUMS.txt` y `RELEASE_NOTES.md` en inglés solo 1.8.1; READMEs ES/EN/FR/PT actualizados a 1.8.1 (optimización + transición Tailscale, 289 tests, 108 goldens, 278 reglas de perfil) | APK 1 923 459 B SHA-256 `17bae34d.20421b`; mapping 2 756 101 B SHA-256 `baaf637a.857e0`; `apksigner` v2 y `zipalign` OK; 289 tests / 108 goldens OK; instalado y arrancado en emulador (versionName 1.8.1, versionCode 19); tag `v1.8.1` y GitHub Release publicados | **Hecho** |
 | 86 | R86 | Pedido: corregir barra de progreso y seek de reproducción/vídeo (rama `fix/media-seek-slider` desde `main`) | `MediaChangeDetector` con seeks pausados/saltos; `MediaSessionSource` seek siempre + objetivo pendiente optimista con timeout 1,4 s y `MediaSessionPolicy.seekTargetMs`/`isSeekSettled`; `WaveSlider.onProgressCommit` (seek único al soltar, live en brillo/volumen) + `rememberUpdatedState`; overlay con posición optimista; `WaveSliderGestureTest` | 292 unitarios OK (90 core + 202 app); 3 tests instrumentados OK (2 gestos + 108 goldens); builds debug/release OK; pendiente validar con app de vídeo real en Nothing A065 | **Hecho en emulador** (falta dispositivo físico) |
 | 87 | R87 | Pedido: corregir que la linterna no permite modificar los lúmenes del flash (rama `fix/flashlight-brightness` desde `main`) | `TorchKit.bestCamera` elige cámara con flash de mayor rango de fuerza; `TorchSource` enumera cámaras, reintenta detección temprana (2×1,5 s), refresca en `setTorch`, verifica `getTorchStrengthLevel`, preactiva/reintenta con pulso off→on oculto 400 ms y deduplica niveles mapeados iguales; UI sin cambios | 293 unitarios OK (90 core + 203 app); builds debug/release OK; emulador: Live Turn on/off con `turnOnTorchWithStrengthLevel level=10/10` y CameraService; HAL con max=1 mantiene aviso; pendiente hardware real Nothing A065 | **Hecho en emulador** (falta dispositivo físico) |
+| 88 | R88 | Pedido: generar la 1.8.2, tag y lanzar release | Bump `versionCode 20` / `versionName 1.8.2`; `assembleRelease` firmada R8; `releases/luma-1.8.2.apk`, `luma-1.8.2-mapping.txt.gz`, `SHA256SUMS.txt` y `RELEASE_NOTES.md` en inglés solo 1.8.2; READMEs ES/EN/FR/PT actualizados a 1.8.2 (293 tests, 108 goldens, 279 reglas, fixes de seek y linterna); Baseline Profile 279 reglas | APK 1 923 459 B SHA-256 `89a209d2.8e0b3a`; mapping 2 759 847 B SHA-256 `f0330f59.2c5c`; `apksigner` v2 y `zipalign` OK; 293 tests / 3 instrumentados (108 goldens + 2 gestos) OK; instalado y arrancado en emulador (versionName 1.8.2, versionCode 20); tag `v1.8.2` y GitHub Release publicados | **Hecho** |
 
 ---
 

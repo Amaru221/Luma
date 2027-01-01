@@ -115,6 +115,7 @@ Lcom/floatingisland/app/events/ThreadsTestReceiver;
 Lcom/floatingisland/app/events/TikTokKit;
 Lcom/floatingisland/app/events/TikTokTest;
 Lcom/floatingisland/app/events/TikTokTestReceiver;
+Lcom/floatingisland/app/events/TorchKit$CameraCandidate;
 Lcom/floatingisland/app/events/TorchKit;
 Lcom/floatingisland/app/events/TorchSource;
 Lcom/floatingisland/app/events/VoipCallAction;
