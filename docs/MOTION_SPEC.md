@@ -575,3 +575,13 @@ es `null` y no se compone el canvas (cero animación en Música, Idle, overlays 
 | Render | `TailscaleLoadingRing` (arco de 115° sobre pista tenue, giro a 30 fps con `rememberThrottledPhase`, fase fija en goldens con `LocalTailscaleLoadingPhase`). `TailscaleSlotIcon` superpone el anillo al candado/icono y lo anima hacia el estado destino; `TailscaleCard` añade anillo en la burbuja, texto `Conectando…`/`Desconectando…` en estado y botón (deshabilitado mientras dura); la píldora plana muestra anillo + texto y ensancha; la píldora con hueco muestra anillo en el icono izquierdo y en el ala derecha; la pila usa color y subtítulo de transición. Colores: verde `#5BE38F` conectando, azul cielo `#9AD7FF` desconectando; se respeta el color personalizado del icono. |
 | i18n | `Conectando…` (ES/PT) = `Connecting…` (EN) = `Connexion…` (FR); `Desconectando…` (ES/PT) = `Disconnecting…` (EN) = `Déconnexion…` (FR); 1358 claves por idioma. |
 | Verificación | 289 unitarios (90 core + 199 app) y 108 goldens OK en emulador API 34 (6 nuevos de estados pendientes); builds debug/release/benchmark OK. Pendiente: prueba en vivo en Nothing A065 con Tailscale real (éxito y timeout). |
+
+## 35. Slider de progreso y seek de media (ronda 86)
+
+| Pieza | Regla / valor |
+|---|---|
+| `WaveSlider` | `onProgressCommit` opcional: si está presente (barra de música/vídeo), el arrastre solo actualiza el knob local (`dragValue`) y se llama una única vez al soltar con la fracción final; `onProgressChange` sigue siendo en vivo cuando no hay commit (brillo, volumen). `rememberUpdatedState` mantiene los callbacks actualizados dentro de `pointerInput`. |
+| `MediaChangeDetector` | Emite siempre saltos de posición >= 500 ms, también en pausa y dentro del mismo segundo; el throttling de 1 s solo aplica al avance normal de reproducción. |
+| `MediaSessionSource` | `seekTo` llama a `transportControls.seekTo` aunque la máscara de acciones no incluya `ACTION_SEEK_TO`; posición optimista `pendingSeekTargetMs`, seguimiento 0/250/600/1100/1550 ms, resolución al acercarse al objetivo (`MediaSessionPolicy.isSeekSettled`, tolerancia 1,5 s) y timeout 1,4 s; se limpia al cambiar sesión, `emitGone` o cambiar de pista. `MediaSessionPolicy.seekTargetMs(fraction, durationMs)` mapea 0..1 a ms. |
+| Overlay | `onSeek` calcula el objetivo, actualiza optimistamente el `MusicItem` activo y llama a `graph.mediaSeekTo(target)`. Las sesiones sin duración en `MediaMetadata` no tienen objetivo posible (limitación de la API MediaSession). |
+| Verificación | 292 unitarios OK; `WaveSliderGestureTest` (2 tests) + 108 goldens en 3 tests instrumentados OK; builds debug/release OK. Pendiente app de vídeo real en Nothing A065. |

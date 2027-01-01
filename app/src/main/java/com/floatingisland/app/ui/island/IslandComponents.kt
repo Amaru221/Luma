@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,7 +87,10 @@ internal fun Modifier.pressScale(
 
 /**
  * Organic wavy seek bar shared by the music and flashlight cards. The active portion uses [activeBrush];
- * the rest stays as a quiet white baseline. Dragging updates [onProgressChange] with a 0..1 fraction.
+ * the rest stays as a quiet white baseline. Dragging updates [onProgressChange] with a 0..1 fraction;
+ * when [onProgressCommit] is provided (media seek) the live callback is skipped and only the final
+ * fraction on release is committed, avoiding a seek flood for every drag sample while the local knob
+ * still follows the finger.
  */
 @Composable
 fun WaveSlider(
@@ -100,6 +104,7 @@ fun WaveSlider(
     wavelengthDp: Float = 30f,
     height: Dp = 36.dp,
     phaseDurationMs: Int = 2300,
+    onProgressCommit: ((Float) -> Unit)? = null,
 ) {
     val clamped = progress.coerceIn(0f, 1f)
     val phaseState: State<Float> = if (active) {
@@ -107,6 +112,8 @@ fun WaveSlider(
     } else {
         remember { mutableFloatStateOf(0.32f) }
     }
+    val currentOnProgressChange by rememberUpdatedState(onProgressChange)
+    val currentOnProgressCommit by rememberUpdatedState(onProgressCommit)
     // Local drag value so the knob follows the finger immediately (even if the parent state updates late)
     // and to know when the control is being modified: while adjusting the filled part is a straight line,
     // at rest the filled (already set) part is wavy and the remaining right part is straight.
@@ -122,17 +129,20 @@ fun WaveSlider(
                 if (!interactionEnabled) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    val first = (down.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    var lastFraction = first
                     try {
                         down.consume()
-                        val first = (down.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                         dragValue = first
-                        onProgressChange(first)
-                        drag(down.id) { change ->
+                        if (currentOnProgressCommit == null) currentOnProgressChange(first)
+                        val completed = drag(down.id) { change ->
                             change.consume()
                             val fraction = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            lastFraction = fraction
                             dragValue = fraction
-                            onProgressChange(fraction)
+                            if (currentOnProgressCommit == null) currentOnProgressChange(fraction)
                         }
+                        if (completed) currentOnProgressCommit?.invoke(lastFraction)
                     } finally {
                         dragValue = null
                     }

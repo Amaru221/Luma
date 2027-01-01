@@ -99,4 +99,24 @@ class MediaSessionPolicyTest {
         assertEquals(KeyEvent.KEYCODE_MEDIA_NEXT, MediaSessionPolicy.skipKey(next = true))
         assertEquals(KeyEvent.KEYCODE_MEDIA_PREVIOUS, MediaSessionPolicy.skipKey(next = false))
     }
+
+    @Test
+    fun `seek target converts progress fractions and clamps to the media duration`() {
+        assertEquals(0L, MediaSessionPolicy.seekTargetMs(0f, 120_000L))
+        assertEquals(60_000L, MediaSessionPolicy.seekTargetMs(0.5f, 120_000L))
+        assertEquals(30_000L, MediaSessionPolicy.seekTargetMs(0.25f, 120_000L))
+        assertEquals(120_000L, MediaSessionPolicy.seekTargetMs(1.5f, 120_000L))
+        assertEquals(0L, MediaSessionPolicy.seekTargetMs(-1f, 120_000L))
+        assertEquals(0L, MediaSessionPolicy.seekTargetMs(0.5f, 0L))
+    }
+
+    @Test
+    fun `pending seek settles only when the player reports a position near the target`() {
+        assertTrue(MediaSessionPolicy.isSeekSettled(60_000L, 60_000L))
+        assertTrue(MediaSessionPolicy.isSeekSettled(60_000L, 61_200L))
+        assertTrue(MediaSessionPolicy.isSeekSettled(60_000L, 58_800L))
+        assertFalse(MediaSessionPolicy.isSeekSettled(60_000L, 40_000L))
+        assertTrue(MediaSessionPolicy.isSeekSettled(60_000L, 55_000L, toleranceMs = 5_000L))
+        assertFalse(MediaSessionPolicy.isSeekSettled(60_000L, 40_000L, toleranceMs = -1L))
+    }
 }

@@ -24,6 +24,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+private const val MEDIA_SEEK_TIMEOUT_MS = 1_400L
+
 /**
  * Event-driven [android.media.session.MediaController] source (requires notification listener access
  * via [IslandNotificationListenerService]). Instead of polling active sessions every 500 ms forever,
@@ -58,6 +60,10 @@ class MediaSessionSource(
     @Volatile private var activeController: MediaController? = null
     @Volatile private var shuffle = false
     @Volatile private var repeatMode = 0
+    /** Target of an in-flight progress-bar seek; shown optimistically until the app reports it or times out. */
+    @Volatile private var pendingSeekTargetMs: Long? = null
+    @Volatile private var pendingSeekDeadlineMs: Long = 0L
+    private var seekJob: Job? = null
 
     private val controllerCallback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) = scheduleRefresh()
@@ -97,6 +103,7 @@ class MediaSessionSource(
     /** Access was lost (listener disconnected) or the source stops: tell consumers music is gone. */
     fun emitGone() {
         lastSnapshot = null
+        clearPendingSeek()
         activeSessionsListener?.let { listener ->
             runCatching { manager.removeOnActiveSessionsChangedListener(listener) }
         }
@@ -105,6 +112,15 @@ class MediaSessionSource(
         detector.reset()
         updateProgressTicker(null)
         onSnapshot(null)
+    }
+
+    private fun clearPendingSeek(cancelJob: Boolean = true) {
+        pendingSeekTargetMs = null
+        pendingSeekDeadlineMs = 0L
+        if (cancelJob) {
+            seekJob?.cancel()
+            seekJob = null
+        }
     }
 
     @Synchronized
@@ -129,6 +145,8 @@ class MediaSessionSource(
             activeController = controller
             return
         }
+        // Switching to another session (or losing it) invalidates any seek still waiting for the old one.
+        clearPendingSeek()
         boundController?.let { old ->
             runCatching { old.unregisterCallback(controllerCallback) }
         }
@@ -212,6 +230,7 @@ class MediaSessionSource(
 
     private fun skip(next: Boolean) {
         val controller = controller() ?: return
+        clearPendingSeek()
         val state = controller.playbackState
         val action: Long = if (next) PlaybackState.ACTION_SKIP_TO_NEXT else PlaybackState.ACTION_SKIP_TO_PREVIOUS
         val viaTransport = MediaSessionPolicy.supportsAction(state?.actions ?: 0L, action)
@@ -233,11 +252,21 @@ class MediaSessionSource(
 
     fun seekTo(positionMs: Long) {
         val controller = controller() ?: return
-        val state = controller.playbackState
-        if (MediaSessionPolicy.supportsAction(state?.actions ?: 0L, PlaybackState.ACTION_SEEK_TO)) {
-            runCatching { controller.transportControls.seekTo(positionMs.coerceAtLeast(0L)) }
+        val target = positionMs.coerceAtLeast(0L)
+        // Try the transport seek even when the session omits ACTION_SEEK_TO from its mask: several
+        // video players (YouTube/Flow-style) accept seekTo without advertising the action bit.
+        runCatching { controller.transportControls.seekTo(target) }
+        pendingSeekTargetMs = target
+        pendingSeekDeadlineMs = SystemClock.elapsedRealtime() + MEDIA_SEEK_TIMEOUT_MS
+        seekJob?.cancel()
+        seekJob = scope.launch(Dispatchers.Default) {
+            // Show the optimistic position immediately and follow up while the app catches up. The
+            // final tick is past the deadline so an ignored seek reverts to the real playhead.
+            for (waitMs in longArrayOf(0L, 250L, 350L, 500L, 450L)) {
+                if (waitMs > 0L) delay(waitMs)
+                tick()
+            }
         }
-        refreshSoon()
     }
 
     /** Media key fallback for video apps that publish a session but ignore its transport controls. */
@@ -285,12 +314,35 @@ class MediaSessionSource(
     }
 
     private fun publish(snapshot: MediaSnapshot?) {
-        lastSnapshot = snapshot
-        updateProgressTicker(snapshot)
-        if (snapshot == null) {
+        val target = pendingSeekTargetMs
+        val effective: MediaSnapshot? = if (snapshot != null && target != null) {
+            val settled = MediaSessionPolicy.isSeekSettled(target, snapshot.positionMs)
+            val expired = SystemClock.elapsedRealtime() >= pendingSeekDeadlineMs
+            if (settled || expired) {
+                pendingSeekTargetMs = null
+                pendingSeekDeadlineMs = 0L
+                snapshot
+            } else {
+                val clampedTarget = if (snapshot.durationMs > 0L) {
+                    target.coerceIn(0L, snapshot.durationMs)
+                } else {
+                    target
+                }
+                snapshot.copy(positionMs = clampedTarget)
+            }
+        } else {
+            if (snapshot == null) {
+                pendingSeekTargetMs = null
+                pendingSeekDeadlineMs = 0L
+            }
+            snapshot
+        }
+        lastSnapshot = effective
+        updateProgressTicker(effective)
+        if (effective == null) {
             if (detector.shouldEmit(null)) onSnapshot(null)
-        } else if (detector.shouldEmit(snapshot)) {
-            onSnapshot(snapshot)
+        } else if (detector.shouldEmit(effective)) {
+            onSnapshot(effective)
         }
     }
 

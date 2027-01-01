@@ -733,7 +733,8 @@ private fun MusicCard(item: MusicItem, callbacks: IslandCallbacks, modifier: Mod
             Spacer(Modifier.height(8.dp))
             WaveSlider(
                 progress = item.progress,
-                onProgressChange = callbacks.onSeek,
+                onProgressChange = {},
+                onProgressCommit = callbacks.onSeek,
                 activeBrush = Brush.horizontalGradient(
                     listOf(accentSecondary.lighten(0.22f), accent.lighten(0.12f), Color.White)
                 ),
