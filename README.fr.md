@@ -6,10 +6,10 @@
   <p>
     <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC98?style=for-the-badge&logo=android&logoColor=white">
     <img alt="Kotlin 2.0" src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white">
-    <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
+    <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%206-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="293 tests unitaires" src="https://img.shields.io/badge/tests-293%20r%C3%A9ussis-2EA043?style=flat-square">
+    <img alt="301 tests unitaires" src="https://img.shields.io/badge/tests-301%20r%C3%A9ussis-2EA043?style=flat-square">
     <img alt="108 goldens" src="https://img.shields.io/badge/goldens-108-2EA043?style=flat-square">
     <img alt="APK release 1,9 Mo" src="https://img.shields.io/badge/APK%20release-1%2C9%20Mo-7C5CFF?style=flat-square">
     <img alt="Consommation ≈ 0,10 %/h" src="https://img.shields.io/badge/consommation-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
@@ -32,21 +32,21 @@ Développée en **Kotlin + Jetpack Compose**, avec un cœur pur (sans Android) p
 
 ---
 
-## 📥 Télécharger · Release 1.8.2
+## 📥 Télécharger · Release 1.8.3
 
 | Fichier | Ce que c'est |
 |---|---|
-| **[`releases/luma-1.8.2.apk`](releases/luma-1.8.2.apk)** | APK release **signé** (R8 + shrinkResources, 1 923 459 o ~ 1,92 Mo), prêt pour Android 8.0+. Inclut toutes les fonctions de 1.8.1 (optimisations de performance/batterie, transition de chargement de Tailscale et tout 1.8.0) plus les **corrections de 1.8.2** : seek fiable depuis la barre de progression en vidéo et lecture en pause, et meilleur contrôle de la luminosité de la lampe torche sur les téléphones dont le HAL flash expose des niveaux d'intensité. |
+| **[`releases/luma-1.8.3.apk`](releases/luma-1.8.3.apk)** | APK release **signé** (R8 + shrinkResources, 1 991 155 o ~ 1,99 Mo), prêt pour Android 8.0+. Inclut toutes les fonctions et corrections de 1.8.2 (optimisations de performance/batterie, transition de chargement de Tailscale, seek fiable en vidéo/pause, luminosité de la lampe torche) plus **1.8.3** : tiroir d'apps en appui long avec jusqu'à 8 apps et outils (lampe torche, enregistreur, chronomètre) en Material 3, et reconnaissance événementielle de la lecture YouTube/vidéo. |
 | [`releases/RELEASE_NOTES.md`](releases/RELEASE_NOTES.md) | Notes de version en anglais, uniquement pour cette version (nouveautés, installation, permissions, signature et reproduction). C'est aussi le corps de la release GitHub. |
-| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 de l'APK et du mapping R8 compressé (`luma-1.8.2-mapping.txt.gz`). |
+| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 de l'APK et du mapping R8 compressé (`luma-1.8.3-mapping.txt.gz`). |
 | [`signing/`](signing/README.md) | Clé de distribution auto-signée (`luma-release.jks` + `keystore.properties`) pour régénérer la release avec la même signature. |
 
-SHA-256 de l'APK : `89a209d24eec0abbc9db678bf87dae14225d7d356890e1631520814b8f8e0b3a`.
+SHA-256 de l'APK : `7bf3a4db79e5b255d691ddd2138a0012a219d5f0dc18ffe097c190bf3062ea0f`.
 
 **Mises à jour in-app :** dans Accueil → **À propos de la version**, Luma vérifie la dernière release sur [GitHub Releases](https://github.com/Amaru221/Luma/releases) et la télécharge et l'installe en un toucher (avec la permission « Installer des applis inconnues »). Pour publier une nouvelle version : incrémentez `versionCode`/`versionName`, compilez `.\gradlew.bat :app:assembleRelease`, copiez l'APK dans `releases/luma-X.Y.Z.apk` et créez la release GitHub avec le tag `vX.Y.Z` et cet APK (`gh release create vX.Y.Z releases/luma-X.Y.Z.apk --notes-file releases/RELEASE_NOTES.md`). Remplacez `RELEASE_NOTES.md` par les **notes en anglais de cette version uniquement** — ne recopiez pas les versions précédentes. Empreinte du certificat de signature (SHA-256) : `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`.
 
 ```powershell
-adb install -r releases\luma-1.8.2.apk
+adb install -r releases\luma-1.8.3.apk
 ```
 
 > **Vous venez d'un APK debug ?** La release est signée avec la clé de Luma, pas avec la clé debug : Android refuse de mettre à jour par-dessus une autre signature (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Désinstallez d'abord la version précédente (ses réglages sont perdus) et installez cet APK ; les releases suivantes avec la même clé s'installeront par-dessus.
@@ -55,7 +55,7 @@ adb install -r releases\luma-1.8.2.apk
 
 Luma est distribué **hors Google Play**, signé avec sa propre clé de distribution (SHA-256 ci-dessus) et utilise des permissions sensibles (accessibilité, superposition, accès aux notifications). Android et Play Protect peuvent donc afficher un avertissement ou bloquer l'installation. **L'app est propre** : aucun traqueur, aucune publicité, aucune connexion cachée ; tout le code est dans ce dépôt et l'APK correspond au SHA-256 publié.
 
-- **Play Protect signale l'app comme dangereuse ou bloque l'installation :** ouvrez **Play Store → profil → Play Protect → roue dentée**, désactivez temporairement **Analyser les apps avec Play Protect**, installez `luma-1.8.2.apk` **depuis Fichiers ou le navigateur** (le programme de mise à jour interne n'affiche pas toujours le contournement « Installer quand même »), puis réactivez Play Protect. Si **Plus de détails → Installer quand même** apparaît, utilisez-le.
+- **Play Protect signale l'app comme dangereuse ou bloque l'installation :** ouvrez **Play Store → profil → Play Protect → roue dentée**, désactivez temporairement **Analyser les apps avec Play Protect**, installez `luma-1.8.3.apk` **depuis Fichiers ou le navigateur** (le programme de mise à jour interne n'affiche pas toujours le contournement « Installer quand même »), puis réactivez Play Protect. Si **Plus de détails → Installer quand même** apparaît, utilisez-le.
 - **« Accès refusé » à l'activation de l'accessibilité (paramètres restreints Android 13+) :** ouvrez **Paramètres → Applications → Voir toutes les apps → Luma → ⋮ → Autoriser les paramètres restreints** et confirmez avec votre code/empreinte, puis activez **Accessibilité → Applis téléchargées → Luma**. Si le menu est masqué, essayez d'activer l'accessibilité une fois pour faire apparaître le refus, puis recommencez.
 - **Vérifiez vous-même :** comparez le SHA-256 de l'APK avec `releases/SHA256SUMS.txt` ou laissez votre **agent IA de confiance** inspecter le dépôt et l'APK avant l'installation. Vérifier est toujours une bonne idée, sans aucune gêne.
 
@@ -72,7 +72,7 @@ Luma est distribué **hors Google Play**, signé avec sa propre clé de distribu
 - **Chaque pilule à votre façon.** Touchez la bulle d'icône (avec crayon) d'une ligne de l'accueil pour ouvrir son **panneau de personnalisation** : aperçu fidèle de la vraie pilule, côtés Gauche/Droite, animation et variantes de contenu, **nom ou photo du contact**, **icône propre à chaque app**, 16 couleurs par côté, remplissage, 5 formes, 4 effets, une animation d'entrée par pilule avec sa couleur et le tick droit (8 icônes, 5 cadres, 15 couleurs + Auto). Les 29 icônes des pilules, alertes et cartes restent disponibles ; celles de Démo/Lab sont dans Réglages → Icônes → « Autres icônes ».
 - **Deux finitions de capsule.** **Normal** (noire classique) ou **Liquid Glass** (verre translucide avec caustiques colorées, reflet liquide et bord lumineux), avec aperçu en direct et changement instantané.
 - **Trou de caméra réglable.** Guide rouge avec anneau blanc sur la pilule réelle pendant que vous déplacez les curseurs de largeur et hauteur ; la hauteur agrandit la capsule (jusqu'à 38 dp) et les flèches ↑ ↓ ← → déplacent l'îlot par pas de 2 dp, toujours avec **Réinitialiser**.
-- **Rapide et légère.** APK release R8 de **~1,9 Mo** ; démarrage à froid de **273,7 ms** avec Baseline Profile sur un Nothing A065 ; **≈ 0,10 %/h** de batterie mesurée en usage réel.
+- **Rapide et légère.** APK release R8 de **~2,0 Mo** ; démarrage à froid de **273,7 ms** avec Baseline Profile sur un Nothing A065 ; **≈ 0,10 %/h** de batterie mesurée en usage réel.
 
 ---
 
@@ -151,7 +151,8 @@ Plus de 200 captures du processus (émulateur et Nothing A065) dans [`docs/scree
 
 | Domaine | Ce qu'il inclut |
 |---|---|
-| **Capsule et cartes** | Capsule compacte avec trou de caméra + **14 cartes** : Musique, Charge, Lampe torche, Notification, Enregistrement, Minuteur, Contrôles rapides, Volume, Transfert, Code-barres, Notes, Navigation, Recherche d'apps et Idle (horloge + météo). Pile de cartes avec mini-cartes promouvables, swipe horizontal pour faire défiler les pilules et gestes de glissement sur seek/luminosité. |
+| **Capsule et cartes** | Capsule compacte avec trou de caméra + **16 cartes** : Musique, Charge, Lampe torche, Notification, Enregistrement, Minuteur, Contrôles rapides, Volume, Transfert, Code-barres, Notes, Navigation, Recherche d'apps et Idle (horloge + météo). Pile de cartes avec mini-cartes promouvables, swipe horizontal pour faire défiler les pilules et gestes de glissement sur seek/luminosité. |
+| **Tiroir d'apps en appui long** | Maintenez la pilule compacte appuyée pour ouvrir une carte Material 3 avec jusqu'à **8 raccourcis** : apps installées (icônes réelles, recherche, maximum 8) et outils intégrés : lampe torche (allume le flash réel et ouvre son widget), enregistreur (enregistrement réel AAC/MP4 avec autorisation micro, pause/reprise et arrêt) et chronomètre (pause et réinitialisation). La grille s'adapte au nombre de raccourcis (1-4 sur une ligne, 5-6 en 3 colonnes, 7-8 en 4 colonnes) et la pilule précédente revient à la fermeture du tiroir. |
 | **Charge** | Anneau vert lumineux qui démarre en haut au centre, balaie vers la droite et se ferme à 100 % ; la pilule de charge reste tant que le téléphone est branché et laisse passer musique, notifications et HUD de volume au-dessus. Alertes **charge complète** et **batterie faible**. |
 | **Notifications** | `NotificationListenerService` réel : regroupement par app, texte long, actions directes, rejet réel et **réponse inline** avec `RemoteInput` (`ReplyActivity`). Pulsations compactes avec seulement l'expéditeur. Interrupteurs par catégorie dans l'accueil. |
 | **Discussions : WhatsApp, Telegram, Signal et Discord** | Messages WhatsApp / Business, Telegram / X / Plus, **Signal** et **Discord** avec identité couleur propre, expéditeur, aperçu et réponse inline. **Appels VoIP** voix et vidéo via `Notification.CallStyle` : pilule avec le **logo de l'app**, carte et actions réelles Répondre / Refuser / Raccrocher / Muet. Les messages sont annoncés par la pilule compacte elle-même (sans alerte secondaire), les appels entrants affichent le nom du contact sur la pilule compacte et les messages sont activés par défaut ; les appels sont optionnels par app, avec leurs interrupteurs d'accueil. |
@@ -235,7 +236,7 @@ flowchart TB
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# Tests JVM (90 du cœur + 203 de l'app = 293)
+# Tests JVM (90 du cœur + 206 de l'app = 301)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # APK debug
@@ -244,7 +245,7 @@ cd Luma
 
 # APK release minifié R8 et SIGNÉ (clé signing/luma-release.jks ; voir signing/README.md)
 ./gradlew :app:assembleRelease
-# → app/build/outputs/apk/release/app-release.apk  (~1,92 Mo, signé et installable)
+# → app/build/outputs/apk/release/app-release.apk  (~1,99 Mo, signé et installable)
 # (si signing/keystore.properties est absent, le build produit app-release-unsigned.apk non signé)
 
 # Build release-like non debuggable pour les mesures de performance
@@ -256,7 +257,7 @@ Sous Windows utilisez `.\gradlew.bat` avec les mêmes arguments. Installer et ou
 
 ```powershell
 # release empaquetée (signée) ou APK debug fraîchement compilé
-adb install -r releases\luma-1.8.2.apk
+adb install -r releases\luma-1.8.3.apk
 # adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
@@ -301,15 +302,15 @@ python tools\perf_suite.py
 
 | Métrique | Résultat | Où |
 |---|---|---|
-| Tests unitaires | **293 réussis** (90 `island-core` + 203 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Tests unitaires | **301 réussis** (95 `island-core` + 206 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
 | Golden screenshots | **108** captures de référence Compose | `app/src/androidTest/assets/goldens/` |
 | Démarrage à froid · Nothing A065 (Android 16) | **273,7 ms** avec Baseline Profile vs 311,2 ms sans (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animation avec touchers réels · Nothing A065 | 1 153 images, **0,35 % janky**, 0 vsync manqué, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Démarrage et images · émulateur API 34 (sans GPU) | 1 354 ms de démarrage ; référence comparable entre tours | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
 | Consommation · Nothing A065 | **≈ 0,10 %/h** en moyenne (≈ 2,4 %/jour) : 0,15 %/h écran allumé, 0,04 %/h au repos ; CPU uniquement | `workflow_state.md` (R30) |
-| Taille APK | debug **~18–21 Mo** · release R8 signé **1,92 Mo** (`releases/luma-1.8.2.apk`) · benchmark **1,63 Mo** | `releases/` · `app/build/outputs/apk/` |
+| Taille APK | debug **~18–21 Mo** · release R8 signé **1,99 Mo** (`releases/luma-1.8.3.apk`) · benchmark **1,63 Mo** | `releases/` · `app/build/outputs/apk/` |
 
-Le **Baseline Profile** (279 règles de classe) est empaqueté dans `assets/dexopt/baseline.prof` avec `profileinstaller`. Le module `:benchmark` utilise le Macrobenchmark officiel (`StartupTimingMetric` et `FrameTimingMetric`). Luma 1.8.2 limite les animations décoratives lentes à 20-30 fps, sépare le fond d'écran de la démo en couches statiques et mobiles, met la démo en pause hors premier plan et remplace les sondages en arrière-plan par des sources événementielles ; le morphing et les gestes interactifs gardent le rafraîchissement complet. La validation finale FPS/batterie sur matériel physique reste à faire (N18) et 120 Hz n'est pas forcé.
+Le **Baseline Profile** (290 règles de classe) est empaqueté dans `assets/dexopt/baseline.prof` avec `profileinstaller`. Le module `:benchmark` utilise le Macrobenchmark officiel (`StartupTimingMetric` et `FrameTimingMetric`). Luma 1.8.3 limite les animations décoratives lentes à 20-30 fps, sépare le fond d'écran de la démo en couches statiques et mobiles, met la démo en pause hors premier plan et remplace les sondages en arrière-plan par des sources événementielles ; le morphing et les gestes interactifs gardent le rafraîchissement complet. La validation finale FPS/batterie sur matériel physique reste à faire (N18) et 120 Hz n'est pas forcé.
 
 ---
 
@@ -367,7 +368,7 @@ Luma/
 3. **Internationalisation :** localisation de l'app ES / EN / FR / PT livrée dans la 1.7.0 (langue système automatique, anglais en secours) ; garder les nouvelles chaînes synchronisées dans les quatre langues.
 4. **Suites de l'audit UX :** swipe/horloge avec Tailscale, Idle honnête sans météo de démo, priorités et HUD de volume cohérents, finitions Accueil/Réglages.
 5. **N6 - Onboarding guidé des permissions (fait) :** accueil en 2 étapes avec Passer, checklist en direct pour la superposition d'accessibilité, l'accès aux notifications et l'autorisation des notifications, réutilisée dans Accueil et Live.
-6. **N18 - Démo/overlay à 60/90/120 fps :** valider sur matériel physique les optimisations de performance/batterie de 1.8.2 et décider pour 120 Hz.
+6. **N18 - Démo/overlay à 60/90/120 fps :** valider sur matériel physique les optimisations de performance/batterie de 1.8.3 et décider pour 120 Hz.
 7. **N19 — Baseline Profile method-level :** exécuter `BaselineProfileRule` dans un environnement qui le permet.
 
 ---

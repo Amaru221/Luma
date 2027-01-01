@@ -1152,6 +1152,16 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 91 - Release 1.8.3 (cerrado)
+
+- **Versión y build:** bump `versionCode 21` / `versionName 1.8.3`; 301 unitarios OK (95 core + 206 app); 108 goldens + 2 `WaveSliderGestureTest` OK; Baseline Profile regenerado a **290 reglas**; APK release firmado; `apksigner` v2 y `zipalign` OK; instalado/arrancado en emulador API 34 (`versionName=1.8.3`, `versionCode=21`).
+- **Contenido:** cajón de apps al mantener pulsada la píldora (ronda 90) + fix de reconocimiento YouTube/vídeo (ronda 89) sobre 1.8.2.
+- **Artefactos:** `releases/luma-1.8.3.apk` (1 991 155 B, SHA-256 `7bf3a4db79e5b255d691ddd2138a0012a219d5f0dc18ffe097c190bf3062ea0f`), `releases/luma-1.8.3-mapping.txt.gz` (2 901 100 B, SHA-256 `cf7ed2c9f17d016924c68dffafe44f74d25d73da28c49c019d57c7e35cdb4abf`), `releases/SHA256SUMS.txt`, `releases/RELEASE_NOTES.md` (EN solo 1.8.3) y READMEs ES/EN/FR/PT actualizados.
+- **Publicación:** commit de release en `main`, tag `v1.8.3` y GitHub Release publicada con APK + mapping: https://github.com/Amaru221/Luma/releases/tag/v1.8.3
+- **Pendiente:** validación física en Nothing A065 del overlay real, grabadora con micrófono físico, lanzar apps desde el cajón y YouTube real.
+
+---
+
 ---
 
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
@@ -1504,6 +1514,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 88 | R88 | Pedido: generar la 1.8.2, tag y lanzar release | Bump `versionCode 20` / `versionName 1.8.2`; `assembleRelease` firmada R8; `releases/luma-1.8.2.apk`, `luma-1.8.2-mapping.txt.gz`, `SHA256SUMS.txt` y `RELEASE_NOTES.md` en inglés solo 1.8.2; READMEs ES/EN/FR/PT actualizados a 1.8.2 (293 tests, 108 goldens, 279 reglas, fixes de seek y linterna); Baseline Profile 279 reglas | APK 1 923 459 B SHA-256 `89a209d2.8e0b3a`; mapping 2 759 847 B SHA-256 `f0330f59.2c5c`; `apksigner` v2 y `zipalign` OK; 293 tests / 3 instrumentados (108 goldens + 2 gestos) OK; instalado y arrancado en emulador (versionName 1.8.2, versionCode 20); tag `v1.8.2` y GitHub Release publicados | **Hecho** |
 | 89 | R89 | Pedido: nueva rama para corregir que la píldora de música no reconoce la reproducción de YouTube (rama `fix/youtube-media-recognition` desde `main`) | `MediaSessionSource` enlaza callbacks de estado/metadatos en todas las sesiones activas (`boundSessions` por token), no solo en la elegida; `setActiveController` por token; desregistro al desaparecer/emitGone | 293 unitarios OK (90 core + 203 app); builds debug y release OK; pendiente verificar con YouTube real en Nothing A065 | **Hecho en código** (falta prueba real) |
 | 90 | R90 | Pedido: nueva rama para abrir con mantener pulsado un cajón de apps (hasta 8; apps instaladas + herramientas linterna/grabadora/cronómetro), Material 3 responsive (rama `feature/long-press-app-drawer` desde `main`) | `AppDrawerItem`/`AppDrawerEntry`/`AppDrawerTool` + `StopwatchItem`; `AppDrawerCard` M3 con rejilla adaptable; `AppDrawerPickerDialog` + DataStore `app_drawer_entries`; sección en Inicio; overlay `onLongPress`/`onDrawerEntry` (apps reales, linterna + widget, grabadora MediaRecorder con permiso, cronómetro); reducer cierra el cajón a la píldora anterior | 301 unitarios OK (95 core + 206 app); builds debug/release OK; 108 goldens + 2 WaveSlider OK; emulador API 34: Demo 3/4 accesos, cronómetro y selector 4/8 | **Implementado y verificado en local** (falta overlay real en Nothing A065) |
+| 91 | R91 | Publicar release 1.8.3 con cajón de apps al mantener pulsado (ronda 90) y fix de reconocimiento YouTube/vídeo (ronda 89) | Bump `versionCode 21` / `versionName 1.8.3`; Baseline Profile 290 reglas; APK firmado `luma-1.8.3.apk` (1 991 155 B, SHA-256 `7bf3a4db...62ea0f`); mapping comprimido; notas EN solo 1.8.3; READMEs ES/EN/FR/PT | 301 unitarios OK (95 core + 206 app); 108 goldens + 2 WaveSlider OK; apksigner v2 y zipalign OK; instalado/arrancado en emulador API 34 | **Hecho** |
 
 ---
 
