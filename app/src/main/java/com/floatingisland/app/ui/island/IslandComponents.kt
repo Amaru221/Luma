@@ -46,6 +46,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.floatingisland.app.ui.rememberThrottledPhase
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.sin
@@ -102,13 +103,7 @@ fun WaveSlider(
 ) {
     val clamped = progress.coerceIn(0f, 1f)
     val phaseState: State<Float> = if (active) {
-        val transition = rememberInfiniteTransition(label = "wave")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(phaseDurationMs, easing = LinearEasing), RepeatMode.Restart),
-            label = "wavePhase",
-        )
+        rememberThrottledPhase(durationMs = phaseDurationMs, fps = 30)
     } else {
         remember { mutableFloatStateOf(0.32f) }
     }
@@ -217,38 +212,29 @@ fun EqualizerBars(
     maxHeight: Dp = 13.dp,
     barCount: Int = 4,
 ) {
-    val bars: List<State<Float>> = if (active) {
-        val transition = rememberInfiniteTransition(label = "equalizer")
+    val phases: List<State<Float>> = if (active) {
+        val durations = intArrayOf(520, 400, 640, 470, 560, 430)
         List(barCount) { index ->
-            val durations = intArrayOf(520, 400, 640, 470, 560, 430)
-            val delays = intArrayOf(0, 110, 40, 170, 80, 140)
-            transition.animateFloat(
-                initialValue = 0.22f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(
-                        durationMillis = durations[index % durations.size],
-                        delayMillis = delays[index % delays.size],
-                        easing = FastOutSlowInEasing,
-                    ),
-                    repeatMode = RepeatMode.Reverse,
-                ),
-                label = "eqBar$index",
-            )
+            // Reverse 0.22 -> 1 -> 0.22 takes two durations; update at 30 fps.
+            rememberThrottledPhase(durationMs = durations[index % durations.size] * 2, fps = 30)
         }
     } else {
-        List(barCount) { index ->
-            val pattern = floatArrayOf(0.34f, 0.62f, 0.48f, 0.28f, 0.40f, 0.56f)
-            remember { mutableFloatStateOf(pattern[index % pattern.size]) }
-        }
+        emptyList()
     }
 
     Canvas(modifier.size(width = barWidth * barCount + gap * (barCount - 1), height = maxHeight)) {
         val bw = barWidth.toPx()
         val gp = gap.toPx()
         val maxH = size.height
+        val pattern = floatArrayOf(0.34f, 0.62f, 0.48f, 0.28f, 0.40f, 0.56f)
         for (i in 0 until barCount) {
-            val h = bars[i].value.coerceIn(0.12f, 1f) * maxH
+            val value = if (active) {
+                val pulse = 1f - kotlin.math.abs(phases[i].value * 2f - 1f)
+                0.22f + 0.78f * pulse
+            } else {
+                pattern[i % pattern.size]
+            }
+            val h = value.coerceIn(0.12f, 1f) * maxH
             drawRoundRect(
                 color = colors[i % colors.size],
                 topLeft = androidx.compose.ui.geometry.Offset(i * (bw + gp), (maxH - h) / 2f),

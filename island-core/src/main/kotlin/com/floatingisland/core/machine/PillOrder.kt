@@ -38,7 +38,7 @@ data class PillOrder(val kinds: List<IslandKind> = DEFAULT_KINDS) {
             is CallItem -> IslandKind.Call to 0
             is NavigationItem -> IslandKind.Navigation to 0
             is NoticeItem -> IslandKind.Notice to 0
-            is TailscaleItem -> if (item.connected) IslandKind.Tailscale to 0 else IslandKind.Idle to 1
+            is TailscaleItem -> if (item.effectiveConnected) IslandKind.Tailscale to 0 else IslandKind.Idle to 1
             is ChargingItem -> IslandKind.Charging to if (item.isCharging) 0 else 1
             is FlashlightItem -> IslandKind.Flashlight to if (item.isOn) 0 else 1
             is RecordingItem -> IslandKind.Recording to if (item.isPaused) 1 else 0

@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import com.floatingisland.app.ui.rememberThrottledPhase
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -81,6 +82,7 @@ import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotificationItem
+import com.floatingisland.core.model.TailscaleItem
 import com.floatingisland.core.motion.IslandDimens
 import com.floatingisland.core.motion.IslandMotionTokens
 import kotlinx.coroutines.coroutineScope
@@ -243,7 +245,12 @@ fun IslandStage(
 
     val visualKey = when (state) {
         IslandState.Hidden -> "hidden"
-        is IslandState.Compact -> "compact:${state.active.key}"
+        is IslandState.Compact -> {
+            // Include the Tailscale loading transition so the compact width animates to/from the wider
+            // loading label; payload-only updates keep the same visual key.
+            val pendingSuffix = (state.active as? TailscaleItem)?.pending?.let { ":$it" }.orEmpty()
+            "compact:${state.active.key}$pendingSuffix"
+        }
         is IslandState.Expanded -> "expanded:${state.active.key}:${state.queue.joinToString(",") { it.key }}"
         is IslandState.Alert -> "alert:${state.alert.contentKey}"
         is IslandState.Dismissing -> "dismissing:${state.target}:${state.active?.key}:${state.nextActive?.key}"
@@ -778,13 +785,7 @@ private suspend fun AwaitPointerEventScope.awaitPillGesture(
 /** Diagonal light sweep shown across the pill for the lock / unlock alert (draw-phase animation only). */
 @Composable
 private fun LockAlertShimmer(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "lockShimmer")
-    val sweep = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(850, easing = LinearEasing), RepeatMode.Restart),
-        label = "lockSweep",
-    )
+    val sweep = rememberThrottledPhase(durationMs = 850, fps = 30)
     Canvas(modifier) {
         val w = size.width
         val h = size.height

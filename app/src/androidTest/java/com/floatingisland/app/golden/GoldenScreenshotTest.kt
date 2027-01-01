@@ -54,6 +54,7 @@ import com.floatingisland.app.ui.island.drawLiquidGlassOverlay
 import com.floatingisland.app.ui.island.IslandAlertPillContent
 import com.floatingisland.app.ui.island.IslandCallbacks
 import com.floatingisland.app.ui.island.IslandCardContent
+import com.floatingisland.app.ui.island.LocalTailscaleLoadingPhase
 import com.floatingisland.app.ui.island.IslandHoleAlertPillContent
 import com.floatingisland.app.ui.island.IslandHolePillContent
 import com.floatingisland.app.ui.island.IslandPillContent
@@ -81,6 +82,7 @@ import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.TailscaleItem
+import com.floatingisland.core.model.TailscaleTransition
 import com.floatingisland.core.model.TickSlot
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
@@ -505,6 +507,13 @@ class GoldenScreenshotTest {
         // Animated padlock coverage: Tailscale / VPN (clicked closed = connected) and lockscreen pulses.
         card("card_tailscale_connected", TailscaleItem(connected = true)),
         card("card_tailscale_disconnected", TailscaleItem(connected = false)),
+        // Loading transition while Tailscale connects / disconnects (ring static phase in goldens).
+        pill("pill_tailscale_connecting", TailscaleItem(pending = TailscaleTransition.Connecting)),
+        pill("pill_tailscale_disconnecting", TailscaleItem(connected = true, pending = TailscaleTransition.Disconnecting)),
+        card("card_tailscale_connecting", TailscaleItem(pending = TailscaleTransition.Connecting)),
+        card("card_tailscale_disconnecting", TailscaleItem(connected = true, pending = TailscaleTransition.Disconnecting)),
+        holePill("hole_pill_tailscale_connecting", TailscaleItem(pending = TailscaleTransition.Connecting)),
+        holePill("hole_pill_tailscale_disconnecting", TailscaleItem(connected = true, pending = TailscaleTransition.Disconnecting)),
         // R36: minimal Tailscale card with the camera-hole content inset (fits the shorter 100 dp shell).
         insetCard("card_tailscale_hole_inset", TailscaleItem(connected = true)),
         holePill("hole_pill_tailscale_connected", TailscaleItem(connected = true)),
@@ -711,6 +720,7 @@ class GoldenScreenshotTest {
             LocalIslandSettings provides case.settings,
             LocalIslandPalette provides IslandPalette.Default,
             LocalAppLanguage provides "es",
+            LocalTailscaleLoadingPhase provides 0.25f,
         ) {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 key(case.name) {

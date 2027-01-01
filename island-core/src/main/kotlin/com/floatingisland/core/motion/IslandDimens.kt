@@ -50,7 +50,8 @@ object IslandDimens {
     /** Width of the black capsule while collapsed, content aware. */
     fun compactWidth(item: IslandItem): Float = when (item) {
         is CallItem -> 96f + callRingingWingExtra(item)
-        is com.floatingisland.core.model.TailscaleItem -> 96f
+        // The loading transition adds a longer label ("Conectando…" / "Desconectando…") and a spinner.
+        is com.floatingisland.core.model.TailscaleItem -> if (item.transitioning) 116f else 96f
         is MusicItem -> 100f
         is ChargingItem -> 90f
         is FlashlightItem -> 92f

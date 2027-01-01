@@ -1,0 +1,128 @@
+{
+  "generated_at": "2027-01-01 14:33:01",
+  "config": {
+    "cycles": 6,
+    "cold_runs": 3
+  },
+  "artifacts": {
+    "raw": "perf_emulator_after_gfxinfo_raw.txt",
+    "transition_prefix": "transition_perf_emulator_after"
+  },
+  "environment": {
+    "Dispositivo": "sdk_gphone64_x86_64 (`emu64xa`)",
+    "Android": "14 (API 34)",
+    "Build": "user / release-keys",
+    "Hardware": "ranchu · emulador QEMU (GPU por software)",
+    "Pantalla": "1080x1920",
+    "Densidad": "480",
+    "GPU del host": "emulation"
+  },
+  "build": {
+    "apk": "app-benchmark.apk",
+    "apk_size_bytes": 2286932,
+    "baseline_prof_bytes": 4329,
+    "baseline_profile_rules": 93,
+    "profileinstaller": "1.4.0"
+  },
+  "cold_start": {
+    "runs": [
+      {
+        "status": "ok",
+        "launchstate": "COLD",
+        "activity": "com.floatingisland.app/.MainActivity",
+        "totaltime_ms": 1529,
+        "waittime_ms": 1534
+      },
+      {
+        "status": "ok",
+        "launchstate": "COLD",
+        "activity": "com.floatingisland.app/.MainActivity",
+        "totaltime_ms": 1520,
+        "waittime_ms": 1522
+      },
+      {
+        "status": "ok",
+        "launchstate": "COLD",
+        "activity": "com.floatingisland.app/.MainActivity",
+        "totaltime_ms": 1528,
+        "waittime_ms": 1532
+      }
+    ],
+    "median_total_ms": 1528,
+    "median_wait_ms": 1532
+  },
+  "frames": {
+    "summary": {
+      "total_frames": 234,
+      "janky_frames": 222,
+      "janky_frames_pct": 94.87,
+      "janky_legacy": 234,
+      "janky_legacy_pct": 100.0,
+      "p50_ms": 105,
+      "p90_ms": 133,
+      "p95_ms": 150,
+      "p99_ms": 400,
+      "missed_vsync": 157,
+      "slow_ui_thread": 103,
+      "slow_draw_commands": 222,
+      "frame_deadline_missed": 222
+    },
+    "frames": {
+      "rows": 120,
+      "flags": {
+        "0": 120
+      },
+      "total": {
+        "count": 119,
+        "mean_ms": 134.71,
+        "p50_ms": 167.28,
+        "p90_ms": 186.0,
+        "p95_ms": 199.59,
+        "p99_ms": 201.64,
+        "max_ms": 202.53,
+        "over_16_7_pct": 100.0,
+        "over_33_3_pct": 100.0
+      },
+      "ui_thread": {
+        "count": 119,
+        "mean_ms": 36.21,
+        "p50_ms": 46.2,
+        "p90_ms": 58.28,
+        "p95_ms": 60.63,
+        "p99_ms": 65.32,
+        "max_ms": 72.71,
+        "over_16_7_pct": 73.9,
+        "over_33_3_pct": 62.2
+      },
+      "render_thread": {
+        "count": 119,
+        "mean_ms": 98.5,
+        "p50_ms": 118.42,
+        "p90_ms": 132.9,
+        "p95_ms": 139.77,
+        "p99_ms": 147.15,
+        "max_ms": 150.5,
+        "over_16_7_pct": 100.0,
+        "over_33_3_pct": 97.5
+      },
+      "refresh_hz": 60.0
+    }
+  },
+  "transition": {
+    "reported_fps": 17.94,
+    "frames": 161,
+    "size": "540x960",
+    "detected_frames": 161,
+    "total_frames": 161,
+    "final_box": [
+      203,
+      18,
+      134,
+      51
+    ],
+    "peak_width_px": 516,
+    "peak_height_px": 337,
+    "duration_s": 8.97,
+    "ok": true
+  }
+}

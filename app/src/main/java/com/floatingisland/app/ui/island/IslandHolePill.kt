@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +64,7 @@ import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.data.tickSlotFor
 import com.floatingisland.app.data.tickStyleFor
+import com.floatingisland.app.ui.rememberThrottledPhase
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AlertIcon
@@ -233,6 +235,7 @@ private fun HoleLeftWing(item: IslandItem) {
         // the "Tailscale" icon slot can swap it for a classic lock, shield or key and recolor it.
         is TailscaleItem -> TailscaleSlotIcon(
             connected = item.connected,
+            pending = item.pending,
             bareSize = 17.dp,
             bubbleSize = 22.dp,
             iconSize = 13.dp,
@@ -299,13 +302,7 @@ private fun HoleLeftWing(item: IslandItem) {
             val slotOption = settings.iconOptionId(IconSlot.Recording)
             val recColor = settings.iconColorOption(IconSlot.Recording).argb?.let { Color(it) } ?: IslandColors.Red
             if (slotOption == "pulse") {
-                val transition = rememberInfiniteTransition(label = "holeRecDot")
-                val pulse by transition.animateFloat(
-                    initialValue = 0.62f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(tween(620), RepeatMode.Reverse),
-                    label = "pulse",
-                )
+                val pulsePhase = rememberThrottledPhase(durationMs = 1_240, fps = 30)
                 Box(
                     modifier = Modifier.size(22.dp).clip(CircleShape).background(recColor.copy(alpha = 0.20f)),
                     contentAlignment = Alignment.Center,
@@ -313,8 +310,12 @@ private fun HoleLeftWing(item: IslandItem) {
                     Box(
                         modifier = Modifier
                             .size(8.dp)
+                            .graphicsLayer {
+                                val pulse = 0.62f + 0.38f * (1f - kotlin.math.abs(pulsePhase.value * 2f - 1f))
+                                alpha = if (item.isPaused) 0.35f else pulse
+                            }
                             .clip(CircleShape)
-                            .background(recColor.copy(alpha = if (item.isPaused) 0.35f else pulse)),
+                            .background(recColor),
                     )
                 }
             } else {
@@ -460,12 +461,28 @@ private fun HoleRightWing(item: IslandItem) {
             )
         }
 
-        is TailscaleItem -> WingValue(
-            text = if (item.connected) "On" else "Off",
-            color = if (item.connected) Color(0xFF5BE38F) else Color.White.copy(alpha = 0.58f),
-            fontSize = 11.5f,
-            weight = FontWeight.SemiBold,
-        )
+        is TailscaleItem -> {
+            val pending = item.pending
+            if (pending != null) {
+                val right = LocalPillRightStyle.current
+                val sideColor = right?.color
+                    ?.takeIf { it != com.floatingisland.app.data.IconColorOption.Auto }
+                    ?.argb?.let { Color(it) }
+                Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) {
+                    TailscaleLoadingRing(
+                        modifier = Modifier.size(14.dp),
+                        color = sideColor ?: tailscaleTransitionColor(pending),
+                    )
+                }
+            } else {
+                WingValue(
+                    text = if (item.connected) "On" else "Off",
+                    color = if (item.connected) Color(0xFF5BE38F) else Color.White.copy(alpha = 0.58f),
+                    fontSize = 11.5f,
+                    weight = FontWeight.SemiBold,
+                )
+            }
+        }
 
         is MusicItem -> EqualizerBars(
             active = item.isPlaying,

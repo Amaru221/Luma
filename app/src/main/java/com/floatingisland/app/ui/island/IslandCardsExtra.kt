@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatingisland.app.data.IconSlot
+import com.floatingisland.app.ui.rememberThrottledPhase
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.AppShortcut
@@ -415,13 +416,7 @@ internal fun NavigationCard(item: NavigationItem, callbacks: IslandCallbacks, mo
 @Composable
 internal fun AppSearchCard(item: AppSearchItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
     val glassBgAlpha = LocalCardGlassAlpha.current
-    val transition = rememberInfiniteTransition(label = "searchCursor")
-    val cursorAlpha by transition.animateFloat(
-        initialValue = 0.15f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(520), RepeatMode.Reverse),
-        label = "cursorAlpha",
-    )
+    val cursorPhase = rememberThrottledPhase(durationMs = 1_040, fps = 30)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -470,7 +465,10 @@ internal fun AppSearchCard(item: AppSearchItem, callbacks: IslandCallbacks, modi
                     modifier = Modifier
                         .width(2.dp)
                         .height(18.dp)
-                        .graphicsLayer { alpha = cursorAlpha }
+                        .graphicsLayer {
+                            val pulse = 1f - kotlin.math.abs(cursorPhase.value * 2f - 1f)
+                            alpha = 0.15f + 0.85f * pulse
+                        }
                         .background(IslandColors.MintBright),
                 )
                 Spacer(Modifier.weight(1f))

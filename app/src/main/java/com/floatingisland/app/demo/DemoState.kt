@@ -324,22 +324,43 @@ class DemoState(private val scope: CoroutineScope) {
         updateMusic { it.copy(isPlaying = !it.isPlaying) }
     }
 
+    /** Keys currently active or queued in the coordinator, so off-scene items are not re-emitted. */
+    private fun presentKeys(): Set<String> = when (val state = coordinator.state.value) {
+        IslandState.Hidden -> emptySet()
+        is IslandState.Compact -> (listOf(state.active) + state.queue).map { it.key }.toSet()
+        is IslandState.Expanded -> (listOf(state.active) + state.queue).map { it.key }.toSet()
+        is IslandState.Alert -> (listOfNotNull(state.previous) + state.queue).map { it.key }.toSet()
+        is IslandState.Dismissing ->
+            (listOfNotNull(state.active, state.nextActive) + state.queue).map { it.key }.toSet()
+    }
+
+    /** Sends an Update only when the item is active or queued (off-scene demo data stays local). */
+    private fun publishIfInScene(item: IslandItem, keys: Set<String>) {
+        if (item.key in keys) coordinator.send(IslandIntent.Update(item))
+    }
+
     /** Advances the simulated live data once per second. */
     fun onTick() {
         tickCount++
+        // Snapshot once per tick; every Update below is gated to items actually on scene/queue so an
+        // idle or hidden island receives no per-second intents from the Demo.
+        val keys = presentKeys()
         // Music playback position
         if (music.isPlaying) {
             val next = music.positionMs + 1_000L
-            updateMusic { it.copy(positionMs = if (next >= it.durationMs) 0L else next) }
+            music = music.copy(positionMs = if (next >= music.durationMs) 0L else next)
+            publishIfInScene(music, keys)
         }
         // Recording elapsed time
         if (!recording.isPaused) {
-            updateRecording { it.copy(elapsedMs = it.elapsedMs + 1_000L) }
+            recording = recording.copy(elapsedMs = recording.elapsedMs + 1_000L)
+            publishIfInScene(recording, keys)
         }
         // Timer countdown
         if (timer.isRunning && timer.remainingMs > 0L) {
             val next = (timer.remainingMs - 1_000L).coerceAtLeast(0L)
-            updateTimer { it.copy(remainingMs = next, isRunning = next > 0L) }
+            timer = timer.copy(remainingMs = next, isRunning = next > 0L)
+            publishIfInScene(timer, keys)
             if (next == 0L) {
                 coordinator.send(IslandIntent.Pulse(IslandAlert("Timer finished", AlertIcon.Timer, 0xFFA9E8C6, 2_800L)))
             }
@@ -347,7 +368,8 @@ class DemoState(private val scope: CoroutineScope) {
         // Navigation route advance
         if (navigation.safeProgress < 1f) {
             val next = (navigation.progress + 0.004f).coerceAtMost(1f)
-            updateNavigation { it.copy(progress = next) }
+            navigation = navigation.copy(progress = next)
+            publishIfInScene(navigation, keys)
         }
 
         // Transfer progress (~0.6 %/s) with live speed / ETA until completion.
@@ -356,13 +378,12 @@ class DemoState(private val scope: CoroutineScope) {
             val done = nextProgress >= 1f
             val remainingSeconds = ((1f - nextProgress) / 0.006f).toInt().coerceAtLeast(1)
             val speed = 3.2f + sin(tickCount * 0.8f) * 0.4f
-            updateTransfer {
-                it.copy(
-                    progress = nextProgress,
-                    speedLabel = if (done) "Complete" else String.format(Locale.US, "%.1f MB/s", speed.coerceAtLeast(0.6f)),
-                    etaLabel = if (done) "100%" else "$remainingSeconds s left",
-                )
-            }
+            transfer = transfer.copy(
+                progress = nextProgress,
+                speedLabel = if (done) "Complete" else String.format(Locale.US, "%.1f MB/s", speed.coerceAtLeast(0.6f)),
+                etaLabel = if (done) "100%" else "$remainingSeconds s left",
+            )
+            publishIfInScene(transfer, keys)
             if (done && !transferCompleteNotified) {
                 transferCompleteNotified = true
                 coordinator.send(IslandIntent.Pulse(IslandAlert("Download complete", AlertIcon.Check, 0xFFA9E8C6, 2_400L)))
@@ -379,15 +400,14 @@ class DemoState(private val scope: CoroutineScope) {
                 val temp = (31.5 + sin(t * 0.9) * 0.9).toFloat()
                 val volts = (4.08 + sin(t * 0.6) * 0.06).toFloat()
                 val minutes = ((100 - nextPercent) * 1.9).roundToInt().coerceAtLeast(1)
-                updateCharging {
-                    it.copy(
-                        percent = nextPercent,
-                        watts = ((watts * 10).roundToInt() / 10f),
-                        volts = ((volts * 100).roundToInt() / 100f),
-                        tempC = ((temp * 10).roundToInt() / 10f),
-                        minutesToFull = minutes,
-                    )
-                }
+                charging = charging.copy(
+                    percent = nextPercent,
+                    watts = ((watts * 10).roundToInt() / 10f),
+                    volts = ((volts * 100).roundToInt() / 100f),
+                    tempC = ((temp * 10).roundToInt() / 10f),
+                    minutesToFull = minutes,
+                )
+                publishIfInScene(charging, keys)
                 if (nextPercent == 100 && !fullPulseSent) {
                     fullPulseSent = true
                     coordinator.send(IslandIntent.Pulse(IslandAlert("Fully charged", AlertIcon.Check, 0xFFA9E8C6, 2_800L)))

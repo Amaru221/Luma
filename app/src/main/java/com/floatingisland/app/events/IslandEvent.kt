@@ -63,12 +63,18 @@ data class CallSnapshot(
 data class TailscaleState(
     val installed: Boolean = false,
     val connected: Boolean = false,
+    /** Loading transition while a connect/disconnect action is waiting for Tailscale's confirmation. */
+    val pending: com.floatingisland.core.model.TailscaleTransition? = null,
 )
 
 /** Events emitted by the real sources and consumed by the overlay (and anything else that listens). */
 sealed interface IslandEvent {
     /** Tailscale installed / connected state changed (drives the pinned Tailscale control pill). */
-    data class TailscaleChanged(val installed: Boolean, val connected: Boolean) : IslandEvent
+    data class TailscaleChanged(
+        val installed: Boolean,
+        val connected: Boolean,
+        val pending: com.floatingisland.core.model.TailscaleTransition? = null,
+    ) : IslandEvent
     /** Snapshot = call started/updated; null = ended for [key] ("call" phone, "call:whatsapp" WA). */
     data class CallChanged(val snapshot: CallSnapshot?, val key: String = snapshot?.key ?: "call") : IslandEvent
     data class MediaChanged(val snapshot: MediaSnapshot) : IslandEvent

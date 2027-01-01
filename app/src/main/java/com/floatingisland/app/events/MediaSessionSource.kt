@@ -1,15 +1,22 @@
 package com.floatingisland.app.events
 
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.KeyEvent
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,10 +25,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Polls the active [android.media.session.MediaController] sessions every 500 ms (requires notification
- * listener access via [IslandNotificationListenerService]) and emits throttled [MediaSnapshot]s through
- * `onSnapshot`. Artwork bitmaps are cached in [IslandArtworkStore]; colours are derived with
- * [ArtworkPalette]. Position-only updates are throttled to one per second by [MediaChangeDetector].
+ * Event-driven [android.media.session.MediaController] source (requires notification listener access
+ * via [IslandNotificationListenerService]). Instead of polling active sessions every 500 ms forever,
+ * it registers an active-sessions listener and a per-controller callback for metadata/playback changes.
+ * A 1-second progress ticker runs ONLY while a media session is actually playing, so idle/screen-off
+ * time has no polling wakeups. It emits throttled [MediaSnapshot]s through `onSnapshot`; artwork
+ * bitmaps are cached in [IslandArtworkStore] and colours derived with [ArtworkPalette].
  */
 class MediaSessionSource(
     private val context: Context,
@@ -30,49 +39,132 @@ class MediaSessionSource(
     private val onSnapshot: (MediaSnapshot?) -> Unit,
 ) {
     private val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+    private val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     private val component = ComponentName(context, IslandNotificationListenerService::class.java)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var receiverRegistered = false
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) = scheduleRefresh()
+    }
     private val detector = MediaChangeDetector()
-    private var lastSnapshot: MediaSnapshot? = null
+    @Volatile private var lastSnapshot: MediaSnapshot? = null
     private var lastArtKey: String? = null
     private var lastPaletteKey: String? = null
     private var lastPalette: Pair<Long, Long>? = null
-    private var job: Job? = null
+    private var startJob: Job? = null
+    private var progressJob: Job? = null
+    private var activeSessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
+    private var boundController: MediaController? = null
     @Volatile private var activeController: MediaController? = null
     @Volatile private var shuffle = false
     @Volatile private var repeatMode = 0
 
+    private val controllerCallback = object : MediaController.Callback() {
+        override fun onPlaybackStateChanged(state: PlaybackState?) = scheduleRefresh()
+        override fun onMetadataChanged(metadata: MediaMetadata?) = scheduleRefresh()
+        override fun onSessionDestroyed() = scheduleRefresh()
+    }
+
     fun start() {
-        if (job != null) return
-        job = scope.launch(Dispatchers.Default) {
-            while (isActive) {
-                tick()
-                delay(500L)
-            }
+        if (startJob != null) return
+        // Register once for screen on: the 1 Hz progress ticker stops while the screen is off and is
+        // restarted here as soon as the device wakes, so there are no background wakeups.
+        if (!receiverRegistered) {
+            receiverRegistered = runCatching {
+                val filter = IntentFilter().apply {
+                    addAction(Intent.ACTION_SCREEN_ON)
+                    addAction(Intent.ACTION_USER_PRESENT)
+                }
+                ContextCompat.registerReceiver(context, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+                true
+            }.getOrDefault(false)
+        }
+        startJob = scope.launch(Dispatchers.Default) {
+            // Initial read + bind once. When notification-listener access is granted later,
+            // onListenerConnected -> emitCurrent() registers the sessions listener and refreshes.
+            tick()
+            if (hasAccess()) ensureSessionsListener()
         }
     }
 
     /** Re-emits the current snapshot (used when the overlay starts after the music already played). */
     fun emitCurrent() {
+        ensureSessionsListener()
+        tick()
         lastSnapshot?.let { onSnapshot(it) }
     }
 
     /** Access was lost (listener disconnected) or the source stops: tell consumers music is gone. */
     fun emitGone() {
         lastSnapshot = null
-        activeController = null
+        activeSessionsListener?.let { listener ->
+            runCatching { manager.removeOnActiveSessionsChangedListener(listener) }
+        }
+        activeSessionsListener = null
+        setActiveController(null)
         detector.reset()
+        updateProgressTicker(null)
         onSnapshot(null)
+    }
+
+    @Synchronized
+    private fun ensureSessionsListener(): Boolean {
+        if (activeSessionsListener != null) return true
+        if (!hasAccess()) return false
+        return runCatching {
+            val listener = MediaSessionManager.OnActiveSessionsChangedListener { _ -> scheduleRefresh() }
+            manager.addOnActiveSessionsChangedListener(listener, component, mainHandler)
+            activeSessionsListener = listener
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun scheduleRefresh() {
+        scope.launch(Dispatchers.Default) { tick() }
+    }
+
+    @Synchronized
+    private fun setActiveController(controller: MediaController?) {
+        if (boundController === controller) {
+            activeController = controller
+            return
+        }
+        boundController?.let { old ->
+            runCatching { old.unregisterCallback(controllerCallback) }
+        }
+        boundController = controller
+        activeController = controller
+        if (controller != null) {
+            runCatching { controller.registerCallback(controllerCallback, mainHandler) }
+        }
     }
 
     @Synchronized
     private fun tick() {
         if (!hasAccess()) {
-            activeController = null
+            setActiveController(null)
             publish(null)
             return
         }
         val snapshot = runCatching { readCurrent() }.getOrNull()
         publish(snapshot)
+    }
+
+    /** Progress-only ticker: emits at 1 Hz while something is playing, otherwise stops completely. */
+    private fun updateProgressTicker(snapshot: MediaSnapshot?) {
+        val shouldTick = snapshot?.isPlaying == true && powerManager.isInteractive
+        if (shouldTick) {
+            if (progressJob?.isActive == true) return
+            progressJob = scope.launch(Dispatchers.Default) {
+                while (isActive) {
+                    delay(1_000L)
+                    if (lastSnapshot?.isPlaying == true && powerManager.isInteractive) tick() else break
+                }
+            }
+        } else {
+            progressJob?.cancel()
+            progressJob = null
+        }
     }
 
     // --------------------------------------------------------------------------------------------- real controls
@@ -194,6 +286,7 @@ class MediaSessionSource(
 
     private fun publish(snapshot: MediaSnapshot?) {
         lastSnapshot = snapshot
+        updateProgressTicker(snapshot)
         if (snapshot == null) {
             if (detector.shouldEmit(null)) onSnapshot(null)
         } else if (detector.shouldEmit(snapshot)) {
@@ -204,7 +297,7 @@ class MediaSessionSource(
     private fun readCurrent(): MediaSnapshot? {
         val sessions = manager.getActiveSessions(component)
         if (sessions.isEmpty()) {
-            activeController = null
+            setActiveController(null)
             return null
         }
         // Video sessions (YouTube, Flow…) may be BUFFERING or have no metadata at all while playing, so
@@ -213,16 +306,16 @@ class MediaSessionSource(
             sessions.map { it.playbackState?.state },
             sessions.map { it.metadata != null },
         ) ?: run {
-            activeController = null
+            setActiveController(null)
             return null
         }
         val controller = sessions[index]
-        activeController = controller
+        setActiveController(controller)
 
         val state = controller.playbackState
         val stateCode = state?.state ?: PlaybackState.STATE_NONE
         if (!MediaSessionPolicy.isUsable(stateCode, controller.metadata != null)) {
-            activeController = null
+            setActiveController(null)
             return null
         }
         val metadata = controller.metadata

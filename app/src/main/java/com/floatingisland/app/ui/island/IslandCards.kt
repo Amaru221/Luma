@@ -88,6 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -116,6 +117,7 @@ import com.floatingisland.app.data.messageContactKeyForBrand
 import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.data.PillStyle
+import com.floatingisland.app.ui.rememberThrottledPhase
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AppSearchItem
@@ -135,6 +137,7 @@ import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.RecordingItem
 import com.floatingisland.core.model.TailscaleItem
+import com.floatingisland.core.model.TailscaleTransition
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
 import com.floatingisland.core.model.VolumeItem
@@ -437,24 +440,40 @@ private fun CallActionButton(
 private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
     val glassBgAlpha = LocalCardGlassAlpha.current
     val on = item.connected
+    val pending = item.pending
+    val busy = pending != null
+    // During a loading transition the glyph/colours morph towards the target state while the ring spins.
+    val targetOn = when (pending) {
+        TailscaleTransition.Connecting -> true
+        TailscaleTransition.Disconnecting -> false
+        null -> on
+    }
     val tsSettings = LocalIslandSettings.current
     val tsOption = tsSettings.iconOptionId(IconSlot.Tailscale)
     val tsCustom = tsSettings.iconColorOption(IconSlot.Tailscale).argb?.let { Color(it) }
-    // Accent: the user's icon colour (if any), connected green, or the calm blue of the disconnected state.
+    // Accent: the user's icon colour (if any), the loading transition colour, connected green, or the
+    // calm blue of the disconnected state.
     val accent = when {
+        pending != null -> tsCustom?.let { if (targetOn) it else it.copy(alpha = 0.80f) }
+            ?: tailscaleTransitionColor(pending)
         tsCustom != null -> if (on) tsCustom else tsCustom.copy(alpha = 0.62f)
         on -> Color(0xFF5BE38F)
         else -> Color(0xFF9AD7FF)
     }
     val primaryInteraction = remember { MutableInteractionSource() }
     val openInteraction = remember { MutableInteractionSource() }
-    val ink = if (on) Color.White else Color(0xFF07130C)
+    val ink = if (busy) Color(0xFF07130C) else if (on) Color.White else Color(0xFF07130C)
     val glyphTint = if (tsCustom != null) {
-        if (on) tsCustom else tsCustom.copy(alpha = 0.72f)
-    } else if (on) {
+        if (targetOn) tsCustom else tsCustom.copy(alpha = 0.72f)
+    } else if (targetOn) {
         Color(0xFF07130C)
     } else {
         Color.White.copy(alpha = 0.85f)
+    }
+    val headerRingColor = when {
+        tsCustom != null -> if (targetOn) tsCustom else tsCustom.copy(alpha = 0.80f)
+        targetOn -> Color.White.copy(alpha = 0.92f)
+        else -> tailscaleTransitionColor(TailscaleTransition.Disconnecting)
     }
 
     Box(
@@ -464,14 +483,14 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1712), Color(0xFF070A09)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
                 drawRect(
                     Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = if (on) 0.18f else 0.10f), Color.Transparent),
+                        colors = listOf(accent.copy(alpha = if (targetOn) 0.18f else 0.10f), Color.Transparent),
                         center = Offset(size.width * 0.08f, 0f),
                         radius = size.width * 0.62f,
                     )
                 )
             }
             // Minimal layout (R36): compact 30 dp header + slimmer 36 dp actions; no dead middle gap and no
-            // redundant On/Off chip — the status dot + one-line state already say everything.
+            // redundant On/Off chip - the status dot + one-line state already say everything.
             .padding(start = 14.dp, end = 14.dp, top = 11.dp + LocalCardTopInset.current, bottom = 11.dp)
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -484,11 +503,11 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                             when {
                                 tsCustom != null -> Brush.linearGradient(
                                     listOf(
-                                        tsCustom.copy(alpha = if (on) 0.30f else 0.16f),
-                                        tsCustom.copy(alpha = if (on) 0.14f else 0.08f),
+                                        tsCustom.copy(alpha = if (targetOn) 0.30f else 0.16f),
+                                        tsCustom.copy(alpha = if (targetOn) 0.14f else 0.08f),
                                     )
                                 )
-                                on -> Brush.linearGradient(listOf(Color(0xFF9FF0B8), Color(0xFF3BB273)))
+                                targetOn -> Brush.linearGradient(listOf(Color(0xFF9FF0B8), Color(0xFF3BB273)))
                                 else -> Brush.linearGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.06f)))
                             }
                         ),
@@ -497,18 +516,21 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                     if (tsOption == "padlock_anim") {
                         // Padlock animates shut on connect and springs open on disconnect.
                         AnimatedPadlock(
-                            locked = on,
+                            locked = targetOn,
                             modifier = Modifier.size(17.dp),
-                            lockedTint = if (tsCustom != null) glyphTint else if (on) Color(0xFF07130C) else Color.White.copy(alpha = 0.85f),
+                            lockedTint = if (tsCustom != null) glyphTint else if (targetOn) Color(0xFF07130C) else Color.White.copy(alpha = 0.85f),
                             unlockedTint = if (tsCustom != null) tsCustom.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.85f),
                         )
                     } else {
                         Icon(
-                            imageVector = slotVectorFor(IconSlot.Tailscale, tsOption, off = !on),
+                            imageVector = slotVectorFor(IconSlot.Tailscale, tsOption, off = !targetOn),
                             contentDescription = null,
                             tint = glyphTint,
                             modifier = Modifier.size(16.dp),
                         )
+                    }
+                    if (busy) {
+                        TailscaleLoadingRing(modifier = Modifier.size(30.dp), color = headerRingColor)
                     }
                 }
                 Spacer(Modifier.width(9.dp))
@@ -533,9 +555,10 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = if (on) "VPN conectada" else "VPN desconectada",
+                            text = pending?.let { tailscalePendingLabel(it) }
+                                ?: if (on) "VPN conectada" else "VPN desconectada",
                             style = TextStyle(
-                                color = if (on) accent else Color.White.copy(alpha = 0.58f),
+                                color = if (busy || on) accent else Color.White.copy(alpha = 0.58f),
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium,
                             ),
@@ -553,34 +576,47 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Slim primary action (36 dp): Conectar / Desconectar.
+                // Slim primary action (36 dp): Conectar / Desconectar (or the loading transition label).
                 Row(
                     modifier = Modifier
                         .weight(1f)
                         .height(36.dp)
                         .pressScale(primaryInteraction, pressedScale = 0.96f)
                         .clip(RoundedCornerShape(50))
-                        .background(if (on) Color(0xFFD54B44) else Color(0xFF66E09A))
+                        .background(
+                            when {
+                                busy -> accent
+                                on -> Color(0xFFD54B44)
+                                else -> Color(0xFF66E09A)
+                            }
+                        )
                         .clickable(
                             interactionSource = primaryInteraction,
                             indication = null,
+                            enabled = !busy,
                             role = Role.Button,
                             onClick = callbacks.onTailscaleToggle,
                         ),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = if (on) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = ink,
-                        modifier = Modifier.size(15.dp),
-                    )
+                    if (busy) {
+                        TailscaleLoadingRing(modifier = Modifier.size(15.dp), color = ink)
+                    } else {
+                        Icon(
+                            imageVector = if (on) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = ink,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        text = if (on) "Desconectar" else "Conectar",
+                        text = pending?.let { tailscalePendingLabel(it) }
+                            ?: if (on) "Desconectar" else "Conectar",
                         style = TextStyle(color = ink, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 // Quiet secondary action: "Abrir app" as a low-key chip instead of a second big filled button.
@@ -777,13 +813,8 @@ private fun MusicCard(item: MusicItem, callbacks: IslandCallbacks, modifier: Mod
 @Composable
 private fun ChargingCard(item: ChargingItem, modifier: Modifier = Modifier) {
     val glassBgAlpha = LocalCardGlassAlpha.current
-    val transition = rememberInfiniteTransition(label = "chargingHills")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart),
-        label = "phase",
-    )
+    // Slow decorative hills: 20 fps is visually identical to full refresh and much cheaper.
+    val phaseState = rememberThrottledPhase(durationMs = 14_000, fps = 20)
     val animatedPercent by animateFloatAsState(
         targetValue = item.percent / 100f,
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 180f),
@@ -797,28 +828,49 @@ private fun ChargingCard(item: ChargingItem, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .drawBehind {
+            .drawWithCache {
                 val w = size.width
                 val h = size.height
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1B13), Color(0xFF07120C)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
-                drawRect(
-                    Brush.radialGradient(
-                        colors = listOf(Color(0xFF8CE07F).copy(alpha = 0.30f), Color.Transparent),
-                        center = Offset(w * 0.82f, h * 0.05f),
-                        radius = w * 0.62f,
-                    )
+                // Brushes, colors and the three ridge Paths are allocated once per size (not per frame);
+                // the hills animation only rewrites the cached Paths and throttles at 20 fps.
+                val baseBrush = Brush.verticalGradient(
+                    listOf(Color(0xFF0C1B13), Color(0xFF07120C)).map { it.copy(alpha = it.alpha * glassBgAlpha) },
                 )
-                drawRect(
-                    Brush.radialGradient(
-                        colors = listOf(IslandColors.Amber.copy(alpha = 0.12f), Color.Transparent),
-                        center = Offset(w * 0.05f, h * 0.95f),
-                        radius = w * 0.5f,
-                    )
+                val greenGlow = Brush.radialGradient(
+                    colors = listOf(Color(0xFF8CE07F).copy(alpha = 0.30f), Color.Transparent),
+                    center = Offset(w * 0.82f, h * 0.05f),
+                    radius = w * 0.62f,
                 )
-
+                val amberGlow = Brush.radialGradient(
+                    colors = listOf(IslandColors.Amber.copy(alpha = 0.12f), Color.Transparent),
+                    center = Offset(w * 0.05f, h * 0.95f),
+                    radius = w * 0.5f,
+                )
+                val backBrush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFF2B6A44), Color(0xFF123522)),
+                    startY = h * 0.45f,
+                    endY = h,
+                )
+                val midBrush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFF3F8F57), Color(0xFF153A25)),
+                    startY = h * 0.58f,
+                    endY = h,
+                )
+                val frontBrush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFF56B36A), Color(0xFF1C4A2E)),
+                    startY = h * 0.74f,
+                    endY = h,
+                )
                 val step = 2.dp.toPx()
-                fun hills(baseY: Float, amp: Float, wavelength: Float, shift: Float, second: Float): Path {
-                    val path = Path()
+                val backPath = Path()
+                val midPath = Path()
+                val frontPath = Path()
+                val backAmp = 13.dp.toPx()
+                val midAmp = 11.dp.toPx()
+                val frontAmp = 8.dp.toPx()
+                val speckRadii = FloatArray(5) { (1.5f + (it % 2) * 0.8f).dp.toPx() }
+                fun buildHills(path: Path, baseY: Float, amp: Float, wavelength: Float, shift: Float, second: Float) {
+                    path.reset()
                     var x = -step
                     path.moveTo(x, baseY + sin(shift) * amp)
                     while (x <= w + step) {
@@ -831,47 +883,34 @@ private fun ChargingCard(item: ChargingItem, modifier: Modifier = Modifier) {
                     path.lineTo(w + step, h)
                     path.lineTo(-step, h)
                     path.close()
-                    return path
                 }
+                onDrawBehind {
+                    drawRect(baseBrush)
+                    drawRect(greenGlow)
+                    drawRect(amberGlow)
 
-                val shift = (phase * 2f * PI.toFloat())
-                // Back ridge
-                drawPath(
-                    path = hills(h * 0.60f, 13.dp.toPx(), w * 0.42f, shift, 0.32f),
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF2B6A44), Color(0xFF123522)),
-                        startY = h * 0.45f,
-                        endY = h,
-                    ),
-                )
-                // Mid ridge
-                drawPath(
-                    path = hills(h * 0.72f, 11.dp.toPx(), w * 0.34f, shift * 1.25f + 1.1f, 0.28f),
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF3F8F57), Color(0xFF153A25)),
-                        startY = h * 0.58f,
-                        endY = h,
-                    ),
-                )
-                // Front ridge
-                drawPath(
-                    path = hills(h * 0.86f, 8.dp.toPx(), w * 0.28f, shift * 1.6f + 2.4f, 0.22f),
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF56B36A), Color(0xFF1C4A2E)),
-                        startY = h * 0.74f,
-                        endY = h,
-                    ),
-                )
-                // tiny floating light specks
-                repeat(5) { i ->
-                    val t = (phase + i * 0.23f) % 1f
-                    val cx = w * (0.12f + i * 0.19f)
-                    val cy = h * (0.55f - t * 0.35f)
-                    drawCircle(
-                        color = Color(0xFFD9FFC4).copy(alpha = (1f - t) * 0.35f),
-                        radius = (1.5f + (i % 2) * 0.8f).dp.toPx(),
-                        center = Offset(cx, cy),
-                    )
+                    val phase = phaseState.value
+                    val shift = (phase * 2f * PI.toFloat())
+                    // Back ridge
+                    buildHills(backPath, h * 0.60f, backAmp, w * 0.42f, shift, 0.32f)
+                    drawPath(path = backPath, brush = backBrush)
+                    // Mid ridge
+                    buildHills(midPath, h * 0.72f, midAmp, w * 0.34f, shift * 1.25f + 1.1f, 0.28f)
+                    drawPath(path = midPath, brush = midBrush)
+                    // Front ridge
+                    buildHills(frontPath, h * 0.86f, frontAmp, w * 0.28f, shift * 1.6f + 2.4f, 0.22f)
+                    drawPath(path = frontPath, brush = frontBrush)
+                    // tiny floating light specks
+                    repeat(5) { i ->
+                        val t = (phase + i * 0.23f) % 1f
+                        val cx = w * (0.12f + i * 0.19f)
+                        val cy = h * (0.55f - t * 0.35f)
+                        drawCircle(
+                            color = Color(0xFFD9FFC4).copy(alpha = (1f - t) * 0.35f),
+                            radius = speckRadii[i],
+                            center = Offset(cx, cy),
+                        )
+                    }
                 }
             }
             .padding(start = 18.dp, end = 18.dp, top = 15.dp + LocalCardTopInset.current, bottom = 15.dp)
@@ -1318,13 +1357,7 @@ private fun NotificationPillButton(
 private fun RecordingCard(item: RecordingItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
     val glassBgAlpha = LocalCardGlassAlpha.current
     val paused = item.isPaused
-    val transition = rememberInfiniteTransition(label = "recPulse")
-    val pulse by transition.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(680), RepeatMode.Reverse),
-        label = "pulse",
-    )
+    val pulsePhase = rememberThrottledPhase(durationMs = 1_360, fps = 30)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -1350,6 +1383,7 @@ private fun RecordingCard(item: RecordingItem, callbacks: IslandCallbacks, modif
                         modifier = Modifier
                             .size(9.dp)
                             .graphicsLayer {
+                                val pulse = 0.55f + 0.45f * (1f - kotlin.math.abs(pulsePhase.value * 2f - 1f))
                                 alpha = if (paused) 0.35f else pulse
                                 val s = if (paused) 0.82f else 0.86f + pulse * 0.14f
                                 scaleX = s
@@ -1422,13 +1456,7 @@ private fun LiveWaveform(
     colors: List<Color> = listOf(Color(0xFFFF4D5E), Color(0xFFFFB16B)),
 ) {
     val phaseState = if (active) {
-        val transition = rememberInfiniteTransition(label = "liveWave")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart),
-            label = "phase",
-        )
+        rememberThrottledPhase(durationMs = 1_200, fps = 30)
     } else {
         remember { androidx.compose.runtime.mutableFloatStateOf(0.42f) }
     }

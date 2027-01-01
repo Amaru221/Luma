@@ -96,12 +96,20 @@ private fun stackSummary(item: IslandItem): StackSummary = when (item) {
         item.alert.title.ifBlank { "Estado" },
         "Aviso",
     )
-    is TailscaleItem -> StackSummary(
-        if (item.connected) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-        if (item.connected) Color(0xFF5BE38F) else Color(0xFF9AA0A6),
-        "Tailscale",
-        if (item.connected) "Connected · VPN active" else "Disconnected · tap to connect",
-    )
+    is TailscaleItem -> {
+        val pending = item.pending
+        StackSummary(
+            if (item.effectiveConnected) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+            when {
+                pending != null -> tailscaleTransitionColor(pending)
+                item.connected -> Color(0xFF5BE38F)
+                else -> Color(0xFF9AA0A6)
+            },
+            "Tailscale",
+            pending?.let { tailscalePendingLabel(it) }
+                ?: if (item.connected) "Connected · VPN active" else "Disconnected · tap to connect",
+        )
+    }
     is CallItem -> {
         val voip = item.origin != CallOrigin.Phone
         val label = item.origin.label

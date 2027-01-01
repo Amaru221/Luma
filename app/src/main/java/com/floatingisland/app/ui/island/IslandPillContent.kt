@@ -97,6 +97,7 @@ import com.floatingisland.app.data.tickSlotFor
 import com.floatingisland.app.data.tickStyleFor
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandPalette
+import com.floatingisland.app.ui.rememberThrottledPhase
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AlertIcon
 import com.floatingisland.core.model.AppSearchItem
@@ -117,6 +118,7 @@ import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.RecordingItem
 import com.floatingisland.core.model.TailscaleItem
+import com.floatingisland.core.model.TailscaleTransition
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
 import com.floatingisland.core.model.VolumeItem
@@ -389,13 +391,21 @@ private fun CallPill(item: CallItem, modifier: Modifier) {
 @Composable
 private fun TailscalePill(item: TailscaleItem, modifier: Modifier) {
     val custom = leftSlotColorOverride(IconSlot.Tailscale)
-    val tint = custom?.let { if (item.connected) it else it.copy(alpha = 0.62f) }
-        ?: if (item.connected) Color(0xFF5BE38F) else Color.White.copy(alpha = 0.62f)
+    val pending = item.pending
+    val tint = when {
+        pending != null -> custom?.let {
+            if (pending == TailscaleTransition.Connecting) it else it.copy(alpha = 0.82f)
+        } ?: tailscaleTransitionColor(pending)
+        custom != null -> if (item.connected) custom else custom.copy(alpha = 0.62f)
+        item.connected -> Color(0xFF5BE38F)
+        else -> Color.White.copy(alpha = 0.62f)
+    }
     val right = LocalPillRightStyle.current
     val rightColor = right?.color?.takeIf { it != IconColorOption.Auto }?.argb?.let { Color(it) }
     PillRow(modifier, horizontalPadding = 9.dp) {
         TailscaleSlotIcon(
             connected = item.connected,
+            pending = pending,
             bareSize = 17.dp,
             bubbleSize = 22.dp,
             iconSize = 13.dp,
@@ -403,7 +413,8 @@ private fun TailscalePill(item: TailscaleItem, modifier: Modifier) {
         )
         Spacer(Modifier.width(5.dp))
         Text(
-            text = if (item.connected) "Tailscale On" else "Tailscale Off",
+            text = pending?.let { tailscalePendingLabel(it) }
+                ?: if (item.connected) "Tailscale On" else "Tailscale Off",
             modifier = Modifier
                 .then(if (right != null) Modifier.pillVariant(right.variant) else Modifier)
                 .then(
@@ -413,6 +424,7 @@ private fun TailscalePill(item: TailscaleItem, modifier: Modifier) {
                 ),
             style = TextStyle(color = rightColor ?: tint, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -578,13 +590,7 @@ private fun NotificationPill(item: NotificationItem, modifier: Modifier) {
 
 @Composable
 private fun RecordingPill(item: RecordingItem, modifier: Modifier) {
-    val transition = rememberInfiniteTransition(label = "recDot")
-    val pulse by transition.animateFloat(
-        initialValue = 0.62f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(620), RepeatMode.Reverse),
-        label = "pulse",
-    )
+    val pulsePhase = rememberThrottledPhase(durationMs = 1_240, fps = 30)
     val settings = LocalIslandSettings.current
     val slotOption = settings.iconOptionId(IconSlot.Recording)
     val recColor = settings.iconColorOption(IconSlot.Recording).argb?.let { Color(it) } ?: IslandColors.Red
@@ -599,6 +605,7 @@ private fun RecordingPill(item: RecordingItem, modifier: Modifier) {
                     modifier = Modifier
                         .size(8.dp)
                         .graphicsLayer {
+                            val pulse = 0.62f + 0.38f * (1f - kotlin.math.abs(pulsePhase.value * 2f - 1f))
                             alpha = if (item.isPaused) 0.35f else pulse
                             val s = if (item.isPaused) 0.8f else 0.88f + pulse * 0.12f
                             scaleX = s

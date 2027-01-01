@@ -13,6 +13,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import com.floatingisland.app.FloatingIslandApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -36,6 +37,7 @@ class IslandAccessibilityService : AccessibilityService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: IslandOverlaySession? = null
+    private var overlayToggleJob: Job? = null
     private var lastSystemUi: SystemUiState? = null
     private var lastWindowsDump: String? = null
     private var sawSystemWindow = false
@@ -65,18 +67,28 @@ class IslandAccessibilityService : AccessibilityService() {
             (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
         }.getOrDefault(false)
         current.start()
-        scope.launch {
+        overlayToggleJob?.cancel()
+        overlayToggleJob = scope.launch {
             OverlayState.accessibilityOverlayEnabled.collect { current.refreshVisibility() }
         }
         // Initial reading once the service is bound (the interactive windows list is populated right
         // after connection; a short delay gives the system time to publish it).
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ updateSystemUi() }, 350L)
+        mainHandler.removeCallbacks(pendingSystemUi)
+        mainHandler.postDelayed(pendingSystemUi, 350L)
     }
+
+    // Window-change events arrive in bursts (our own overlay windows, animations, IME). Debounce them
+    // so windows are inspected once per burst instead of on every single accessibility event.
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val pendingSystemUi = Runnable { updateSystemUi() }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         when (event?.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> updateSystemUi()
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
+                mainHandler.removeCallbacks(pendingSystemUi)
+                mainHandler.postDelayed(pendingSystemUi, 120L)
+            }
             else -> Unit
         }
     }
@@ -101,6 +113,9 @@ class IslandAccessibilityService : AccessibilityService() {
     }
 
     private fun teardown() {
+        mainHandler.removeCallbacks(pendingSystemUi)
+        overlayToggleJob?.cancel()
+        overlayToggleJob = null
         session?.stop()
         session = null
         OverlayState.setAccessibilityRunning(false)

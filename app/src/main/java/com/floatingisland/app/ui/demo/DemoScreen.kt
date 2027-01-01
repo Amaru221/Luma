@@ -89,6 +89,9 @@ fun DemoScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     val settings by graph.settings.collectAsState()
     var showSettings by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    var resumed by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
     val overlayRunning by OverlayState.running.collectAsState()
     val accessibilityRunning by OverlayState.accessibilityRunning.collectAsState()
     val accessibilityOverlayEnabled by OverlayState.accessibilityOverlayEnabled.collectAsState()
@@ -99,18 +102,24 @@ fun DemoScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     var awaitingOverlayPermission by remember { mutableStateOf(false) }
     var awaitingAccessibilityEnable by remember { mutableStateOf(false) }
 
-    // When the user comes back from a settings screen, start the overlay automatically.
+    // When the user comes back from a settings screen, start the overlay automatically. Also pauses
+    // the demo ticker and the animated wallpaper while the activity is not resumed.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                if (awaitingOverlayPermission) {
-                    awaitingOverlayPermission = false
-                    if (Settings.canDrawOverlays(context)) OverlayState.start(context)
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    resumed = true
+                    if (awaitingOverlayPermission) {
+                        awaitingOverlayPermission = false
+                        if (Settings.canDrawOverlays(context)) OverlayState.start(context)
+                    }
+                    if (awaitingAccessibilityEnable) {
+                        awaitingAccessibilityEnable = false
+                        if (OverlayState.isAccessibilityEnabled(context)) OverlayState.start(context)
+                    }
                 }
-                if (awaitingAccessibilityEnable) {
-                    awaitingAccessibilityEnable = false
-                    if (OverlayState.isAccessibilityEnabled(context)) OverlayState.start(context)
-                }
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> resumed = false
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -123,8 +132,10 @@ fun DemoScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
         deck.coordinator.send(IslandIntent.Focus(deck.music))
     }
 
-    // Simulated live data (music position, recording clock, timer, charging stats).
-    LaunchedEffect(Unit) {
+    // Simulated live data (music position, recording clock, timer, charging stats). Paused while the
+    // activity is not resumed so it never wakes the process in the background.
+    LaunchedEffect(resumed) {
+        if (!resumed) return@LaunchedEffect
         while (isActive) {
             delay(1_000)
             deck.onTick()
@@ -237,7 +248,7 @@ fun DemoScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     val hudBottomPadding = with(density) { dockHeightPx.toDp() } + 24.dp + 10.dp
 
     Box(modifier.fillMaxSize().background(Color(0xFF0A0912))) {
-        ApricotDuskWallpaper(Modifier.matchParentSize())
+        ApricotDuskWallpaper(Modifier.matchParentSize(), animated = resumed)
 
         MockStatusBar(
             modifier = Modifier
