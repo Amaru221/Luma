@@ -1095,6 +1095,18 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 85 - Release 1.8.1 (cerrado)
+
+- **Versión:** bump a `versionName 1.8.1` / `versionCode 19` en `app/build.gradle.kts`; build `:island-core:test :app:testDebugUnitTest :app:assembleRelease` OK (289 tests, 108 goldens).
+- **Contenido:** merge `025055d` de `feature/tailscale-loading-transition` en `main` con la optimización de rendimiento/batería (ronda 83) y la transición de carga de Tailscale (ronda 84).
+- **Artefactos:** `releases/luma-1.8.1.apk` (1 923 459 B; SHA-256 `17bae34d961880865e521c6513d0953d352a7c324d2ec8fd737079b12320421b`), `releases/luma-1.8.1-mapping.txt.gz` (2 756 101 B; SHA-256 `baaf637a4b114452b30c6bf0b991bdd018accf67b2e77e3709f1e8cf48d857e0`), `releases/SHA256SUMS.txt` y `releases/RELEASE_NOTES.md` en inglés solo de 1.8.1.
+- **Validación:** `apksigner` v2 OK (certificado SHA-256 `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`), `zipalign` OK; instalado y arrancado en emulador API 34 (`versionName=1.8.1`, `versionCode=19`, onboarding "Welcome to Luma" visible).
+- **Documentación:** `README.md`, `README.es.md`, `README.fr.md` y `README.pt.md` actualizados a 1.8.1; `RELEASE_NOTES.md` describe rendimiento/batería + transición Tailscale, instalación, hashes y reproducción.
+- **Publicación:** commit de release en `main`, tag `v1.8.1` y GitHub Release con APK + mapping.
+- **Pendiente:** validación final de FPS/batería y Tailscale real en Nothing A065.
+
+---
+
 ---
 
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
@@ -1441,6 +1453,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 82 | R82 | Pedido: "Adelante con la generación de la release" tras merge a main | Bump `versionCode 18` / `versionName 1.8.0`; `assembleRelease` firmada R8; `releases/luma-1.8.0.apk`, `luma-1.8.0-mapping.txt.gz`, `SHA256SUMS.txt` y `RELEASE_NOTES.md` en inglés solo 1.8.0; READMEs ES/EN/FR/PT actualizados a 1.8.0 | APK 1 923 387 B SHA-256 `0ade522b…f90698`; mapping 2 748 840 B SHA-256 `a8ac7914…d5e39`; `apksigner` v2 OK; 279 tests / 102 goldens OK; sin publicación GitHub (pendiente si se pide) | **Hecho** |
 | 83 | R83 | Pedido: implementar la etapa de optimización, rendimiento/FPS y batería de `work_state_optimization.md` | Refresco decorativo limitado (`rememberThrottledPhase`), wallpaper por capas y pausado por lifecycle, ticker Demo atado a resume y Updates solo en escena, `ChargingCard`/`ChargingRing` con `drawWithCache` y paths cacheados; `sessionScope` cancelado en `stop()`, debounce de accesibilidad, `MediaSessionSource` event-driven con ticker solo reproduciendo+pantalla encendida, reloj Idle al minuto, Tailscale 15 s, Open-Meteo condicionado; `DemoPerformanceBenchmark`, `perf_suite.py` actualizado, `battery_suite.py`, Baseline Profile 276 reglas | 279 unitarios OK (86 core + 193 app); 102 goldens OK; debug/release/benchmark builds OK; release 1 923 387 B SHA-256 `b07b4ecc6d2e9ca82a1133ab9dd81c23735ea30334a77dc071bb0887d5f4e4fd` local verificado en emulador; `battery_emulator_after` con 0 s CPU en `screen_off_idle`/`charging`; `perf_emulator_after` guardado; falta campaña en Nothing A065 y decisión 120 Hz | **Parcial** (falta dispositivo físico) |
 | 84 | R84 | Pedido: agregar transición de carga en el widget Tailscale mientras se conecta o desconecta (rama `feature/tailscale-loading-transition` desde optimización) | `TailscaleTransition`/`TailscaleItem.pending` + prioridad `effectiveConnected`; `TailscaleTransitionPolicy` y `AppGraph` con pending + timeout 15 s; overlay in-place; `TailscaleLoadingRing` 30 fps, tarjeta/píldoras/hueco/pila con textos ES/EN/FR/PT; 6 goldens nuevos | 289 unitarios OK (90 core + 199 app); 108 goldens OK en emulador API 34; debug 19 330 678 B; release local R8 1 923 459 B SHA-256 `b9004801.a7e0f`; falta prueba con Tailscale real en Nothing A065 | **Hecho en emulador** (pendiente dispositivo físico) |
+| 85 | R85 | Pedido: generar nueva release publicada como 1.8.1 | Bump `versionCode 19` / `versionName 1.8.1`; `assembleRelease` firmada R8; `releases/luma-1.8.1.apk`, `luma-1.8.1-mapping.txt.gz`, `SHA256SUMS.txt` y `RELEASE_NOTES.md` en inglés solo 1.8.1; READMEs ES/EN/FR/PT actualizados a 1.8.1 (optimización + transición Tailscale, 289 tests, 108 goldens, 278 reglas de perfil) | APK 1 923 459 B SHA-256 `17bae34d.20421b`; mapping 2 756 101 B SHA-256 `baaf637a.857e0`; `apksigner` v2 y `zipalign` OK; 289 tests / 108 goldens OK; instalado y arrancado en emulador (versionName 1.8.1, versionCode 19); tag `v1.8.1` y GitHub Release publicados | **Hecho** |
 
 ---
 

@@ -9,8 +9,8 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="279 testes unitários" src="https://img.shields.io/badge/tests-279%20passando-2EA043?style=flat-square">
-    <img alt="102 goldens" src="https://img.shields.io/badge/goldens-102-2EA043?style=flat-square">
+    <img alt="289 testes unitários" src="https://img.shields.io/badge/tests-289%20passando-2EA043?style=flat-square">
+    <img alt="108 goldens" src="https://img.shields.io/badge/goldens-108-2EA043?style=flat-square">
     <img alt="APK release 1,9 MB" src="https://img.shields.io/badge/APK%20release-1%2C9%20MB-7C5CFF?style=flat-square">
     <img alt="Consumo ≈ 0,10 %/h" src="https://img.shields.io/badge/consumo-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
   </p>
@@ -32,21 +32,21 @@ Feito em **Kotlin + Jetpack Compose**, com um núcleo puro (sem Android) para a 
 
 ---
 
-## 📥 Baixar · Release 1.8.0
+## 📥 Baixar · Release 1.8.1
 
 | Arquivo | O que é |
 |---|---|
-| **[`releases/luma-1.8.0.apk`](releases/luma-1.8.0.apk)** | APK release **assinado** (R8 + shrinkResources, 1 923 387 B ~ 1,92 MB), pronto para Android 8.0+. Inclui **onboarding guiado de permissões**, **regras de notificação** (Não perturbe, cooldown por app, TTL e limpeza ao voltar), **recuperação após morte do processo**, **ordem livre de pílulas com widgets Idle simultâneos** e **notificações sociais** para X, Instagram, Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky e Mastodon. |
+| **[`releases/luma-1.8.1.apk`](releases/luma-1.8.1.apk)** | APK release **assinado** (R8 + shrinkResources, 1 923 459 B ~ 1,92 MB), pronto para Android 8.0+. Inclui todos os recursos da 1.8.0 (onboarding guiado de permissões, regras de notificação, recuperação após morte do processo, ordem livre de pílulas com widgets Idle simultâneos e notificações sociais para 10 redes) mais **otimizações de desempenho e bateria** (atualização reduzida em animações decorativas, wallpaper em camadas, desenho de cartões em cache e fontes de mídia/segundo plano orientadas a eventos) e a **transição de carregamento do Tailscale** ao conectar ou desconectar. |
 | [`releases/RELEASE_NOTES.md`](releases/RELEASE_NOTES.md) | Notas da versão em inglês apenas desta versão (novidades, instalação, permissões, assinatura e como reproduzir). É também o corpo da release no GitHub. |
-| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 do APK e do mapping R8 comprimido (`luma-1.8.0-mapping.txt.gz`). |
+| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 do APK e do mapping R8 comprimido (`luma-1.8.1-mapping.txt.gz`). |
 | [`signing/`](signing/README.md) | Chave de distribuição autoassinada (`luma-release.jks` + `keystore.properties`) para gerar a release com a mesma assinatura. |
 
-SHA-256 do APK: `0ade522bdf57e6c1c369dbf5dfd11a9bec840232f4951c6a504b6274d5f90698`.
+SHA-256 do APK: `17bae34d961880865e521c6513d0953d352a7c324d2ec8fd737079b12320421b`.
 
 **Atualizações in-app:** em Início → **Sobre a versão**, o Luma verifica a última release publicada em [GitHub Releases](https://github.com/Amaru221/Luma/releases) e baixa e instala com um toque (com a permissão «Instalar apps desconhecidos»). Para publicar uma nova versão: aumente `versionCode`/`versionName`, compile `.\gradlew.bat :app:assembleRelease`, copie o APK para `releases/luma-X.Y.Z.apk` e crie a release do GitHub com a tag `vX.Y.Z` e esse APK (`gh release create vX.Y.Z releases/luma-X.Y.Z.apk --notes-file releases/RELEASE_NOTES.md`). Substitua `RELEASE_NOTES.md` pelas **notas em inglês apenas dessa versão** — não copie versões anteriores. Impressão digital do certificado de assinatura (SHA-256): `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`.
 
 ```powershell
-adb install -r releases\luma-1.8.0.apk
+adb install -r releases\luma-1.8.1.apk
 ```
 
 > **Vindo de um APK debug?** A release é assinada com a chave do Luma, não com a chave debug: o Android não atualiza por cima de outra assinatura (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Desinstale primeiro a versão anterior (os ajustes são perdidos) e instale este APK; as próximas releases com a mesma chave serão instaladas por cima.
@@ -55,7 +55,7 @@ adb install -r releases\luma-1.8.0.apk
 
 O Luma é distribuído **fora do Google Play**, assinado com sua própria chave de distribuição (SHA-256 acima) e usa permissões sensíveis (acessibilidade, sobreposição e acesso a notificações). Por isso o Android e o Play Protect podem mostrar um aviso ou bloquear a instalação. **O app está limpo**: sem rastreadores, sem anúncios e sem conexões ocultas; todo o código está neste repositório e o APK corresponde ao SHA-256 publicado.
 
-- **O Play Protect diz que o app é perigoso ou bloqueia a instalação:** abra **Play Store → perfil → Play Protect → engrenagem**, desative temporariamente **Analisar apps com o Play Protect**, instale `luma-1.8.0.apk` **de Arquivos ou do navegador** (o atualizador interno nem sempre mostra o atalho «Instalar mesmo assim») e reative o Play Protect depois. Se aparecer **Mais detalhes → Instalar mesmo assim**, use essa opção.
+- **O Play Protect diz que o app é perigoso ou bloqueia a instalação:** abra **Play Store → perfil → Play Protect → engrenagem**, desative temporariamente **Analisar apps com o Play Protect**, instale `luma-1.8.1.apk` **de Arquivos ou do navegador** (o atualizador interno nem sempre mostra o atalho «Instalar mesmo assim») e reative o Play Protect depois. Se aparecer **Mais detalhes → Instalar mesmo assim**, use essa opção.
 - **«Acesso negado» ao ativar Acessibilidade (ajustes restritos do Android 13+):** abra **Ajustes → Apps → Ver todos os apps → Luma → ⋮ → Permitir ajustes restritos** e confirme com PIN/biometria; depois ative **Acessibilidade → Apps baixados → Luma**. Se o menu não aparecer, tente ativar Acessibilidade uma vez para surgir a negação e repita.
 - **Verifique você mesmo:** compare o SHA-256 do APK com `releases/SHA256SUMS.txt` ou deixe seu **agente de IA de confiança** revisar o repositório e o APK antes de instalar. Conferir é sempre uma boa ideia, sem problema nenhum.
 
@@ -235,7 +235,7 @@ flowchart TB
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# Testes JVM (86 do núcleo + 193 do app = 279)
+# Testes JVM (90 do núcleo + 199 do app = 289)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # APK debug
@@ -256,7 +256,7 @@ No Windows use `.\gradlew.bat` com os mesmos argumentos. Instalar e abrir:
 
 ```powershell
 # release empacotada (assinada) ou APK debug recém-compilado
-adb install -r releases\luma-1.8.0.apk
+adb install -r releases\luma-1.8.1.apk
 # adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
@@ -278,7 +278,7 @@ A aba **Live** permite publicar notificações de teste (resposta inline, WhatsA
 ### Testes, goldens e desempenho
 
 ```powershell
-# Verificar os 102 goldens em emulador/dispositivo
+# Verificar os 108 goldens em emulador/dispositivo
 $env:ANDROID_SERIAL = "emulator-5554"
 .\gradlew.bat :app:connectedDebugAndroidTest
 
@@ -301,15 +301,15 @@ python tools\perf_suite.py
 
 | Métrica | Resultado | Onde |
 |---|---|---|
-| Testes unitários | **279 passando** (86 `island-core` + 193 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
-| Golden screenshots | **102** capturas de referência Compose | `app/src/androidTest/assets/goldens/` |
+| Testes unitários | **289 passando** (90 `island-core` + 199 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Golden screenshots | **108** capturas de referência Compose | `app/src/androidTest/assets/goldens/` |
 | Inicialização a frio · Nothing A065 (Android 16) | **273,7 ms** com Baseline Profile vs 311,2 ms sem (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animação com toques reais · Nothing A065 | 1 153 quadros, **0,35 % janky**, 0 vsync perdidos, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Inicialização e quadros · emulador API 34 (sem GPU) | 1 354 ms de inicialização; linha de base comparável entre rodadas | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
 | Consumo · Nothing A065 | **≈ 0,10 %/h** em média (≈ 2,4 %/dia): 0,15 %/h com tela ligada, 0,04 %/h em repouso; só CPU | `workflow_state.md` (R30) |
-| Tamanho do APK | debug **~18–21 MB** · release R8 assinado **1,92 MB** (`releases/luma-1.8.0.apk`) · benchmark **1,63 MB** | `releases/` · `app/build/outputs/apk/` |
+| Tamanho do APK | debug **~18–21 MB** · release R8 assinado **1,92 MB** (`releases/luma-1.8.1.apk`) · benchmark **1,63 MB** | `releases/` · `app/build/outputs/apk/` |
 
-O **Baseline Profile** (93 regras de classe) fica empacotado em `assets/dexopt/baseline.prof` com `profileinstaller`. O módulo `:benchmark` usa Macrobenchmark oficial (`StartupTimingMetric` e `FrameTimingMetric`). Leitura honesta do desempenho: com toques reais o app mantém 90 Hz quase sem jank; o cenário com UiAutomator + Perfetto relata overrun positivo e não sustenta 120 fps (o custo contínuo se concentra no wallpaper animado em tela cheia e na waveform do Laboratório, anotado como N18).
+O **Baseline Profile** (278 regras de classe) fica empacotado em `assets/dexopt/baseline.prof` com `profileinstaller`. O módulo `:benchmark` usa Macrobenchmark oficial (`StartupTimingMetric` e `FrameTimingMetric`). O Luma 1.8.1 limita animações decorativas lentas a 20-30 fps, separa o wallpaper da Demo em camadas estáticas e móveis, pausa a Demo fora do primeiro plano e substitui os sondeos em segundo plano por fontes orientadas a eventos; o morphing e os gestos interativos mantêm atualização completa. A validação final de FPS/bateria em hardware físico ainda está pendente (N18) e 120 Hz não é forçado.
 
 ---
 
@@ -367,7 +367,7 @@ Luma/
 3. **Internacionalização:** localização do app ES / EN / FR / PT entregue na 1.7.0 (idioma do sistema automático, inglês como reserva); manter as novas strings sincronizadas nos quatro idiomas.
 4. **Melhorias da auditoria UX:** swipe/hora com Tailscale, Idle honesto sem clima demo, prioridades e HUD de volume coerentes, polimento de Início/Ajustes.
 5. **N6 - Onboarding guiado de permissões (feito):** boas-vindas em 2 etapas com Pular, checklist ao vivo de sobreposição de acessibilidade, acesso às notificações e permissão de notificações, reutilizada em Início e Live.
-6. **N18 — Demo a 60/90/120 fps:** otimizar o custo contínuo do wallpaper e da waveform.
+6. **N18 - Demo/overlay a 60/90/120 fps:** validar em hardware físico as otimizações de desempenho/bateria da 1.8.1 e decidir sobre 120 Hz.
 7. **N19 — Baseline Profile method-level:** executar `BaselineProfileRule` em um ambiente que permita.
 
 ---

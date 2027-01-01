@@ -1,67 +1,47 @@
-# Luma 1.8.0 - Release notes
+# Luma 1.8.1 - Release notes
 
-**Date:** 1 January 2027 · **Package:** `com.floatingisland.app` · **versionCode:** 18 · **versionName:** 1.8.0
-**File:** [`luma-1.8.0.apk`](luma-1.8.0.apk) (1,923,387 bytes · ~1.92 MB) · **Signature:** Luma distribution key (self-signed, RSA 4096)
-**Requirements:** Android 8.0+ (API 26) · **targetSdk:** 35 (Android 15)
+**Date:** 1 January 2027 - **Package:** `com.floatingisland.app` - **versionCode:** 19 - **versionName:** 1.8.1
+**File:** [`luma-1.8.1.apk`](luma-1.8.1.apk) (1,923,459 bytes - ~1.92 MB) - **Signature:** Luma distribution key (self-signed, RSA 4096)
+**Requirements:** Android 8.0+ (API 26) - **targetSdk:** 35 (Android 15)
 
-Luma **1.8.0** is a major features and integrations update: guided permission onboarding, notification rules (Do Not Disturb, per-app cooldown, configurable TTL and foreground cleanup), recovery after process death or service reconnect, free pill ordering with simultaneous Idle widgets, and social notifications for ten networks (X, Instagram, Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky and the official Mastodon client).
+Luma **1.8.1** is a performance, battery and polish update on top of 1.8.0: decorative animations now refresh at a reduced rate, the Demo wallpaper and cards do far less work per frame, background polling was replaced by event-driven sources, and the Tailscale widget shows a loading transition while it connects or disconnects. All 1.8.0 features and existing settings/data are preserved.
 
 ---
 
-## What's new in 1.8.0
+## What's new in 1.8.1
 
-### Guided permission onboarding
-- First launch now opens a **two-step welcome**: a short explanation of what Luma needs and a live **permission checklist** (accessibility overlay → notification access → notifications).
-- Each step shows its real status and a direct **Activate / Enable / Allow** button; completing all three unlocks **Activate floating island over apps** (or **Later**).
-- **Skip** or back marks onboarding as done and never shows it again. Home adds **Review permissions · x of y**, and Live replaces the old single row with a full **Luma permissions** section (progress, live rows, direct buttons and an overlay CTA when everything is ready).
-- Existing installs that update from an older version are treated as already onboarded.
+### Performance and smoother frames
+- **Reduced refresh only for slow decorative animations:** the Demo wallpaper blobs (30 fps), charging hills (20 fps), charging ring shimmer, recording pulses, waveform, wave slider, equalizer, search cursor, lock shimmer and pill pulse/shimmer now update at 20-30 fps instead of every display frame. Morphing, expansion, gestures and entrance effects keep full refresh.
+- **Demo wallpaper split into layers:** the base gradient, film grain and vignette are static layers that are no longer redrawn every frame; only the drifting glows/orbits follow the animation phase. The wallpaper and the Demo simulated ticker pause when the app is not in the foreground.
+- **Less per-frame work in cards:** `ChargingCard` caches its paths, brushes, colours and radii; `ChargingRing` caches its contour geometry and reuses segment/highlight paths. The Demo ticker no longer sends payload updates for off-scene items.
+- **Event-driven media and background cleanup:**
+  - The media session source no longer polls every 500 ms: it listens for active-session and playback/metadata callbacks, with a 1-second progress ticker only while media is playing and the screen is interactive.
+  - The Idle clock updates on the minute boundary and is skipped while the island is hidden or the screen is locked.
+  - Tailscale's periodic safety refresh is relaxed from 2.5 s to 15 s (network callbacks remain the primary path).
+  - Open-Meteo only refreshes while the weather feature is enabled, at a relaxed 60-minute cadence (10 minutes after an error).
+  - Each overlay session cancels its own coroutine scope on stop (no leaked collectors on reconnect); accessibility window events are debounced; repeated diagnostic logs were reduced.
+- **Baseline Profile refreshed** to 278 class rules covering all current features.
 
-### Notification rules: DND, cooldown, TTL and cleanup
-- New Home group **Notification rules**:
-  - **Respect Do Not Disturb** (on by default): hides notification pills while the system DND filter (Priority / None / Alarms) is active. Calls and charging keep working.
-  - **Per-app cooldown** (0 / 15 / 30 / 60 s): suppresses repeated announcements from the same app inside the window while still refreshing an already visible pill.
-  - **Notification visible time** (TTL: 3 / 5 / 6.5 / 10 s): how long a notification pill stays before returning to the previous pill or the resting Idle.
-- **Foreground cleanup:** returning to Luma drops any leftover notification pill/queue and cancels its timers, so stale notifications never pop up when leaving the app.
-- Live shows the current **Do Not Disturb** state and the active rule.
+### Tailscale loading transition
+- When you tap **Connect** or **Disconnect** in the Tailscale card, the widget now plays a **loading transition** until the VPN confirms the new state:
+  - a rotating loading ring around the padlock/icon, the status line and primary button switch to **Connecting… / Disconnecting…**, and the action is disabled while the transition is in progress (repeated taps are ignored).
+  - the compact pill shows the ring and label and widens slightly to fit; the camera-hole pill shows the ring on the icon and right wing; stack summaries and Live reflect the transition too.
+  - while connecting, Tailscale keeps its connected priority and never yields to the Idle pill mid-transition.
+  - the transition resolves as soon as the real VPN state changes; a 15-second timeout reverts to the real state if Tailscale does not answer.
+- New strings are localized in **ES / EN / FR / PT**.
 
-### Recovery after process death or service reconnect
-- Luma persists a small snapshot with the **active pill and queue order** (keys only, no notification bodies or message payloads) with a 24-hour freshness cap.
-- After **process death** or an **accessibility service reconnect**, the sources resync first and then a pure `Restore` action brings back the previous selection and queue order, keeping newly arrived items and ignoring missing keys without duplicates.
-- Explicitly stopping the overlay clears the snapshot for a clean next start.
-
-### Free pill order and simultaneous Idle widgets
-- **Free pill order:** new Home group **Free pill order** → **Edit order** opens a numbered list of all 17 pill/widget kinds with up/down controls. The top is the highest priority; the default list is the original recommended order, so untouched installs keep the previous behaviour. Changes apply live to the current stage and queue and persist in DataStore (**Reset order** restores defaults).
-- **Simultaneous Idle widgets:** under **Island and rest** you can enable extra **Clock** and/or **Weather** widgets alongside the main Idle widget. They share the real clock, battery and weather, rotate with lateral swipes, appear in the expanded stack with distinct summaries, stay behind the primary Idle widget, persist across restarts and are recovered with the rest of the stage.
-- Recovery and restored selections respect the custom order: if Idle is ranked above a saved pill, the resting Idle stays in front.
-
-### Social notifications: ten networks
-- New **Social networks** group in Home with dedicated switches (on by default), brand icon/colour and their own customization key/tick:
-  - **X / Twitter** (`com.twitter.android`, `com.twitter.android.lite`)
-  - **Instagram** (`com.instagram.android`, `com.instagram.lite`)
-  - **Threads** (`com.instagram.barcelona`)
-  - **Facebook** (`com.facebook.katana`, `com.facebook.lite`)
-  - **TikTok** (`com.zhiliaoapp.musically`, `com.ss.android.ugc.trill`)
-  - **LinkedIn** (`com.linkedin.android`)
-  - **Reddit** (`com.reddit.frontpage`)
-  - **Pinterest** (`com.pinterest`)
-  - **Bluesky** (`xyz.blueskyweb.app`)
-  - **Mastodon** official client (`org.joinmastodon.android`)
-- Notifications show the app's brand icon and colour in compact pills, expanded cards, alerts, stack widgets, Home rows and the customization panel.
-- Direct actions (Reply / Mark as read) and **inline reply** work when the app exposes them (`RemoteInput` / `MessagingStyle`); direct messages and social alerts use sender/title, preview text and contact photo when available.
-- Each network has its own switch in `PillPolicy` (independent from generic Notifications), per-pill customization options (`brand_*`, tick, contact display) and **Live test helpers** with real reply receivers so the flow can be tried on devices without the apps installed.
-- All new strings are localized in **ES / EN / FR / PT**.
-
-### Other polish
-- Current Social networks rows and per-pill panels include previews and brand icons for every supported network.
-- Version bump to **1.8.0 (versionCode 18)**; settings from 1.7.0 are preserved on update.
+### Compatibility
+- Version bump to **1.8.1 (versionCode 19)**; settings, pill customizations, overlay state and all 1.8.0 features (onboarding, notification rules, recovery, free pill order, simultaneous Idle widgets and social notifications for 10 networks) are preserved.
+- Release signing key is unchanged, so 1.8.1 installs over 1.8.0 and earlier release-signed installs without uninstalling.
 
 ---
 
 ## Tests and quality
-- **279 unit tests passing** (86 `island-core` + 193 `:app`), including onboarding checklist/policy, notification rule policy/cooldown/TTL, recovery snapshot/restore, free pill order, simultaneous Idle widgets, social source/brand extraction and switches, and per-pill customization.
-- **102 golden screenshots** verified on the API 34 emulator; existing goldens remain unchanged.
-- **Manual verification on the API 34 emulator:** onboarding flow, DND/cooldown/TTL/foreground cleanup, recovery after reconnect and real process death, simultaneous Idle widgets with swipe/stack, free order live reordering and reset, and the ten social networks via Live test notifications (including inline reply for X; cards/pills for X and Instagram and test publication recognized for Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky and Mastodon).
-- Screenshots for the new features are in `docs/screenshots/` (`211`–`244`).
+- **289 unit tests passing** (90 `island-core` + 199 `:app`), including new tests for the Tailscale transition policy, priority/pill-order rules and compact pill width.
+- **108 golden screenshots** verified on the API 34 emulator (6 new golden states for Tailscale connecting/disconnecting in pill, camera-hole pill and card; existing goldens unchanged).
+- **Emulator measurements saved** in `docs/measurements/` (`perf_emulator_after.*` and `battery_emulator_after.*`; `screen_off_idle` and `charging` report 0 s CPU in the emulator protocol).
+- Release APK verified with `apksigner` (APK Signature Scheme v2) and `zipalign`; release installed and launched on the API 34 emulator (`versionName=1.8.1`, `versionCode=19`).
+- Final FPS/battery validation on physical hardware (Nothing A065) is recommended and tracked separately; the update does not force 120 Hz.
 
 ---
 
@@ -69,21 +49,21 @@ Luma **1.8.0** is a major features and integrations update: guided permission on
 
 | File | What it is |
 |---|---|
-| `luma-1.8.0.apk` | Signed release APK, R8-minified and zipaligned. Ready to install and used by the in-app updater. |
-| `luma-1.8.0-mapping.txt.gz` | Compressed R8 mapping for this version (to deobfuscate crash traces). |
+| `luma-1.8.1.apk` | Signed release APK, R8-minified and zipaligned. Ready to install and used by the in-app updater. |
+| `luma-1.8.1-mapping.txt.gz` | Compressed R8 mapping for this version (to deobfuscate crash traces). |
 | `SHA256SUMS.txt` | SHA-256 hashes of the APK and mapping. |
 | `RELEASE_NOTES.md` | This document (used as the body of the GitHub release). |
 
 **APK SHA-256:**
 
 ```
-0ade522bdf57e6c1c369dbf5dfd11a9bec840232f4951c6a504b6274d5f90698  luma-1.8.0.apk
+17bae34d961880865e521c6513d0953d352a7c324d2ec8fd737079b12320421b  luma-1.8.1.apk
 ```
 
 **Mapping SHA-256:**
 
 ```
-a8ac79143470d7757c053e770e8296101db0c454fcf3ee1eb18e80afc58d5e39  luma-1.8.0-mapping.txt.gz
+baaf637a4b114452b30c6bf0b991bdd018accf67b2e77e3709f1e8cf48d857e0  luma-1.8.1-mapping.txt.gz
 ```
 
 **Signing certificate fingerprint (SHA-256):**
@@ -99,13 +79,13 @@ The key and its credentials live in `signing/` (`luma-release.jks` + `keystore.p
 ## Installation
 
 ### From the phone
-1. Copy `luma-1.8.0.apk` to the phone (or download it from the repository / GitHub release).
+1. Copy `luma-1.8.1.apk` to the phone (or download it from the repository / GitHub release).
 2. Open the file with the file manager and allow "Install unknown apps" for that app when asked.
-3. Open **Luma** and follow the permission onboarding (or tap **Activate floating island** if you skipped it).
+3. Open **Luma**; 1.8.1 updates over 1.8.0 keeping your settings and onboarding state.
 
 ### Via ADB
 ```powershell
-adb install -r releases\luma-1.8.0.apk
+adb install -r releases\luma-1.8.1.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
 
