@@ -36,13 +36,31 @@ class MediaChangeDetector {
             lastPositionSecond = if (next.isPlaying) next.positionMs / 1000L else -1L
             return true
         }
-        if (!next.isPlaying) return false
+        // Explicit seeks (progress bar drags) change position by a large jump, also while paused and
+        // even when the target lands inside the same second bucket: always emit those.
+        val positionJumped = kotlin.math.abs(next.positionMs - previous.positionMs) >= SEEK_JUMP_MS
+        if (!next.isPlaying) {
+            if (positionJumped) {
+                lastPositionSecond = -1L
+                return true
+            }
+            return false
+        }
         val second = next.positionMs / 1000L
         if (second != lastPositionSecond) {
             lastPositionSecond = second
             return true
         }
+        if (positionJumped) {
+            lastPositionSecond = second
+            return true
+        }
         return false
+    }
+
+    private companion object {
+        /** Minimum position delta treated as an explicit seek rather than normal playback drift. */
+        const val SEEK_JUMP_MS = 500L
     }
 
     fun reset() {

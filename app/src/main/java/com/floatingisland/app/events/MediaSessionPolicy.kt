@@ -72,4 +72,20 @@ object MediaSessionPolicy {
     /** Media key fallback for skipping tracks / videos. */
     fun skipKey(next: Boolean): Int =
         if (next) KeyEvent.KEYCODE_MEDIA_NEXT else KeyEvent.KEYCODE_MEDIA_PREVIOUS
+
+    /** Tolerance used to consider a requested seek reached while the player catches up. */
+    const val SEEK_SETTLE_TOLERANCE_MS = 1_500L
+
+    /** Converts a 0..1 progress-bar fraction into a target position in milliseconds. */
+    fun seekTargetMs(fraction: Float, durationMs: Long): Long {
+        if (durationMs <= 0L) return 0L
+        return (fraction.coerceIn(0f, 1f) * durationMs).toLong().coerceIn(0L, durationMs)
+    }
+
+    /** True once the player reports a position close enough to the requested seek target. */
+    fun isSeekSettled(
+        targetMs: Long,
+        actualMs: Long,
+        toleranceMs: Long = SEEK_SETTLE_TOLERANCE_MS,
+    ): Boolean = kotlin.math.abs(actualMs - targetMs) <= toleranceMs.coerceAtLeast(0L)
 }

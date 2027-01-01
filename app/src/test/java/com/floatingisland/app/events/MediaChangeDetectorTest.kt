@@ -45,11 +45,23 @@ class MediaChangeDetectorTest {
     }
 
     @Test
-    fun `paused position changes never emit`() {
+    fun `paused small drift never emits but explicit seeks do`() {
         val detector = MediaChangeDetector()
         assertTrue(detector.shouldEmit(snapshot(playing = false, positionMs = 10_000L)))
-        assertFalse(detector.shouldEmit(snapshot(playing = false, positionMs = 11_000L)))
-        assertFalse(detector.shouldEmit(snapshot(playing = false, positionMs = 39_000L)))
+        assertFalse(detector.shouldEmit(snapshot(playing = false, positionMs = 10_100L)))
+        assertFalse(detector.shouldEmit(snapshot(playing = false, positionMs = 10_200L)))
+        // Dragging the progress bar while paused jumps the playhead: it must update the UI.
+        assertTrue(detector.shouldEmit(snapshot(playing = false, positionMs = 95_000L)))
+        assertFalse(detector.shouldEmit(snapshot(playing = false, positionMs = 95_000L)))
+        assertTrue(detector.shouldEmit(snapshot(playing = false, positionMs = 20_000L)))
+    }
+
+    @Test
+    fun `large seek jumps emit even within the same second while playing`() {
+        val detector = MediaChangeDetector()
+        assertTrue(detector.shouldEmit(snapshot(playing = true, positionMs = 10_000L)))
+        assertFalse(detector.shouldEmit(snapshot(playing = true, positionMs = 10_100L)))
+        assertTrue(detector.shouldEmit(snapshot(playing = true, positionMs = 10_900L)))
     }
 
     @Test
