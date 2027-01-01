@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,8 +42,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatingisland.app.i18n.Text
 import com.floatingisland.app.ui.AppIconImage
+import com.floatingisland.app.ui.theme.GlassStyle
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandSettings
+import com.floatingisland.app.ui.theme.drawGlassSurface
+import com.floatingisland.app.ui.theme.glassCard
 import com.floatingisland.core.model.AppDrawerEntry
 import com.floatingisland.core.model.AppDrawerItem
 import com.floatingisland.core.model.AppDrawerTool
@@ -70,17 +74,20 @@ internal fun AppDrawerCard(
             .fillMaxSize()
             .drawBehind {
                 if (glass) {
+                    // Reference glass card: indigo scrim + 135° white sheen + vivid theme spot.
+                    drawRect(Color(0xFF0F1021).copy(alpha = 0.30f * glassBgAlpha))
                     drawRect(
-                        Brush.verticalGradient(
-                            listOf(scheme.surfaceContainerHigh, scheme.surfaceContainerLow)
-                                .map { it.copy(alpha = it.alpha * glassBgAlpha) },
+                        Brush.linearGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.05f)),
+                            start = Offset(0f, 0f),
+                            end = Offset(size.width, size.height),
                         ),
                     )
                     drawRect(
                         Brush.radialGradient(
-                            colors = listOf(scheme.primary.copy(alpha = 0.16f * glassBgAlpha), Color.Transparent),
-                            center = Offset(size.width * 0.12f, 0f),
-                            radius = size.width * 0.68f,
+                            colors = listOf(scheme.primary.copy(alpha = 0.24f * glassBgAlpha), Color.Transparent),
+                            center = Offset(size.width * 0.18f, size.height * 0.22f),
+                            radius = size.width * 0.70f,
                         ),
                     )
                 } else {
@@ -185,9 +192,13 @@ private fun AppDrawerTile(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = if (glass) {
+            modifier.glassCard(cornerDp = 20.dp, style = GlassStyle.Card, shadowElevation = 0.dp)
+        } else {
+            modifier
+        },
         shape = RoundedCornerShape(20.dp),
-        color = if (glass) Color.White.copy(alpha = 0.055f) else Color.Transparent,
+        color = Color.Transparent,
         contentColor = labelColor,
         tonalElevation = 0.dp,
     ) {
@@ -206,8 +217,24 @@ private fun AppDrawerTile(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(shape)
-                        .background(accent.copy(alpha = if (glass) 0.24f else 0.18f))
-                        .border(1.dp, accent.copy(alpha = 0.28f), shape),
+                        .then(
+                            if (glass) {
+                                Modifier.drawBehind {
+                                    drawGlassSurface(
+                                        rect = Rect(0f, 0f, size.width, size.height),
+                                        cornerRadius = 14.dp.toPx(),
+                                        style = GlassStyle.Pill,
+                                        accent = accent,
+                                        active = true,
+                                        scrimAlpha = 0.18f,
+                                    )
+                                }
+                            } else {
+                                Modifier
+                                    .background(accent.copy(alpha = 0.18f))
+                                    .border(1.dp, accent.copy(alpha = 0.28f), shape)
+                            }
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

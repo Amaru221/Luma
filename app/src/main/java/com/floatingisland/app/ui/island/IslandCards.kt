@@ -122,8 +122,14 @@ import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.ui.rememberThrottledPhase
+import com.floatingisland.app.ui.theme.GlassStyle
 import com.floatingisland.app.ui.theme.IslandColors
+import com.floatingisland.app.ui.theme.LocalIslandPalette
 import com.floatingisland.app.ui.theme.LocalIslandSettings
+import com.floatingisland.app.ui.theme.drawGlassGlowDot
+import com.floatingisland.app.ui.theme.drawGlassSurface
+import com.floatingisland.app.ui.theme.glassCard
+import com.floatingisland.app.ui.theme.glassPill
 import com.floatingisland.core.model.AppDrawerItem
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.BarcodeItem
@@ -471,12 +477,27 @@ private fun CallActionButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(50)
-    Row(
-        modifier = modifier
-            .height(42.dp)
+    val glass = LocalCardGlassAlpha.current < 0.999f
+    val tonal = container.alpha < 0.60f
+    val buttonModifier = if (glass) {
+        modifier.glassPill(
+            interactionSource = interaction,
+            accent = if (tonal) Color.White else container,
+            style = if (tonal) GlassStyle.Pill else GlassStyle.Primary,
+            active = tonal && container.alpha > 0.14f,
+            pressedScale = 0.95f,
+            liftDp = 2f,
+            shadowElevation = 4.dp,
+        )
+    } else {
+        modifier
             .pressScale(interaction, pressedScale = 0.95f)
             .clip(shape)
             .background(container)
+    }
+    Row(
+        modifier = buttonModifier
+            .height(42.dp)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -530,6 +551,12 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
         else -> tailscaleTransitionColor(TailscaleTransition.Disconnecting)
     }
 
+    val glass = glassBgAlpha < 0.999f
+    val toggleAccent = when {
+        busy -> accent
+        on -> Color(0xFFD54B44)
+        else -> Color(0xFF66E09A)
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -635,13 +662,21 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                     modifier = Modifier
                         .weight(1f)
                         .height(36.dp)
-                        .pressScale(primaryInteraction, pressedScale = 0.96f)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            when {
-                                busy -> accent
-                                on -> Color(0xFFD54B44)
-                                else -> Color(0xFF66E09A)
+                        .then(
+                            if (glass) {
+                                Modifier.glassPill(
+                                    interactionSource = primaryInteraction,
+                                    accent = toggleAccent,
+                                    style = GlassStyle.Primary,
+                                    pressedScale = 0.96f,
+                                    liftDp = 2f,
+                                    shadowElevation = 4.dp,
+                                )
+                            } else {
+                                Modifier
+                                    .pressScale(primaryInteraction, pressedScale = 0.96f)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(toggleAccent)
                             }
                         )
                         .clickable(
@@ -677,9 +712,21 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
                 Row(
                     modifier = Modifier
                         .height(36.dp)
-                        .pressScale(openInteraction, pressedScale = 0.96f)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.07f))
+                        .then(
+                            if (glass) {
+                                Modifier.glassPill(
+                                    interactionSource = openInteraction,
+                                    pressedScale = 0.96f,
+                                    liftDp = 2f,
+                                    shadowElevation = 3.dp,
+                                )
+                            } else {
+                                Modifier
+                                    .pressScale(openInteraction, pressedScale = 0.96f)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White.copy(alpha = 0.07f))
+                            }
+                        )
                         .clickable(
                             interactionSource = openInteraction,
                             indication = null,
@@ -1169,16 +1216,32 @@ private fun FlashlightCard(item: FlashlightItem, callbacks: IslandCallbacks, mod
                         ),
                     )
                 }
+                val glass = glassBgAlpha < 0.999f
                 Box(
                     modifier = Modifier
                         .size(46.dp)
-                        .pressScale(interaction, pressedScale = 0.88f)
-                        .clip(CircleShape)
                         .then(
-                            if (on) Modifier.background(Brush.linearGradient(listOf(Color(0xFFFF8376), Color(0xFFE4473F))))
-                            else Modifier.background(Color.White.copy(alpha = 0.10f))
+                            if (glass) {
+                                Modifier.glassPill(
+                                    interactionSource = interaction,
+                                    accent = if (on) Color(0xFFFF8376) else null,
+                                    style = if (on) GlassStyle.Primary else GlassStyle.Pill,
+                                    active = on,
+                                    pressedScale = 0.90f,
+                                    liftDp = 2f,
+                                    shadowElevation = 4.dp,
+                                )
+                            } else {
+                                Modifier
+                                    .pressScale(interaction, pressedScale = 0.88f)
+                                    .clip(CircleShape)
+                                    .then(
+                                        if (on) Modifier.background(Brush.linearGradient(listOf(Color(0xFFFF8376), Color(0xFFE4473F))))
+                                        else Modifier.background(Color.White.copy(alpha = 0.10f))
+                                    )
+                                    .then(if (on) Modifier.border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape) else Modifier)
+                            }
                         )
-                        .then(if (on) Modifier.border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape) else Modifier)
                         .clickable(
                             interactionSource = interaction,
                             indication = null,
@@ -1224,7 +1287,19 @@ private fun FlashlightCard(item: FlashlightItem, callbacks: IslandCallbacks, mod
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.06f))
+                        .then(
+                            if (glassBgAlpha < 0.999f) {
+                                Modifier.drawBehind {
+                                    drawGlassSurface(
+                                        rect = Rect(0f, 0f, size.width, size.height),
+                                        cornerRadius = size.minDimension / 2f,
+                                        style = GlassStyle.Status,
+                                    )
+                                }
+                            } else {
+                                Modifier.background(Color.White.copy(alpha = 0.06f))
+                            }
+                        )
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1393,11 +1468,25 @@ private fun NotificationPillButton(
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
+    val glass = LocalCardGlassAlpha.current < 0.999f
+    val primary = container.alpha > 0.90f
+    val modifier = if (glass) {
+        Modifier.glassPill(
+            interactionSource = interaction,
+            accent = LocalIslandPalette.current.primary,
+            style = if (primary) GlassStyle.Primary else GlassStyle.Pill,
+            pressedScale = 0.94f,
+            liftDp = 2f,
+            shadowElevation = 4.dp,
+        )
+    } else {
+        Modifier
             .pressScale(interaction, pressedScale = 0.94f)
             .clip(RoundedCornerShape(50))
             .background(container)
+    }
+    Box(
+        modifier = modifier
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -1930,15 +2019,41 @@ private fun QuickControlsCard(item: QuickControlsItem, callbacks: IslandCallback
                         style = TextStyle(color = Color.White.copy(alpha = 0.56f), fontSize = 11.sp, fontWeight = FontWeight.Medium),
                     )
                 }
+                val glass = glassBgAlpha < 0.999f
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.09f))
+                        .then(
+                            if (glass) {
+                                Modifier.drawBehind {
+                                    drawGlassSurface(
+                                        rect = Rect(0f, 0f, size.width, size.height),
+                                        cornerRadius = size.minDimension / 2f,
+                                        style = GlassStyle.Status,
+                                        active = true,
+                                    )
+                                }
+                            } else {
+                                Modifier.background(Color.White.copy(alpha = 0.09f))
+                            }
+                        )
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(IslandColors.MintBright))
-                    Spacer(Modifier.width(5.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(if (glass) 12.dp else 6.dp)
+                            .then(
+                                if (glass) {
+                                    Modifier.drawBehind {
+                                        drawGlassGlowDot(center = center, radius = 2.4.dp.toPx(), color = IslandColors.MintBright)
+                                    }
+                                } else {
+                                    Modifier.clip(CircleShape).background(IslandColors.MintBright)
+                                }
+                            ),
+                    )
+                    Spacer(Modifier.width(if (glass) 1.dp else 5.dp))
                     Text(
                         text = "$activeCount active",
                         style = TextStyle(color = Color.White.copy(alpha = 0.86f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold),
@@ -1975,10 +2090,24 @@ private fun QuickControlTile(
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val glass = LocalCardGlassAlpha.current < 0.999f
     Column(
         modifier = modifier
-            .pressScale(interaction, pressedScale = 0.93f)
-            .clip(RoundedCornerShape(18.dp))
+            .then(
+                if (glass) {
+                    Modifier.glassCard(
+                        cornerDp = 18.dp,
+                        accent = if (active) control.accent else null,
+                        active = active,
+                        style = GlassStyle.Pill,
+                        shadowElevation = 0.dp,
+                    )
+                } else {
+                    Modifier
+                        .pressScale(interaction, pressedScale = 0.93f)
+                        .clip(RoundedCornerShape(18.dp))
+                }
+            )
             .clickable(interactionSource = interaction, indication = null, role = Role.Checkbox, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -1988,10 +2117,14 @@ private fun QuickControlTile(
                 .size(42.dp)
                 .clip(CircleShape)
                 .then(
-                    if (active) Modifier.background(Brush.linearGradient(listOf(control.accent.lighten(0.18f), control.accent)))
-                    else Modifier.background(Color.White.copy(alpha = 0.08f))
-                )
-                .then(if (active) Modifier.border(1.dp, Color.White.copy(alpha = 0.26f), CircleShape) else Modifier),
+                    when {
+                        active -> Modifier
+                            .background(Brush.linearGradient(listOf(control.accent.lighten(0.18f), control.accent)))
+                            .border(1.dp, Color.White.copy(alpha = if (glass) 0.40f else 0.26f), CircleShape)
+                        glass -> Modifier.glassCard(cornerDp = 21.dp, style = GlassStyle.Pill, shadowElevation = 0.dp)
+                        else -> Modifier.background(Color.White.copy(alpha = 0.08f))
+                    }
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -2571,11 +2704,25 @@ private fun IdleCard(item: IdleItem, callbacks: IslandCallbacks, modifier: Modif
 @Composable
 private fun WeatherChip(item: IdleItem, tone: WeatherTone, night: Boolean, showOpenHint: Boolean, onClick: () -> Unit) {
     val palette = idlePalette(tone, night)
+    val glass = LocalCardGlassAlpha.current < 0.999f
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(Color(0xFF0B1020).copy(alpha = 0.28f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(50))
+            .then(
+                if (glass) {
+                    Modifier.drawBehind {
+                        drawGlassSurface(
+                            rect = Rect(0f, 0f, size.width, size.height),
+                            cornerRadius = size.minDimension / 2f,
+                            style = GlassStyle.Pill,
+                        )
+                    }
+                } else {
+                    Modifier
+                        .background(Color(0xFF0B1020).copy(alpha = 0.28f))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(50))
+                }
+            )
             .clickable(role = Role.Button, onClick = onClick)
             .padding(start = 10.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -2617,11 +2764,25 @@ private fun WeatherChip(item: IdleItem, tone: WeatherTone, night: Boolean, showO
 
 @Composable
 private fun IdlePill(text: String) {
+    val glass = LocalCardGlassAlpha.current < 0.999f
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(Color(0xFF0B1020).copy(alpha = 0.28f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(50))
+            .then(
+                if (glass) {
+                    Modifier.drawBehind {
+                        drawGlassSurface(
+                            rect = Rect(0f, 0f, size.width, size.height),
+                            cornerRadius = size.minDimension / 2f,
+                            style = GlassStyle.Status,
+                        )
+                    }
+                } else {
+                    Modifier
+                        .background(Color(0xFF0B1020).copy(alpha = 0.28f))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(50))
+                }
+            )
             .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
         Text(
@@ -2784,10 +2945,22 @@ private fun weatherIcon(tone: WeatherTone, night: Boolean = false): ImageVector 
 
 @Composable
 private fun IdleStat(label: String, value: String, modifier: Modifier = Modifier) {
+    val glass = LocalCardGlassAlpha.current < 0.999f
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.12f))
+            .then(
+                if (glass) {
+                    Modifier.glassCard(
+                        cornerDp = 14.dp,
+                        style = GlassStyle.Status,
+                        shadowElevation = 0.dp,
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.12f))
+                }
+            )
             .padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
         Text(

@@ -228,7 +228,7 @@ internal fun IslandStackCard(item: IslandItem, onClick: () -> Unit, onDismiss: (
                     Modifier.background(Brush.verticalGradient(listOf(Color(0xFF1B1C24), Color(0xFF101116))))
                 }
             )
-            .border(1.dp, Color.White.copy(alpha = if (glass) 0.34f else 0.08f), shape)
+            .then(if (glass) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), shape))
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,

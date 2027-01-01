@@ -56,10 +56,12 @@ internal object LiquidGlass {
 private fun lerpF(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 
 /**
- * Real iOS/Astro-style clear liquid glass body: a light neutral frosted veil (much more transparent and
- * less saturated than a dark tinted capsule), subtle theme reflections, milky sheen, soft centre veil for
- * legibility and small liquid droplets. Combined with the platform window backdrop blur (API 31+) the app
- * or wallpaper behind shows through blurred, exactly like system control-centre glass.
+ * Liquid Glass body following the reference CSS recipe:
+ *  - deep indigo legibility scrim (`#0f1021`) with vivid theme colour spots (primary top-left,
+ *    secondary top-right, tertiary bottom-centre) like the CSS body backdrop;
+ *  - the reference card fill `linear-gradient(135deg, white .16, white .05)`;
+ *  - soft top gloss and bottom thickening shadow.
+ * Combined with the platform window backdrop blur (API 31+) the app or wallpaper behind shows through.
  */
 internal fun DrawScope.drawLiquidGlassBase(
     rect: Rect,
@@ -72,14 +74,13 @@ internal fun DrawScope.drawLiquidGlassBase(
     if (w <= 0f || h <= 0f) return
     val corner = CornerRadius(radiusPx, radiusPx)
 
-    // 1. Clear neutral frosted glass: light cool white at the top, translucent grey-blue below.
+    // 1. Legibility scrim: deep indigo glass base so white text stays crisp over any backdrop.
     drawRoundRect(
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color(0xFFF3F7FF).copy(alpha = 0.44f),
-                Color(0xFFC3CCDA).copy(alpha = 0.28f),
-                Color(0xFF59657A).copy(alpha = 0.30f),
-                Color(0xFF121A28).copy(alpha = 0.44f),
+                Color(0xFF0F1021).copy(alpha = 0.30f),
+                Color(0xFF0B0C1A).copy(alpha = 0.36f),
+                Color(0xFF070812).copy(alpha = 0.44f),
             ),
             startY = rect.top,
             endY = rect.bottom,
@@ -89,12 +90,28 @@ internal fun DrawScope.drawLiquidGlassBase(
         cornerRadius = corner,
     )
 
-    // 2. Gentle theme reflections (the blurred backdrop provides the real colour; keep the glass neutral).
+    // 2. Reference card fill: 135° white glass gradient (.16 → .05).
+    drawRoundRect(
+        brush = Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.10f),
+                Color.White.copy(alpha = 0.05f),
+            ),
+            start = rect.topLeft,
+            end = Offset(rect.right, rect.bottom),
+        ),
+        topLeft = rect.topLeft,
+        size = rect.size,
+        cornerRadius = corner,
+    )
+
+    // 3. Vivid theme spots bleeding through the glass (violet 20/25, cyan 80/30, pink 60/80).
     drawRoundRect(
         brush = Brush.radialGradient(
-            colors = listOf(palette.primary.copy(alpha = 0.20f), Color.Transparent),
-            center = Offset(rect.left + w * 0.14f, rect.top),
-            radius = maxOf(w * 0.70f, h * 2.0f),
+            colors = listOf(palette.primary.copy(alpha = 0.28f), palette.primary.copy(alpha = 0.08f), Color.Transparent),
+            center = Offset(rect.left + w * 0.16f, rect.top + h * 0.12f),
+            radius = maxOf(w * 0.42f, h * 1.45f),
         ),
         topLeft = rect.topLeft,
         size = rect.size,
@@ -102,9 +119,19 @@ internal fun DrawScope.drawLiquidGlassBase(
     )
     drawRoundRect(
         brush = Brush.radialGradient(
-            colors = listOf(palette.secondary.copy(alpha = 0.16f), palette.tertiary.copy(alpha = 0.08f), Color.Transparent),
-            center = Offset(rect.left + w * 0.92f, rect.top + h),
-            radius = maxOf(w * 0.62f, h * 1.9f),
+            colors = listOf(palette.secondary.copy(alpha = 0.22f), Color.Transparent),
+            center = Offset(rect.left + w * 0.86f, rect.top + h * 0.20f),
+            radius = maxOf(w * 0.40f, h * 1.40f),
+        ),
+        topLeft = rect.topLeft,
+        size = rect.size,
+        cornerRadius = corner,
+    )
+    drawRoundRect(
+        brush = Brush.radialGradient(
+            colors = listOf(palette.tertiary.copy(alpha = 0.20f), Color.Transparent),
+            center = Offset(rect.left + w * 0.52f, rect.top + h * 0.92f),
+            radius = maxOf(w * 0.48f, h * 1.55f),
         ),
         topLeft = rect.topLeft,
         size = rect.size,
@@ -113,9 +140,9 @@ internal fun DrawScope.drawLiquidGlassBase(
     if (accent != null) {
         drawRoundRect(
             brush = Brush.radialGradient(
-                colors = listOf(accent.copy(alpha = 0.18f), Color.Transparent),
+                colors = listOf(accent.copy(alpha = 0.30f), accent.copy(alpha = 0.08f), Color.Transparent),
                 center = rect.center,
-                radius = maxOf(w * 0.55f, h * 1.5f),
+                radius = maxOf(w * 0.56f, h * 1.55f),
             ),
             topLeft = rect.topLeft,
             size = rect.size,
@@ -123,17 +150,16 @@ internal fun DrawScope.drawLiquidGlassBase(
         )
     }
 
-    // 3. Milky diagonal sheen + soft dark centre veil so white text stays readable over light glass.
+    // 4. Soft top gloss (inset highlight feel) + gentle dark centre veil for legibility.
     drawRoundRect(
-        brush = Brush.linearGradient(
+        brush = Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.32f),
-                Color.White.copy(alpha = 0.10f),
-                Color.White.copy(alpha = 0.02f),
-                Color.White.copy(alpha = 0.12f),
+                Color.White.copy(alpha = 0.20f),
+                Color.White.copy(alpha = 0.06f),
+                Color.Transparent,
             ),
-            start = rect.topLeft,
-            end = Offset(rect.right, rect.top + h * 0.9f),
+            startY = rect.top,
+            endY = rect.top + h * 0.46f,
         ),
         topLeft = rect.topLeft,
         size = rect.size,
@@ -141,7 +167,7 @@ internal fun DrawScope.drawLiquidGlassBase(
     )
     drawRoundRect(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF06101F).copy(alpha = 0.24f), Color.Transparent),
+            colors = listOf(Color(0xFF060A18).copy(alpha = 0.16f), Color.Transparent),
             center = rect.center,
             radius = maxOf(w * 0.55f, h * 1.7f),
         ),
@@ -150,11 +176,11 @@ internal fun DrawScope.drawLiquidGlassBase(
         cornerRadius = corner,
     )
 
-    // 4. Inner shadow pooling at the bottom gives thickness to the glass.
+    // 5. Bottom thickening shadow.
     drawRoundRect(
         brush = Brush.verticalGradient(
-            colors = listOf(Color.Transparent, Color(0xFF020712).copy(alpha = 0.28f)),
-            startY = rect.top + h * 0.60f,
+            colors = listOf(Color.Transparent, Color(0xFF02040C).copy(alpha = 0.26f)),
+            startY = rect.top + h * 0.58f,
             endY = rect.bottom,
         ),
         topLeft = rect.topLeft,
@@ -162,34 +188,12 @@ internal fun DrawScope.drawLiquidGlassBase(
         cornerRadius = corner,
     )
 
-    // 5. Liquid caustics: soft white blob top-left, subtle themed refraction bottom-right, droplets.
-    drawOval(
-        brush = Brush.radialGradient(
-            colors = listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.10f), Color.Transparent),
-            center = Offset(rect.left + w * 0.22f, rect.top + h * 0.10f),
-            radius = maxOf(w * 0.26f, h * 1.0f),
-        ),
-        topLeft = Offset(rect.left + w * 0.02f, rect.top - h * 0.72f),
-        size = Size(w * 0.44f, h * 1.80f),
-    )
-    drawOval(
-        brush = Brush.radialGradient(
-            colors = listOf(palette.primary.copy(alpha = 0.24f), palette.secondary.copy(alpha = 0.10f), Color.Transparent),
-            center = Offset(rect.left + w * 0.88f, rect.top + h * 0.88f),
-            radius = maxOf(w * 0.27f, h * 1.15f),
-        ),
-        topLeft = Offset(rect.left + w * 0.62f, rect.top + h * 0.24f),
-        size = Size(w * 0.50f, h * 1.32f),
-    )
-    val dropX = rect.left + w * 0.17f
-    val dropY = rect.top + h * 0.24f
-    drawCircle(Color.White.copy(alpha = 0.36f), radius = h * 0.065f, center = Offset(dropX, dropY))
-    drawCircle(Color.White.copy(alpha = 0.85f), radius = h * 0.032f, center = Offset(dropX - h * 0.01f, dropY - h * 0.01f))
 }
 
 /**
- * Real liquid-glass finishing: bright crisp white rim with a soft outer bloom, glass thickness lines,
- * top gloss band, specular dashes, droplet glints and a subtle bottom light refraction.
+ * Reference card finishing: crisp 1 px `rgba(255,255,255,.28)` border, `inset 0 1px 1px white .65`
+ * top highlight and `inset 0 -1px 2px white .15` bottom reflection, soft top gloss band, short
+ * specular dashes and a restrained theme-coloured lens line along the lower edge.
  */
 internal fun DrawScope.drawLiquidGlassOverlay(
     rect: Rect,
@@ -202,47 +206,36 @@ internal fun DrawScope.drawLiquidGlassOverlay(
     val h = rect.height
     if (w <= 0f || h <= 0f) return
     val inset = 0.8.dp.toPx().coerceAtMost(minOf(w, h) * 0.1f)
-    val stroke = 1.4.dp.toPx().coerceAtMost(minOf(w, h) * 0.13f)
+    val stroke = 1.2.dp.toPx().coerceAtMost(minOf(w, h) * 0.13f)
     val innerR = (radiusPx - inset).coerceAtLeast(0f)
     val t = travel.coerceIn(0f, 1f)
 
-    // Top gloss band: bright liquid highlight hugging the upper edge (softer on expanded cards).
-    val glossAlpha = lerpF(0.46f, 0.20f, t)
-    val glossInset = inset + stroke * 0.5f
+    // 1. Top gloss band: contained white sheen (reference inset highlight, softer on expanded cards).
+    val glossAlpha = lerpF(0.26f, 0.12f, t)
+    val glossInset = inset + stroke * 0.6f
     drawRoundRect(
         brush = Brush.verticalGradient(
             colors = listOf(
                 Color.White.copy(alpha = glossAlpha),
-                Color.White.copy(alpha = glossAlpha * 0.26f),
+                Color.White.copy(alpha = glossAlpha * 0.28f),
                 Color.Transparent,
             ),
             startY = rect.top,
-            endY = rect.top + h * lerpF(0.60f, 0.44f, t),
+            endY = rect.top + h * lerpF(0.46f, 0.36f, t),
         ),
         topLeft = Offset(rect.left + glossInset, rect.top + glossInset),
         size = Size((w - 2f * glossInset).coerceAtLeast(0f), (h - 2f * glossInset).coerceAtLeast(0f)),
         cornerRadius = CornerRadius((radiusPx - glossInset).coerceAtLeast(0f), (radiusPx - glossInset).coerceAtLeast(0f)),
     )
 
-    // Bright neutral white rim with subtle theme reflections (like iOS control-centre glass edges).
+    // 2. Crisp border: white .28 with a faint theme refraction around the middle (reference 1px border).
     val rimColors = listOf(
-        Color.White.copy(alpha = 0.98f),
-        Color.White.copy(alpha = 0.74f),
-        palette.primary.copy(alpha = 0.55f).compositeOver(Color.White.copy(alpha = 0.62f)),
-        Color.White.copy(alpha = 0.42f),
-        palette.secondary.copy(alpha = 0.50f).compositeOver(Color.White.copy(alpha = 0.58f)),
-        Color.White.copy(alpha = 0.92f),
-    )
-    drawRoundRect(
-        brush = Brush.linearGradient(
-            colors = rimColors.map { it.copy(alpha = it.alpha * 0.26f) },
-            start = rect.topLeft,
-            end = rect.bottomRight,
-        ),
-        topLeft = Offset(rect.left + inset, rect.top + inset),
-        size = Size((w - 2f * inset).coerceAtLeast(0f), (h - 2f * inset).coerceAtLeast(0f)),
-        cornerRadius = CornerRadius(innerR, innerR),
-        style = Stroke(width = stroke * 3.2f),
+        Color.White.copy(alpha = 0.34f),
+        Color.White.copy(alpha = 0.28f),
+        palette.primary.copy(alpha = 0.30f).compositeOver(Color.White.copy(alpha = 0.26f)),
+        Color.White.copy(alpha = 0.24f),
+        palette.secondary.copy(alpha = 0.26f).compositeOver(Color.White.copy(alpha = 0.26f)),
+        Color.White.copy(alpha = 0.32f),
     )
     drawRoundRect(
         brush = Brush.linearGradient(
@@ -256,94 +249,92 @@ internal fun DrawScope.drawLiquidGlassOverlay(
         style = Stroke(width = stroke),
     )
 
-    // Inner refraction pair under the rim: thin dark edge + bright reflected light line.
-    val innerInset = inset + stroke * 1.8f
+    // 3. Inset top highlight + bottom reflection (inset 0 1px 1px white .65 / inset 0 -1px 2px white .15).
+    val innerInset = inset + stroke * 1.4f
     if (w > innerInset * 2f && h > innerInset * 2f) {
+        val innerRadius = (radiusPx - innerInset).coerceAtLeast(0f)
         drawRoundRect(
-            color = Color(0xFF020A18).copy(alpha = 0.24f),
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.65f),
+                    Color.White.copy(alpha = 0.06f),
+                    Color.White.copy(alpha = 0.03f),
+                    Color.White.copy(alpha = 0.15f),
+                ),
+                startY = rect.top,
+                endY = rect.bottom,
+            ),
             topLeft = Offset(rect.left + innerInset, rect.top + innerInset),
             size = Size(w - 2f * innerInset, h - 2f * innerInset),
-            cornerRadius = CornerRadius((radiusPx - innerInset).coerceAtLeast(0f), (radiusPx - innerInset).coerceAtLeast(0f)),
-            style = Stroke(width = stroke * 0.5f),
+            cornerRadius = CornerRadius(innerRadius, innerRadius),
+            style = Stroke(width = stroke * 0.9f),
         )
-        val reflectedInset = innerInset + stroke * 1.0f
-        if (w > reflectedInset * 2f && h > reflectedInset * 2f) {
+        val lipInset = innerInset + stroke
+        if (w > lipInset * 2f && h > lipInset * 2f) {
+            val lipRadius = (radiusPx - lipInset).coerceAtLeast(0f)
             drawRoundRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.52f),
-                        Color.White.copy(alpha = 0.14f),
-                        Color.Transparent,
-                        Color.White.copy(alpha = 0.24f),
-                    ),
-                    start = rect.topLeft,
-                    end = rect.bottomRight,
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.15f)),
+                    startY = rect.top,
+                    endY = rect.bottom,
                 ),
-                topLeft = Offset(rect.left + reflectedInset, rect.top + reflectedInset),
-                size = Size(w - 2f * reflectedInset, h - 2f * reflectedInset),
-                cornerRadius = CornerRadius(
-                    (radiusPx - reflectedInset).coerceAtLeast(0f),
-                    (radiusPx - reflectedInset).coerceAtLeast(0f),
-                ),
-                style = Stroke(width = stroke * 0.42f),
+                topLeft = Offset(rect.left + lipInset, rect.top + lipInset),
+                size = Size(w - 2f * lipInset, h - 2f * lipInset),
+                cornerRadius = CornerRadius(lipRadius, lipRadius),
+                style = Stroke(width = stroke),
             )
         }
     }
 
-    // Specular dashes + droplet glint.
+    // 4. Specular dashes (short white highlights like the CSS inset glow).
     val dashInset = radiusPx * 1.05f
-    val dashLen = w * 0.24f
+    val dashLen = w * 0.22f
     if (w > dashInset * 2f + dashLen * 0.5f) {
         val fade = 1f - 0.40f * t
-        val yTop = rect.top + 2.8.dp.toPx().coerceAtMost(h * 0.20f)
+        val yTop = rect.top + 2.4.dp.toPx().coerceAtMost(h * 0.20f)
         drawLine(
             brush = Brush.horizontalGradient(
-                colors = listOf(Color.White.copy(alpha = 0.98f * fade), Color.White.copy(alpha = 0.32f * fade), Color.Transparent),
+                colors = listOf(Color.White.copy(alpha = 0.90f * fade), Color.White.copy(alpha = 0.28f * fade), Color.Transparent),
                 startX = rect.left + dashInset,
                 endX = rect.left + dashInset + dashLen,
             ),
             start = Offset(rect.left + dashInset, yTop),
             end = Offset(rect.left + dashInset + dashLen, yTop),
-            strokeWidth = 1.8.dp.toPx(),
+            strokeWidth = 1.6.dp.toPx(),
             cap = androidx.compose.ui.graphics.StrokeCap.Round,
         )
-        val yBottom = rect.bottom - 2.8.dp.toPx().coerceAtMost(h * 0.20f)
+        val yBottom = rect.bottom - 2.4.dp.toPx().coerceAtMost(h * 0.20f)
         drawLine(
             brush = Brush.horizontalGradient(
-                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.45f * fade), Color.White.copy(alpha = 0.70f * fade)),
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.36f * fade), Color.White.copy(alpha = 0.58f * fade)),
                 startX = rect.right - dashInset - dashLen * 0.8f,
                 endX = rect.right - dashInset,
             ),
             start = Offset(rect.right - dashInset - dashLen * 0.8f, yBottom),
             end = Offset(rect.right - dashInset, yBottom),
-            strokeWidth = 1.4.dp.toPx(),
+            strokeWidth = 1.3.dp.toPx(),
             cap = androidx.compose.ui.graphics.StrokeCap.Round,
         )
-        val glintX = rect.left + dashInset + dashLen * 0.12f
-        val glintY = rect.top + h * 0.26f
-        val glintR = 1.25f.dp.toPx().coerceAtMost(h * 0.08f)
-        drawCircle(Color.White.copy(alpha = 0.28f * fade), radius = glintR * 2.6f, center = Offset(glintX, glintY))
-        drawCircle(Color.White.copy(alpha = 0.90f * fade), radius = glintR, center = Offset(glintX, glintY))
     }
 
-    // Subtle bottom refraction light (mostly white with a hint of theme/accent).
-    val lensY = rect.bottom - inset - 1.2.dp.toPx()
+    // 5. Bottom lens line: mostly white with a hint of the active accent / theme.
+    val lensY = rect.bottom - inset - 1.1.dp.toPx()
     val lensStart = rect.left + radiusPx * 0.75f
     val lensEnd = rect.right - radiusPx * 0.75f
     if (lensEnd > lensStart + 2f) {
         val lensColors = listOf(
             Color.Transparent,
-            Color.White.copy(alpha = 0.30f),
-            (accent ?: palette.primary).copy(alpha = 0.42f).compositeOver(Color.White.copy(alpha = 0.42f)),
-            palette.secondary.copy(alpha = 0.32f).compositeOver(Color.White.copy(alpha = 0.40f)),
-            Color.White.copy(alpha = 0.30f),
+            Color.White.copy(alpha = 0.26f),
+            (accent ?: palette.primary).copy(alpha = 0.30f).compositeOver(Color.White.copy(alpha = 0.34f)),
+            palette.secondary.copy(alpha = 0.22f).compositeOver(Color.White.copy(alpha = 0.32f)),
+            Color.White.copy(alpha = 0.26f),
             Color.Transparent,
         )
         drawLine(
             brush = Brush.horizontalGradient(colors = lensColors, startX = lensStart, endX = lensEnd),
             start = Offset(lensStart, lensY),
             end = Offset(lensEnd, lensY),
-            strokeWidth = 1.7.dp.toPx(),
+            strokeWidth = 1.5.dp.toPx(),
             cap = androidx.compose.ui.graphics.StrokeCap.Round,
         )
     }
@@ -381,18 +372,27 @@ internal fun PillStylePreview(style: PillStyle, modifier: Modifier = Modifier) {
             customHeightDp = settings.normalizedPillHeightDp,
         )
         Canvas(Modifier.matchParentSize()) {
-            // Colourful wallpaper-like backdrop behind the capsule.
-            drawRect(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF3358C8), Color(0xFF8A4DB8), Color(0xFFF08A63)),
-                    start = Offset(0f, 0f),
-                    end = Offset(size.width, size.height),
+            // Vibrant backdrop copied from the reference demo: #0f1021 page with violet (20/25),
+            // cyan (80/30) and pink (60/80) radial glows so the clear glass reads properly.
+            drawRect(Color(0xFF0F1021))
+            val w = size.width
+            val h = size.height
+            val radius = maxOf(w, h) * 0.58f
+            fun blob(color: Color, x: Float, y: Float) {
+                val c = Offset(w * x, h * y)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(color.copy(alpha = 0.95f), color.copy(alpha = 0.45f), Color.Transparent),
+                        center = c,
+                        radius = radius,
+                    ),
+                    radius = radius,
+                    center = c,
                 )
-            )
-            drawCircle(Color(0xFFFFD58A).copy(alpha = 0.80f), radius = size.height * 0.66f, center = Offset(size.width * 0.16f, size.height * 0.06f))
-            drawCircle(Color(0xFF63E6C4).copy(alpha = 0.52f), radius = size.height * 0.58f, center = Offset(size.width * 0.87f, size.height * 0.92f))
-            drawCircle(Color(0xFFFF93BE).copy(alpha = 0.42f), radius = size.height * 0.40f, center = Offset(size.width * 0.52f, size.height * 1.04f))
-            drawCircle(Color.White.copy(alpha = 0.16f), radius = size.height * 0.30f, center = Offset(size.width * 0.68f, size.height * 0.16f))
+            }
+            blob(Color(0xFFA855F7), 0.20f, 0.25f)
+            blob(Color(0xFF06B6D4), 0.80f, 0.30f)
+            blob(Color(0xFFEC4899), 0.60f, 0.80f)
         }
         val pillRadiusDp = IslandDimens.pillRadiusFor(pillHeightDp)
         Canvas(
