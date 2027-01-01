@@ -656,3 +656,13 @@ es `null` y no se compone el canvas (cero animación en Música, Idle, overlays 
 | Geometría (`IslandDimens`) | `APP_DRAWER_TOP = 14`, `APP_DRAWER_BOTTOM = 14`, `CELL = 80`, `GAP = 8`, `EMPTY = 56`; alto 84 dp vacío / 108 dp una fila / 196 dp dos filas; sin cabecera. |
 | Diseño (`AppDrawerCard`) | Solo rejilla de apps/herramientas; estilo sólido: fondo `#101119 → #050609`, halo primario 12 % y menta 6 %, contenedores de 44 dp con ámbar (linterna), coral (grabadora) y azul (cronómetro) al 18 % + borde 28 %, etiqueta blanca 10 sp; Liquid Glass mantiene `scheme` × `glassBgAlpha` con tiles al 5,5 % blanco. |
 | Verificación | 311 unitarios OK (96 core + 215 app); 108 goldens + 2 WaveSlider OK; builds debug/release OK; emulador API 34 Demo: cajón limpio, linterna on→off vuelve al cajón y grabadora + fuera vuelve al cajón. |
+
+## 43. Liquid Glass de píldora y widgets con la receta CSS (ronda 96)
+
+| Pieza | Regla / valor |
+|---|---|
+| Tokens (`GlassStyle.kt`) | Tarjeta: relleno diagonal blanco `.16 → .10 → .05`, borde `.28`, inset superior `.65`, reflejo inferior `.15`, labio oscuro `.15`; píldora/tecla: vertical `.22 → .08`, borde `.30`, pulsado relleno `.34`, borde `.55`, escala `.90–.96`, lift 2 dp y resplandor de acento (violeta `#a855f7` en claves neutras); primario: diagonal blanco `.35 →` acento `.35`, borde `.50`, texto blanco; estado: negro `.20` / activo blanco `.12` + borde `.42`. |
+| Renderer (`LiquidGlass.kt`) | Cuerpo de la píldora/tarjeta: velo índigo `#0f1021`, relleno diagonal de la referencia, manchas primaria/secundaria/terciaria, gloss superior y sombra inferior; overlay: borde blanco con refracción de tema, línea interior de brillo/reflejo, destellos y lente inferior. La vista previa de estilo usa el fondo vibrante de la referencia dentro de su recuadro. |
+| Widgets | Solo con Liquid Glass activo (o acabado Cristal): `CardIconButton` como tecla/botón primario, `CallActionButton`, acciones de Tailscale, `NotificationPillButton`, `QuickControlTile` y chip de estado con punto luminoso, `WeatherChip`, `IdlePill`, `IdleStat`, botón de linterna y aviso de brillo fijo. `AppDrawerCard` con tarjeta/tiles de cristal; `IslandStackCard` sin borde duplicado. |
+| Fuera de alcance | Inicio, Ajustes, dock de Demo y tema principal de la app permanecen con el diseño original; los widgets en estilo sólido no cambian. |
+| Verificación | 311 unitarios OK (96 core + 215 app); 108 goldens + 2 `WaveSliderGestureTest` OK (3 goldens glass regrabados); builds debug/release OK; emulador API 34: píldora, tarjeta de música, controles rápidos, widget en reposo, mini-tarjeta y cajón de apps. |

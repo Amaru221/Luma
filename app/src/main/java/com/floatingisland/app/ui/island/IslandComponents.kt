@@ -48,6 +48,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.floatingisland.app.ui.rememberThrottledPhase
+import com.floatingisland.app.ui.theme.GlassStyle
+import com.floatingisland.app.ui.theme.LocalIslandPalette
+import com.floatingisland.app.ui.theme.glassPill
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.sin
@@ -270,6 +273,49 @@ fun CardIconButton(
     enabled: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    // Liquid Glass widget finish: round controls become reference glass keys / primary pills.
+    if (LocalCardGlassAlpha.current < 0.999f) {
+        val palette = LocalIslandPalette.current
+        val isWhite = container.alpha > 0.95f && container.red > 0.95f && container.green > 0.95f && container.blue > 0.95f
+        val isNeutral = container.alpha < 0.30f
+        val style = if (isWhite) GlassStyle.Primary else GlassStyle.Pill
+        val accent = when {
+            isWhite -> palette.primary
+            isNeutral -> null
+            else -> container
+        }
+        val active = !isWhite && !isNeutral
+        val resolvedTint = if (isWhite) Color.White else tint
+        Box(
+            modifier = modifier
+                .size(size)
+                .glassPill(
+                    interactionSource = interaction,
+                    accent = accent,
+                    style = style,
+                    active = active,
+                    pressedScale = 0.90f,
+                    liftDp = 2f,
+                    shadowElevation = 4.dp,
+                )
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (enabled) resolvedTint else resolvedTint.copy(alpha = 0.4f),
+                modifier = Modifier.size(iconSize),
+            )
+        }
+        return
+    }
     Box(
         modifier = modifier
             .size(size)
