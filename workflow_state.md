@@ -1209,6 +1209,18 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 97 - Release 1.8.4 (cerrado)
+
+- **Versión y build:** bump `versionCode 22` / `versionName 1.8.4`; 311 unitarios OK (96 core + 215 app); 108 goldens + 2 `WaveSliderGestureTest` OK; APK release firmado; `apksigner` v2 y `zipalign` OK; instalado/arrancado en emulador API 34 (`versionName=1.8.4`, `versionCode=22`).
+- **Contenido:** Liquid Glass de la píldora y sus widgets con la receta CSS (ronda 96) sobre todo 1.8.3 (cajón de apps, herramientas, YouTube/vídeo, llamadas VoIP, clima…); Inicio, Ajustes y dock de Demo sin cambios.
+- **Artefactos:** `releases/luma-1.8.4.apk` (2 046 099 B, SHA-256 `e2af625517a093c59f59c63a8674205b51db707e6ec5de40b40690530c991b83`), `releases/luma-1.8.4-mapping.txt.gz` (2 982 687 B, SHA-256 `d1aa2058f61feb5a58c5933729d1d40355947b9af88fcc99a67266b5c55ef7f1`), `releases/SHA256SUMS.txt`, `releases/RELEASE_NOTES.md` (EN solo 1.8.4) y READMEs ES/EN/FR/PT actualizados.
+- **Publicación:** commit de release en `main`, tag `v1.8.4` y GitHub Release publicada con APK + mapping: https://github.com/Amaru221/Luma/releases/tag/v1.8.4
+- **Pendiente:** validación física en Nothing A065 del overlay real, grabadora con micrófono físico, lanzar apps desde el cajón y YouTube real.
+
+---
+
+---
+
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
 
 - **Pospuestos al final por decisión del usuario:** N13 (App search real), N14 (colores por tarjeta; cubierto en la ronda 93 con acabado y color de acento por tarjeta), N15 (tema claro/contraste alto), N17 (región táctil real con `OnComputeInternalInsets` / limitación conocida).
@@ -1565,6 +1577,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 94 | R94 | Pedido: fix de responder llamadas y videollamadas WhatsApp; comprobar también Discord y demás (rama `feature/home-redesign`) | `VoipKit.parseCall` acepta `hasAnswerIntent`/`hasEndIntent`; `AppGraph` lee `EXTRA_ANSWER_INTENT`/`EXTRA_DECLINE_INTENT`/`EXTRA_HANG_UP_INTENT` de CallStyle y combina con acciones etiquetadas; envío con `MODE_BACKGROUND_ACTIVITY_START_ALLOWED` en Android 14+; etiquetas FR/PT para Answer/Decline/Hang up/Mute; botones de tarjeta con claves propias (Responder llamada / Colgar llamada / Rechazar llamada) | 310 unitarios OK (95 core + 215 app); 108 goldens + 2 WaveSlider OK; builds debug/release OK; emulador API 34: CallStyle de prueba Responder -> `Call action: Answer` y tarjeta en curso con temporizador, Colgar -> `Call action: Hang up` y píldora retirada | **Implementado y verificado en local** (pendiente WhatsApp/Discord reales en Nothing A065) |
 | 95 | R95 | Pedido: al abrir herramientas/widgets desde el cajón de acceso rápido, al volver atrás/cerrar volver al cajón; diseño limpio sin nombre ni cabecera; tema negro acorde a la app (rama `fix/app-drawer-return-and-design`) | `IslandReducer` devuelve `Expanded(drawer, …)` al cerrar/apagar herramientas encolando el cajón al frente (`FocusKeeping`); `AlertHold` vuelve al cajón; overlay/Demo usan `FocusKeeping` para herramientas y linterna apagada devuelve al cajón; `AppDrawerCard` sin cabecera ni contador, rejilla limpia, fondo negro/glass y acentos por herramienta; `IslandStage` oculta el cajón de la pila; dimensiones 84/108/196 dp | 311 unitarios OK (96 core + 215 app); 108 goldens + 2 WaveSlider OK; builds debug/release OK; emulador API 34 Demo: cajón limpio negro, linterna on→off vuelve al cajón, grabadora + toque fuera vuelve al cajón | **Implementado y verificado en local** (sin merge/push/release; pendiente Nothing A065 y Liquid Glass) |
 | 96 | R96 | Pedido: aplicar la receta CSS solo al Liquid Glass de la píldora y sus widgets, sin cambiar el tema principal de la app (rama `feature/liquid-glass-theme`) | `GlassStyle.kt` con tokens/helpers de tarjeta, tecla/píldora, primario y estado; `LiquidGlass.kt` con velo índigo, relleno diagonal, manchas de tema, borde/inset/destellos/lente y preview vibrante; controles y widgets de las tarjetas en cristal solo con Liquid Glass; `AppDrawerCard` glass; `IslandStackCard` sin borde duplicado; Inicio/Ajustes/Demo intactos | 311 unitarios OK (96 core + 215 app); 108 goldens + 2 WaveSlider OK (3 glass regrabados); builds debug/release OK; emulador API 34: píldora, tarjeta de música, controles rápidos, widget en reposo, mini-tarjeta y cajón de apps | **Implementado y verificado en local** (sin merge/push/release; pendiente Nothing A065) |
+| 97 | R97 | Publicar release 1.8.4 con el nuevo Liquid Glass de la píldora y sus widgets (ronda 96) sobre 1.8.3 | Bump `versionCode 22` / `versionName 1.8.4`; APK firmado `luma-1.8.4.apk` (2 046 099 B, SHA-256 `e2af6255...1b83`); mapping comprimido `luma-1.8.4-mapping.txt.gz` (2 982 687 B, SHA-256 `d1aa2058...7f1`); notas EN solo 1.8.4; READMEs ES/EN/FR/PT actualizados (311 tests, 2,05 MB, Liquid Glass CSS) | 311 unitarios OK (96 core + 215 app); 108 goldens + 2 WaveSlider OK; apksigner v2 y zipalign OK; instalado/arrancado en emulador API 34 (1.8.4 / 22) | **Hecho** |
 
 ---
 

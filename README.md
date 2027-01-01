@@ -9,7 +9,7 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%206-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="301 unit tests" src="https://img.shields.io/badge/tests-301%20passing-2EA043?style=flat-square">
+    <img alt="311 unit tests" src="https://img.shields.io/badge/tests-311%20passing-2EA043?style=flat-square">
     <img alt="108 goldens" src="https://img.shields.io/badge/goldens-108-2EA043?style=flat-square">
     <img alt="Release APK 2.0 MB" src="https://img.shields.io/badge/release%20APK-2.0%20MB-7C5CFF?style=flat-square">
     <img alt="Consumption ≈ 0.10 %/h" src="https://img.shields.io/badge/consumption-≈%200.10%20%25%2Fh-7C5CFF?style=flat-square">
@@ -32,21 +32,21 @@ Built with **Kotlin + Jetpack Compose**, with a pure core (no Android) for the s
 
 ---
 
-## 📥 Download · Release 1.8.3
+## 📥 Download · Release 1.8.4
 
 | File | What it is |
 |---|---|
-| **[`releases/luma-1.8.3.apk`](releases/luma-1.8.3.apk)** | **Signed** release APK (R8 + shrinkResources, 1,991,155 B ~ 1.99 MB), ready to install on Android 8.0+. Includes every 1.8.2 feature and fix (performance/battery optimizations, Tailscale loading transition, reliable video/paused seeking, flashlight brightness) plus **1.8.3**: long-press app drawer with up to 8 apps and tools (flashlight, recorder, stopwatch) in Material 3, and event-driven YouTube/video playback recognition. |
+| **[`releases/luma-1.8.4.apk`](releases/luma-1.8.4.apk)** | **Signed** release APK (R8 + shrinkResources, 2,046,099 B ~ 2.05 MB), ready to install on Android 8.0+. Includes every 1.8.3 feature and fix (long-press app drawer with up to 8 apps and tools, event-driven YouTube/video recognition, VoIP calls, weather widget and more) plus **1.8.4**: a new clear **Liquid Glass** finish for the floating pill and its widgets built from a CSS-style glass recipe (diagonal white sheen, white border, inner highlight/reflection, theme light spots, glass keys/buttons and quick-control tiles), with the decorative point-light dots removed. Home, Settings and the main app theme stay unchanged. |
 | [`releases/RELEASE_NOTES.md`](releases/RELEASE_NOTES.md) | Release notes in English for this version only (highlights, install, permissions, signature and how to reproduce it). It is also the body of the GitHub release. |
-| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 of the APK and compressed R8 mapping (`luma-1.8.3-mapping.txt.gz`). |
+| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 of the APK and compressed R8 mapping (`luma-1.8.4-mapping.txt.gz`). |
 | [`signing/`](signing/README.md) | Self-signed distribution key (`luma-release.jks` + `keystore.properties`) to rebuild the release with the same signature. |
 
-APK SHA-256: `7bf3a4db79e5b255d691ddd2138a0012a219d5f0dc18ffe097c190bf3062ea0f`.
+APK SHA-256: `e2af625517a093c59f59c63a8674205b51db707e6ec5de40b40690530c991b83`.
 
 **In-app updates:** in Home → **About version**, Luma checks the latest release on [GitHub Releases](https://github.com/Amaru221/Luma/releases) and downloads and installs it in one tap (with the “Install unknown apps” permission). To publish a new version: bump `versionCode`/`versionName`, build `.\gradlew.bat :app:assembleRelease`, copy the APK to `releases/luma-X.Y.Z.apk` and create the GitHub release with tag `vX.Y.Z` and that APK as asset (`gh release create vX.Y.Z releases/luma-X.Y.Z.apk --notes-file releases/RELEASE_NOTES.md`). Replace `RELEASE_NOTES.md` with **English notes for that version only** — do not carry over previous versions. Signing certificate (SHA-256): `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`.
 
 ```powershell
-adb install -r releases\luma-1.8.3.apk
+adb install -r releases\luma-1.8.4.apk
 ```
 
 > **Coming from a debug APK?** The release is signed with Luma's key, not the debug key: Android will not update over a different signature (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Uninstall the previous version first (its settings are lost) and install this APK; future releases with the same key will install on top.
@@ -55,7 +55,7 @@ adb install -r releases\luma-1.8.3.apk
 
 Luma is distributed **outside Google Play**, signed with its own distribution key (SHA-256 above) and asks for sensitive permissions (accessibility, overlay, notification access). Android and Play Protect may therefore show a warning or block the install. **The app is clean**: it has no trackers, no ads and no hidden network calls; the full source is in this repository and the APK matches the published SHA-256.
 
-- **Play Protect says the app is unsafe or blocks the install:** open **Play Store → profile → Play Protect → gear icon**, temporarily turn off **Scan apps with Play Protect**, install `luma-1.8.3.apk` **from Files or your browser** (the in-app updater cannot always show the "Install anyway" bypass), then turn Play Protect back on. If **More details → Install anyway** appears, use it.
+- **Play Protect says the app is unsafe or blocks the install:** open **Play Store → profile → Play Protect → gear icon**, temporarily turn off **Scan apps with Play Protect**, install `luma-1.8.4.apk` **from Files or your browser** (the in-app updater cannot always show the "Install anyway" bypass), then turn Play Protect back on. If **More details → Install anyway** appears, use it.
 - **"Access denied" when enabling Accessibility (Android 13+ restricted settings):** open **Settings → Apps → See all apps → Luma → ⋮ → Allow restricted settings** and confirm with your PIN/fingerprint, then enable **Accessibility → Downloaded apps → Luma**. If the menu is hidden, try enabling Accessibility once so the denial appears, then repeat.
 - **Verify it yourself:** compare the APK SHA-256 with `releases/SHA256SUMS.txt`, or let your **trusted AI agent** inspect the repository/source and the APK before installing. No hard feelings — checking is always a good idea.
 
@@ -70,7 +70,7 @@ Luma is distributed **outside Google Play**, signed with its own distribution ke
 - **Real integrations.** Notifications with inline reply, **music and video media** (YouTube, Flow…), flashlight, volume, battery, phone calls, **WhatsApp, Telegram, Signal, Discord, X, Instagram, Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky and Mastodon** (messages/social notifications with their **own brand icon by default**, contact name/photo, inline reply and VoIP calls), Tailscale, **weather with Open-Meteo fallback and a night landscape**, and system status alerts.
 - **Guided onboarding, rules and recovery.** Two-step permission onboarding with live status; **Do Not Disturb**, per-app cooldown, configurable TTL and foreground cleanup; active pill and queue recovery after process death; and **free pill ordering** with simultaneous Clock/Weather Idle widgets.
 - **Every pill, your way.** Tap the icon bubble (with pencil) on any Home row to open its **customization panel**: faithful live preview of the real pill, left/right sides, content animation and variants, **contact name or photo**, **each app's own brand icon**, 16 colors per side, fill, 5 shapes, 4 effects, a per-pill entrance animation with its own colour and the right-hand tick (8 icons, 5 frames, 15 colors + Auto). 29 icons for pills, alerts and cards remain available; Demo/Lab ones live in Settings → Icons → “Other icons”.
-- **Two capsule finishes.** **Normal** (classic black) or **Liquid Glass** (translucent glass with colored caustics, liquid sheen and luminous rim), with live preview and instant switching.
+- **Two capsule finishes.** **Normal** (classic black) or **Liquid Glass** (clear glass with diagonal white sheen, white border, inner highlight and glass widget controls), with live preview and instant switching.
 - **Adjustable camera hole.** Red guide with white ring over the real pill while you move the width and height sliders; height grows the capsule (up to 38 dp) and the ↑ ↓ ← → arrows move the island in 2 dp steps, always with **Reset**.
 - **Fast and light.** R8 release APK of **~2.0 MB**; cold start of **273.7 ms** with Baseline Profile on a Nothing A065; **≈ 0.10 %/h** battery measured in real use.
 
@@ -159,7 +159,7 @@ More than 200 screenshots of the process (emulator and Nothing A065) in [`docs/s
 | **Phone calls** | Dedicated pill and card with `TelephonyCallback`; Answer, Decline, Hang up and Mute; coexists with VoIP calls. |
 | **Music, video and volume** | `MediaSessionManager`: title, artist, real artwork, play/pause, previous/next and seek on the `MediaController`; `MediaSessionPolicy` also recognizes **videos** (YouTube, Flow…): `BUFFERING` or metadata-less sessions, with a media-key fallback if the app ignores transport. Real system volume with `AudioManager`, mute/unmute, physical key sync and **HUD** in the overlay. |
 | **Message pills: contact name or photo** | Choose **Counter / Name / Photo** for each chat app in the per-pill panel. **Name** replaces the right-wing counter with the sender's name in the app's brand colour; **Photo** uses the contact photo supplied by the notification (`MessagingStyle` sender icon or large icon) and falls back to the sender's initial. The capsule grows symmetrically so the camera hole stays centred, and the counter gets extra wing room so it no longer ellipsizes. |
-| **Liquid Glass** | Optional style (**Normal / Liquid Glass**) with live preview: light neutral iPhone/Astro-style glass drawn in Compose (alpha ~0.3–0.44, milky sheen, droplets, crisp white rim with halo, double refraction and bottom light); applied to pill, alerts, stacked pills and **all 16 cards** (translucent ~34 % backgrounds + glass frame) and stored in DataStore (`pill_style`). No native window blur to avoid locking the lock screen (introduced in withdrawn 1.3.4 and fixed in 1.3.5). |
+| **Liquid Glass** | Optional style (**Normal / Liquid Glass**) with live preview: clear CSS-style glass drawn in Compose (indigo `#0f1021` legibility veil, diagonal white sheen, theme light spots, white border with inner highlight/reflection, specular dashes and coloured lower lens line; no point-light dots); applied to the pill, alerts, stacked pills and **all 16 cards** (translucent ~34 % backgrounds + glass shell) with widget controls as glass keys/buttons and glass quick-control tiles; stored in DataStore (`pill_style`). No native window blur to avoid locking the lock screen (introduced in withdrawn 1.3.4 and fixed in 1.3.5). Home, Settings and the solid style keep their original theme. |
 | **Flashlight, battery and clock** | Real flashlight with `CameraManager` (level brightness if the HAL supports it; Nothing A065 reports fixed brightness). Battery, charging and Idle with time, weather and battery. |
 | **System status** | Icon + animated tick alerts for lock/unlock (padlock closes on lock and opens with the reverse animation on unlock, also over the lock screen), Wi-Fi, headphones, Bluetooth, airplane mode, Do Not Disturb, location, USB, hotspot, NFC, battery saver, silent/vibrate and mobile data. In Home, **individual switches** (same style as all other switches, with each alert's icon) to choose which ones to show, with “Clear all / Mark all”, stored in DataStore. |
 | **Tailscale, weather and quick controls** | Pill with animated padlock and **100 dp minimalist card** (one-line "VPN connected / disconnected" status, Connect / Disconnect and discreet "Open app" chip). **With the VPN disconnected it does not cover the Idle pill**, but remains an active pill: **swipe sideways to see it** (or promote it from the stack) and connect it; when the queue empties Idle returns. **Weather:** real reading from the phone's weather app, or **Open-Meteo** fallback over the internet (no extra app or API key). Location comes from **GPS/network** when permission is granted, otherwise from a coarse **IP lookup**; Home and Live show the source, an **IP location (approx.) / GPS location / Phone notification** badge, a clear notice and **Refresh / Allow GPS** buttons. Temperature, condition, feels like, H/L, UV, wind and humidity. The Idle card uses a **night landscape with crescent moon** at night and the day landscape by day (`is_day` from Open-Meteo when available, otherwise the real 24 h clock: night 19:00–05:59); the weather chip shows a moon instead of the sun at night. Quick controls with Internet panel, Bluetooth, DND and flashlight. |
@@ -236,7 +236,7 @@ flowchart TB
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# JVM tests (95 core + 206 app = 301)
+# JVM tests (96 core + 215 app = 311)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # Debug APK
@@ -245,7 +245,7 @@ cd Luma
 
 # R8-minified and SIGNED release APK (key in signing/luma-release.jks; see signing/README.md)
 ./gradlew :app:assembleRelease
-# → app/build/outputs/apk/release/app-release.apk  (~1.99 MB, signed and installable)
+# → app/build/outputs/apk/release/app-release.apk  (~2.05 MB, signed and installable)
 # (if signing/keystore.properties is missing, the build produces an unsigned app-release-unsigned.apk)
 
 # Non-debuggable release-like build for performance measurements
@@ -257,7 +257,7 @@ On Windows use `.\gradlew.bat` with the same arguments. Install and open:
 
 ```powershell
 # packaged (signed) release or freshly built debug APK
-adb install -r releases\luma-1.8.3.apk
+adb install -r releases\luma-1.8.4.apk
 # adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
@@ -302,15 +302,15 @@ python tools\perf_suite.py
 
 | Metric | Result | Where |
 |---|---|---|
-| Unit tests | **301 passing** (95 `island-core` + 206 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Unit tests | **311 passing** (96 `island-core` + 215 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
 | Golden screenshots | **108** Compose reference captures | `app/src/androidTest/assets/goldens/` |
 | Cold start · Nothing A065 (Android 16) | **273.7 ms** with Baseline Profile vs 311.2 ms without (**−12.1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animation with real touches · Nothing A065 | 1,153 frames, **0.35 % janky**, 0 missed vsyncs, **89.8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Startup and frames · API 34 emulator (no GPU) | 1,354 ms startup; comparable baseline across rounds | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
 | Consumption · Nothing A065 | **≈ 0.10 %/h** average (≈ 2.4 %/day): 0.15 %/h screen on, 0.04 %/h idle; CPU only | `workflow_state.md` (R30) |
-| APK size | debug **~18–21 MB** · signed R8 release **1.99 MB** (`releases/luma-1.8.3.apk`) · benchmark **1.63 MB** | `releases/` · `app/build/outputs/apk/` |
+| APK size | debug **~18–21 MB** · signed R8 release **2.05 MB** (`releases/luma-1.8.4.apk`) · benchmark **1.63 MB** | `releases/` · `app/build/outputs/apk/` |
 
-The **Baseline Profile** (290 class rules) is packaged in `assets/dexopt/baseline.prof` with `profileinstaller`. The `:benchmark` module uses official Macrobenchmark (`StartupTimingMetric` and `FrameTimingMetric`). Luma 1.8.3 throttles slow decorative animations to 20-30 fps, splits the Demo wallpaper into static and moving layers, pauses Demo outside the foreground and replaces background polling with event-driven sources; interactive morphing and gestures keep full refresh. Final FPS/battery validation on physical hardware is still pending (tracked as N18) and 120 Hz is not forced.
+The **Baseline Profile** (290 class rules) is packaged in `assets/dexopt/baseline.prof` with `profileinstaller`. The `:benchmark` module uses official Macrobenchmark (`StartupTimingMetric` and `FrameTimingMetric`). Luma 1.8.4 throttles slow decorative animations to 20-30 fps, splits the Demo wallpaper into static and moving layers, pauses Demo outside the foreground and replaces background polling with event-driven sources; interactive morphing and gestures keep full refresh. Final FPS/battery validation on physical hardware is still pending (tracked as N18) and 120 Hz is not forced.
 
 ---
 
