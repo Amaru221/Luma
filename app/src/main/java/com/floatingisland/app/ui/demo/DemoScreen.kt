@@ -187,7 +187,17 @@ fun DemoScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
             onBrightness = { fraction ->
                 deck.updateFlashlight { it.copy(brightness = fraction.coerceIn(0.05f, 1f)) }
             },
-            onPowerToggle = { deck.updateFlashlight { it.copy(isOn = !it.isOn) } },
+            onPowerToggle = {
+                val next = !deck.flashlight.isOn
+                deck.updateFlashlight { it.copy(isOn = next) }
+                if (!next) {
+                    // If the flashlight card was opened from the app drawer, turning it off closes the
+                    // tool and returns to the open drawer (same as the real overlay's TorchChanged off).
+                    val s = deck.coordinator.state.value
+                    val drawerWaiting = s is IslandState.Expanded && s.queue.any { it is AppDrawerItem }
+                    if (drawerWaiting) deck.coordinator.send(IslandIntent.Remove(deck.flashlight.key))
+                }
+            },
             onNotificationReply = {
                 scope.launch {
                     delay(900)
@@ -206,26 +216,23 @@ fun DemoScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
                 val entries = AppDrawerRepository.entriesForSelection(context, graph.settings.value.normalizedAppDrawerEntries)
                 val drawer = AppDrawerItem(entries = entries)
                 deck.appDrawer = drawer
-                if (deck.coordinator.state.value is IslandState.Expanded) {
-                    deck.coordinator.send(IslandIntent.Focus(drawer))
-                } else {
-                    deck.coordinator.send(IslandIntent.FocusKeeping(drawer))
-                    deck.coordinator.send(IslandIntent.Tap)
-                }
+                val wasExpanded = deck.coordinator.state.value is IslandState.Expanded
+                deck.coordinator.send(IslandIntent.FocusKeeping(drawer))
+                if (!wasExpanded) deck.coordinator.send(IslandIntent.Tap)
             },
             onDrawerEntry = { id ->
                 when {
                     id == AppDrawer.toolId(AppDrawerTool.Flashlight) -> {
                         deck.updateFlashlight { it.copy(isOn = true) }
-                        deck.coordinator.send(IslandIntent.Focus(deck.flashlight))
+                        deck.coordinator.send(IslandIntent.FocusKeeping(deck.flashlight))
                     }
                     id == AppDrawer.toolId(AppDrawerTool.Recorder) -> {
                         deck.updateRecording { it.copy(isPaused = false) }
-                        deck.coordinator.send(IslandIntent.Focus(deck.recording))
+                        deck.coordinator.send(IslandIntent.FocusKeeping(deck.recording))
                     }
                     id == AppDrawer.toolId(AppDrawerTool.Stopwatch) -> {
                         deck.updateStopwatch { it.copy(isRunning = true) }
-                        deck.coordinator.send(IslandIntent.Focus(deck.stopwatch))
+                        deck.coordinator.send(IslandIntent.FocusKeeping(deck.stopwatch))
                     }
                     id.startsWith(AppDrawer.APP_PREFIX) -> {
                         val packageName = id.removePrefix(AppDrawer.APP_PREFIX)

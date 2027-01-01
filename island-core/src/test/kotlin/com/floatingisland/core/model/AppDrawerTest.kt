@@ -17,6 +17,7 @@ class AppDrawerTest {
         isPlaying = true, accent = 0xFFFFB27D, accentSecondary = 0xFFB0446B,
     )
     private val charging = ChargingItem(percent = 76)
+    private val flashlight = FlashlightItem(isOn = true)
     private val entries = AppDrawerTool.entries.map { AppDrawerEntry(id = AppDrawer.toolId(it), label = it.id, tool = it) }
     private val drawer = AppDrawerItem(entries = entries)
 
@@ -47,15 +48,17 @@ class AppDrawerTest {
         assertEquals(3, IslandDimens.appDrawerColumns(6))
         assertEquals(4, IslandDimens.appDrawerColumns(7))
         assertEquals(4, IslandDimens.appDrawerColumns(8))
-        // 1-4 entries fit one row; 5-8 need two rows (5-6 in 3 cols, 7-8 in 4 cols).
+        // 1-4 entries fit one row; 5-8 need two rows (5-6 in 3 cols, 7-8 in 4 cols). Headerless grid:
+        // 14 dp top + grid + 14 dp bottom.
         assertEquals(IslandDimens.appDrawerHeight(0), IslandDimens.expandedHeight(AppDrawerItem()))
-        assertEquals(148f, IslandDimens.appDrawerHeight(1))
-        assertEquals(148f, IslandDimens.appDrawerHeight(4))
-        assertEquals(236f, IslandDimens.appDrawerHeight(5))
-        assertEquals(236f, IslandDimens.appDrawerHeight(8))
+        assertEquals(84f, IslandDimens.appDrawerHeight(0))
+        assertEquals(108f, IslandDimens.appDrawerHeight(1))
+        assertEquals(108f, IslandDimens.appDrawerHeight(4))
+        assertEquals(196f, IslandDimens.appDrawerHeight(5))
+        assertEquals(196f, IslandDimens.appDrawerHeight(8))
         assertEquals(96f, IslandDimens.compactWidth(drawer))
         assertEquals(IslandDimens.appDrawerHeight(entries.size), IslandDimens.expandedHeight(drawer))
-        assertEquals(148f, IslandDimens.expandedHeight(drawer))
+        assertEquals(108f, IslandDimens.expandedHeight(drawer))
     }
 
     @Test
@@ -79,6 +82,35 @@ class AppDrawerTest {
         assertEquals(
             IslandState.Dismissing(drawer, emptyList(), DismissTarget.Compact, charging),
             IslandReducer.reduce(IslandState.Expanded(drawer, listOf(charging)), IslandIntent.DismissActive),
+        )
+    }
+
+    @Test
+    fun `tools opened from the drawer return to the open drawer when closed`() {
+        val drawerOpen = IslandState.Expanded(drawer, listOf(music))
+        // FocusKeeping on the tool keeps the drawer first in the queue behind it.
+        val toolOpen = IslandReducer.reduce(drawerOpen, IslandIntent.FocusKeeping(flashlight))
+        assertEquals(IslandState.Expanded(flashlight, listOf(drawer, music)), toolOpen)
+
+        // Turning the tool off (Remove) returns to the drawer with the previous pill still queued.
+        assertEquals(
+            IslandState.Expanded(drawer, listOf(music)),
+            IslandReducer.reduce(toolOpen, IslandIntent.Remove(flashlight.key)),
+        )
+        // Closing the tool card (back/outside tap) returns to the drawer and keeps the live tool queued.
+        val expectedBack = IslandState.Expanded(drawer, listOf(flashlight, music))
+        assertEquals(expectedBack, IslandReducer.reduce(toolOpen, IslandIntent.Collapse))
+        assertEquals(expectedBack, IslandReducer.reduce(toolOpen, IslandIntent.SwipeUpDismiss))
+        assertEquals(expectedBack, IslandReducer.reduce(toolOpen, IslandIntent.Timeout(TimeoutKind.AutoCollapse)))
+        // Explicit close removes the tool and returns to the drawer.
+        assertEquals(
+            IslandState.Expanded(drawer, listOf(music)),
+            IslandReducer.reduce(toolOpen, IslandIntent.DismissActive),
+        )
+        // Closing the drawer itself still dismisses it back to the previous pill.
+        assertEquals(
+            IslandState.Dismissing(drawer, emptyList(), DismissTarget.Compact, music),
+            IslandReducer.reduce(drawerOpen, IslandIntent.Collapse),
         )
     }
 
