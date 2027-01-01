@@ -40,6 +40,15 @@ class IslandSettingsTest {
         assertTrue(d.telegramMessagesEnabled)
         assertFalse(d.telegramCallsEnabled)
         assertFalse(d.tailscalePillEnabled)
+        // N2: DND respect on by default; cooldown off and the original 6.5 s notification TTL preserved.
+        assertTrue(d.respectDndEnabled)
+        assertEquals(0, d.notificationCooldownSeconds)
+        assertEquals(0L, d.notificationCooldownMs)
+        assertEquals(6_500L, d.notificationTtlMs)
+        assertEquals(6_500L, d.normalizedNotificationTtlMs)
+        assertEquals(300, d.copy(notificationCooldownSeconds = 999).normalizedNotificationCooldownSeconds)
+        assertEquals(2_000L, d.copy(notificationTtlMs = 500L).normalizedNotificationTtlMs)
+        assertEquals(15_000L, d.copy(notificationTtlMs = 99_000L).normalizedNotificationTtlMs)
         // Essentials on, the rest off for the individual status pulses.
         assertEquals(
             setOf("Wifi", "Headphones", "Bluetooth", "Airplane", "Dnd"),

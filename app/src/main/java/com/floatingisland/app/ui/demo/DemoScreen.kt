@@ -303,12 +303,6 @@ fun DemoScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
                     }
                 }
             },
-            onOpenNotificationAccess = {
-                val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                runCatching { context.startActivity(intent) }
-            },
             onOpenSettings = { showSettings = true },
             onBack = onBack,
             modifier = Modifier

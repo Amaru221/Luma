@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FiberManualRecord
@@ -111,6 +112,13 @@ import com.floatingisland.app.events.SignalTest
 import com.floatingisland.app.events.DiscordTest
 import com.floatingisland.app.events.WhatsAppTest
 import com.floatingisland.app.events.WeatherTest
+import com.floatingisland.app.onboarding.permissionStepActionLabel
+import com.floatingisland.app.onboarding.permissionStepDoneSubtitle
+import com.floatingisland.app.onboarding.permissionStepIcon
+import com.floatingisland.app.onboarding.permissionStepOptionalSubtitle
+import com.floatingisland.app.onboarding.permissionStepPendingSubtitle
+import com.floatingisland.app.onboarding.permissionStepTitle
+import com.floatingisland.app.onboarding.rememberPermissionChecklist
 import com.floatingisland.app.ui.island.IslandStageController
 import com.floatingisland.app.ui.island.pressScale
 import com.floatingisland.app.ui.theme.IslandColors
@@ -135,7 +143,6 @@ fun DemoDock(
     controller: IslandStageController,
     overlayRunning: Boolean,
     onOverlayClick: () -> Unit,
-    onOpenNotificationAccess: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
@@ -233,7 +240,7 @@ fun DemoDock(
                 when (tab) {
                     0 -> DemoControls(deck, state, overlayRunning, onOverlayClick)
                     1 -> LabControls(deck, controller)
-                    else -> LiveControls(overlayRunning, onOverlayClick, onOpenNotificationAccess)
+                    else -> LiveControls(overlayRunning, onOverlayClick)
                 }
             }
         }
@@ -477,11 +484,12 @@ private fun callDurationLabel(ms: Long): String {
 private fun LiveControls(
     overlayRunning: Boolean,
     onOverlayClick: () -> Unit,
-    onOpenNotificationAccess: () -> Unit,
 ) {
     val context = LocalContext.current
     val graph = remember(context) { (context.applicationContext as FloatingIslandApp).graph }
+    val permissions = rememberPermissionChecklist(context)
     val status by graph.status.collectAsState()
+    val appSettings by graph.settings.collectAsState()
     val volumeState by graph.volume.collectAsState()
     val weatherReading by graph.weather.collectAsState()
     val weatherOnline by graph.weatherOnline.collectAsState()
@@ -530,26 +538,66 @@ private fun LiveControls(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        LiveSourceRow(
-            icon = Icons.Rounded.Notifications,
-            title = "Notification access",
-            subtitle = when {
-                !status.notificationAccess -> "Required for notifications & media sessions"
-                status.notificationListenerConnected -> "Granted · listener connected"
-                else -> "Granted · waiting for the system to bind"
-            },
+        // N6: checklist shared with the first-run onboarding and Home. Live status for the three key
+        // accesses, each with a direct button to its Android settings/permission; refreshes on resume.
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (status.notificationAccess) {
-                LivePill("Granted", IslandColors.MintBright, IslandColors.Mint.copy(alpha = 0.18f))
-            } else {
-                DockButton(
-                    icon = Icons.Rounded.Settings,
-                    label = "Enable",
-                    onClick = onOpenNotificationAccess,
-                    style = DockButtonStyle.Amber,
-                    height = 34.dp,
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Permisos de Luma",
+                    style = TextStyle(color = IslandColors.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                )
+                Text(
+                    text = "${permissions.checklist.doneCount} de ${permissions.checklist.requiredCount} listos",
+                    style = TextStyle(color = Color.White.copy(alpha = 0.55f), fontSize = 10.5.sp, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
                 )
             }
+        }
+        permissions.checklist.items.forEach { item ->
+            val step = item.step
+            val subtitle = when {
+                !item.required -> permissionStepOptionalSubtitle()
+                item.done -> permissionStepDoneSubtitle(step)
+                else -> permissionStepPendingSubtitle(step)
+            }
+            LiveSourceRow(
+                icon = permissionStepIcon(step),
+                title = permissionStepTitle(step),
+                subtitle = subtitle,
+            ) {
+                when {
+                    !item.required -> LivePill("N/A", Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.07f))
+                    item.done -> LivePill("Listo", IslandColors.MintBright, IslandColors.Mint.copy(alpha = 0.18f))
+                    else -> DockButton(
+                        icon = permissionStepIcon(step),
+                        label = permissionStepActionLabel(step),
+                        onClick = { permissions.request(step) },
+                        style = DockButtonStyle.Amber,
+                        height = 34.dp,
+                    )
+                }
+            }
+        }
+
+        // N2: live Do Not Disturb state driving the notification pill rule (calls/charging unaffected).
+        LiveSourceRow(
+            icon = Icons.Rounded.DoNotDisturbOn,
+            title = "No molestar",
+            subtitle = when {
+                !status.dndActive -> "Inactivo · las píldoras de notificaciones se muestran"
+                appSettings.respectDndEnabled -> "Activo · las píldoras de notificaciones no se muestran"
+                else -> "Activo · regla desactivada; las notificaciones se muestran"
+            },
+        ) {
+            LivePill(
+                text = if (status.dndActive) "On" else "Off",
+                content = if (status.dndActive) IslandColors.Amber else Color.White.copy(alpha = 0.6f),
+                container = if (status.dndActive) IslandColors.Amber.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.07f),
+            )
         }
 
         LiveSourceRow(
@@ -1064,7 +1112,11 @@ private fun LiveControls(
             label = if (overlayRunning) "Island live over apps · tap to stop" else "Launch floating island over apps",
             onClick = onOverlayClick,
             modifier = Modifier.fillMaxWidth(),
-            style = if (overlayRunning) DockButtonStyle.Active else DockButtonStyle.Outline,
+            style = when {
+                overlayRunning -> DockButtonStyle.Active
+                permissions.checklist.completed -> DockButtonStyle.Primary
+                else -> DockButtonStyle.Outline
+            },
         )
     }
 }

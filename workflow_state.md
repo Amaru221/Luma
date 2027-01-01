@@ -96,13 +96,13 @@
 | R61 | **E5 · Idle honesto, estilos y formatos:** `IdleItem.hasWeatherFor(settings)` (fuente real + switch Tiempo; Demo sintético aparte); `IdleCard` oculta chip/rango/stats/tono de clima y usa fondo neutro + fallback a reloj, sin abrir app del tiempo sin datos; píldora sin hueco y con hueco respetan Reloj/Tiempo/Both (con hueco: Tiempo = temp izq + batería/icono der); pila oculta clima sin datos; fecha localizada por idioma + 24 h; tests `IdleWeatherTest`, goldens nuevos `card_idle_no_weather`, `pill_idle_weather`, `hole_pill_idle_weather_style` | **Implementado y verificado en local** (ronda 61; 211 tests, 87 goldens OK; emulador + Nothing; pendiente commit/release) |
 | R60 | **E4 · Tailscale conectado, swipe y acceso a la hora:** Tailscale conectado solo se promueve en la transición real desconectado→conectado (sin rebote al deslizar); `Cycle` acepta `includeIdle`/`idleItem` e Idle entra en la rotación lateral con su reloj real aunque no esté en cola; el Idle elegido por el usuario no cede a carga; overlay y preview proveen `LocalAppLanguage` (fix E3 detectado al probar el móvil); **marca Tailscale sin traducir en los 4 idiomas, On/Off universales en alas/derecha y fecha-abreviaturas + hora 24 h del Idle normalizadas por idioma (`IdleClockFormat`)**; tests reducer/PillPolicy/IdleClockFormat | **Implementado y verificado en local** (ronda 60; 209 tests OK; Nothing A065 real: Tailscale on/off y swipe sin rebote, Idle con hora 24 h y fecha «Mar, 29 dic»; Tailscale dejado desconectado; pendiente commit/release) |
 | N1 | Reply inline real de notificaciones (RemoteInput + IME en overlay o pantalla de respuesta rápida) | **Hecho** (ronda 13): `ReplyKit` (plan de acciones + resultados), `AppGraph.sendReply`, `ReplyActivity` translúcida con teclado en tarea propia, pulso «Reply sent», Live → «Inline reply test» con notificación de prueba y receptor (`IslandReply`) |
-| N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | Pendiente |
+| N2 | Reglas de notificación: DND, filtros/cooldown por app, TTL y limpieza al volver a primer plano (filtros base + agrupación + dismiss ya hechos en P1) | **Hecho** (ronda 77): DND real (`NotificationRulePolicy`), cooldown por app configurable, TTL configurable (3-10 s), limpieza al volver a primer plano; 252 tests y verificado en emulador |
 | N3 | Persistencia/recuperación tras muerte del proceso: ajustes ya persistidos con DataStore (P3); falta persistir/recuperar la cola de eventos y re-sync completo | Parcial |
 | N4 | i18n ES/EN de la UI y textos de notificación | Pendiente |
 | N5 | Preferencias persistentes con DataStore | **Hecho** (P3) |
-| N6 | Onboarding guiado de permisos (overlay → acceso a notificaciones → notificaciones) | Parcial: Live tab abre ajustes; flujo guiado pendiente |
+| N6 | Onboarding guiado de permisos (overlay → acceso a notificaciones → notificaciones) | **Hecho** (ronda 76): `PermissionChecklist`/`PermissionAccess`/`OnboardingStore` + onboarding de 2 pasos con Skip y checklist compartida en Inicio/Live; verificado en emulador y tests |
 | N7 | Verificación con hardware real (música con MediaSession y carátula, linterna física, grabación). En emulador no hay reproductor con MediaSession ni flash físico | Parcial: P5.2 ejecutó y midió rendimiento en Nothing A065 (Android 16); música real, flash físico y grabación pendientes |
-| N8 | Limpieza de cola de notificaciones al volver a primer plano / TTL | Pendiente |
+| N8 | Limpieza de cola de notificaciones al volver a primer plano / TTL | **Hecho** (ronda 77, junto a N2): `removeAllNotificationItems("foreground")` cancela TTL y limpia píldoras de notificación activas/en cola/alert al volver Luma a primer plano; TTL configurable en DataStore |
 | N9 | Acciones RemoteInput filtradas hasta resolver N1 | **Hecho** (N1): la acción Reply con `RemoteInput` se muestra como botón primario y abre la superficie de respuesta; acciones directas y Dismiss siguen funcionando |
 | N10 | Media real en emulador no verificable visualmente (sí la lógica por tests) | Pendiente (entorno) |
 | N11 | Quick controls reales: Wi‑Fi/Avión → panel Internet, Bluetooth/DND → ajustes del sistema, Torch → `CameraManager.setTorchMode` real | **Hecho** (P3) |
@@ -897,23 +897,77 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
-## Punto activo: N6 - Onboarding guiado de permisos (propuesta, pendiente de «Adelante»)
+## Ronda 76 - N6: Onboarding guiado de permisos (cerrado)
 
-### Propuesta de alcance
-1. **Checklist de permisos con estado real:** pantalla/tarjeta de bienvenida (primera apertura) y
-   sección en Live con los tres accesos clave y su estado en vivo: (1) overlay de accesibilidad
-   (por encima de la barra de estado), (2) acceso a notificaciones, (3) permiso de notificaciones
-   (API 33+), cada uno con botón directo al ajuste correspondiente y detección al volver.
-2. **Flujo:** onboarding breve (1-2 pasos, con opción "Skip") que explique para qué sirve cada permiso;
-   el botón "Launch floating island over apps" y Live reutilizan el mismo estado, y al completar los
-   tres pasos se ofrece "Launch overlay".
-3. **Tests y verificación:** lógica pura del checklist (qué falta / siguiente paso / todo listo) en
-   tests unitarios; verificación en emulador con datos limpios y permisos revocados, completando los
-   pasos hasta ver el overlay sobre la barra de estado; capturas nuevas.
+### Pedido del usuario
+> "Adelante con la primera tarea" (N6, punto activo pendiente).
 
-### Definición de Done (N6)
-- [ ] Onboarding/checklist con estado real de permisos y accesos directos; primera apertura guiada.
-- [ ] Tests + builds + capturas + docs actualizadas.
+### Implementación
+- **Lógica pura (`onboarding/PermissionChecklist.kt`, 5 tests):** `PermissionStep` (Overlay -> NotificationAccess -> Notifications), `PermissionStatus`, `PermissionChecklist.evaluate` (`items` con done/required, `doneCount`, `requiredCount`, `nextStep`, `completed`; en Android < 13 POST_NOTIFICATIONS es opcional y no bloquea). `OnboardingPolicy.looksLikeExistingInstall` (instalación limpia vs actualización por timestamps).
+- **Persistencia y acceso Android:** `OnboardingStore` (SharedPreferences `luma_onboarding`, separado de DataStore para que Restablecer no repita el onboarding; instalaciones actualizadas se consideran completadas) y `PermissionAccess` (estado real de accesibilidad, listener de notificaciones y POST_NOTIFICATIONS; apertura de Ajustes de accesibilidad, acceso a notificaciones y ajustes de notificaciones de la app).
+- **Controlador compartido (`rememberPermissionChecklist`):** estado real + `request(step)`; se recalcula al volver de Ajustes (ON_RESUME) y al responder al permiso; si POST_NOTIFICATIONS queda denegado sin diálogo, abre los ajustes de notificaciones de Luma. Lo usan onboarding, Inicio y Live.
+- **Onboarding de 2 pasos (`ui/onboarding/OnboardingDialog.kt`):** (1) Bienvenida con LumaMark, explicación y botón Comenzar/Omitir; (2) checklist con progreso `x de y listos`, tres filas (icono, título, estado, botón directo Activar/Habilitar/Permitir o pill Listo), detección al volver y, al completar los tres, mensaje "Todo listo" + botón **Activar isla flotante sobre apps** (o Más tarde). Skip/back marcan completado. Material 3 oscuro como WhatsNewDialog, traducido ES/EN/FR/PT.
+- **Inicio:** la tarjeta de estado muestra "Revisar permisos · x de y" para reabrir el onboarding y revisar el mismo estado; el botón principal del overlay se mantiene. `finishOnboarding(launch=true)` reutiliza el arranque real del overlay.
+- **Live:** sección **Permisos de Luma** con progreso y las tres filas en vivo (sustituye la fila única de acceso a notificaciones), botones directos a cada ajuste/permiso, detección al volver y CTA de overlay resaltado cuando el checklist está completo. Se eliminó el callback `onOpenNotificationAccess` redundante.
+- **i18n:** 22 claves nuevas traducidas en `assets/i18n/{en,es,fr,pt}.json`.
+
+### Verificación en emulador API 34 (`opentv_phone`) - build final
+- **Instalación limpia** (desinstalar + instalar; POST_NOTIFICATIONS denegado, accesibilidad y listener desactivados): primera apertura muestra **Welcome to Luma** (`211_emulator_onboarding_welcome.png`); Get started -> checklist `0 of 3 ready` con Activate/Enable/Allow (`212_emulator_onboarding_checklist_0of3.png`).
+- **Overlay:** tap Activate abre `Settings$AccessibilitySettingsActivity`; al activar el servicio y volver, checklist `1 of 3 ready` con Accessibility overlay Ready (`213_emulator_onboarding_checklist_1of3.png`).
+- **Acceso a notificaciones:** tap Enable abre `Settings$NotificationAccessSettingsActivity`; al habilitar el listener y volver, `2 of 3 ready` (`214_emulator_onboarding_checklist_2of3.png`).
+- **Permiso de notificaciones:** tap Allow abre el diálogo del sistema "Allow Luma to send you notifications?" (`215_emulator_onboarding_notification_permission_dialog.png`); al permitir, `3 of 3 ready`, "All set · you can now launch the floating island" y botón "Activate floating island" (`217_emulator_onboarding_checklist_3of3.png`); permiso `granted=true`.
+- **Launch overlay:** pulsar "Activate floating island" marca `completed=true` en `shared_prefs/luma_onboarding.xml` y cierra el diálogo; Inicio muestra "Review permissions · 3 of 3" (`218_emulator_home_onboarding_done.png`); al volver al launcher aparece la píldora real sobre la barra de estado (ventanas `Luma`; logcat `IslandOverlay: state Compact(active=charging)` con la app en primer plano en `Hidden`; `219_emulator_onboarding_overlay_on_launcher.png`).
+- **Live 3/3:** Live muestra "Permisos de Luma · 3 of 3 ready" y las tres filas en Ready (`220_emulator_live_permissions_3of3.png`).
+- **Skip + persistencia:** segunda instalación limpia -> Skip marca `completed=true`, Inicio abre directamente sin welcome y Live muestra `0 of 3 ready` con Activate/Enable/Allow (`221_emulator_live_permissions_0of3.png`); desde Live, Enable abre `NotificationAccessSettingsActivity` y Activate abre `AccessibilitySettingsActivity`, manteniendo `0 of 3` al volver sin conceder. Tras `am force-stop` + relanzar, Inicio abre directamente sin onboarding.
+- **Tests/builds:** `PermissionChecklistTest` (5) -> **247 unitarios OK** (70 core + 177 app); **102 goldens OK** (`connectedDebugAndroidTest`); debug **19 431 760 B**, release firmada **1 878 715 B**.
+- **Limitación:** verificado en emulador API 34; falta pasada en Nothing A065 cuando esté conectado. El texto "Floating island stopped" leído por UiAutomator tras un dump se debe a que UiAutomator reconecta el servicio de accesibilidad; las ventanas y el logcat confirman la sesión activa.
+
+### Definición de Done (N6) - todas las casillas cumplidas
+- [x] Checklist de permisos con estado real en primera apertura (onboarding de 2 pasos con Skip) y sección en Live; botones directos y detección al volver.
+- [x] El botón de overlay de Inicio y Live reutilizan el mismo estado; al completar los tres accesos se ofrece Launch overlay.
+- [x] Lógica pura con tests unitarios; builds debug/release; goldens; verificación en emulador con capturas/logcat; docs actualizadas.
+
+---
+
+## Ronda 77 - N2/N8: Reglas de notificación (DND, cooldown por app, TTL) y limpieza al volver a primer plano (cerrado)
+
+### Pedido del usuario
+> "Siguiente tarea" (N2, siguiente propuesto; incluye N8)
+
+### Implementación
+- **Lógica pura (`events/NotificationRules.kt`, 5 tests):** `NotificationRulePolicy`: `isDndFilter` (PRIORITY/NONE/ALARMS sí; ALL/UNKNOWN no), `suppressedByDnd`, `notificationAllowed(pkg, settings, dndActive)` combinando con `PillPolicy`, `COOLDOWN_OPTIONS_SECONDS [0,15,30,60]`, `TTL_OPTIONS_MS [3,5,6.5,10] s`, normalización TTL 2-15 s y cooldown 0-300 s. `NotificationCooldown`: primera notificación permitida, siguientes de la misma app dentro de la ventana suprimidas sin extenderla, paquetes independientes, reset de reloj y `clear`.
+- **Ajustes (DataStore):** `respectDndEnabled` (default ON), `notificationCooldownSeconds` (default 0 = off), `notificationTtlMs` (default 6 500 ms = comportamiento original). Home añade el grupo **Reglas de notificación** con switch Respetar No molestar y carruseles de cooldown (Desactivado/15/30/60 s) y tiempo visible (3/5/6,5/10 s). `IslandSettingsTest` ampliado; 19 claves i18n nuevas en ES/EN/FR/PT.
+- **DND (`AppGraph` + overlay):** `AppGraph` lee el filtro real (`NotificationManager.currentInterruptionFilter`, `NotificationListenerService.currentInterruptionFilter` al conectar y `onInterruptionFilterChanged`), mantiene `LiveStatus.dndActive` y emite `IslandEvent.DndChanged`; log `IslandNotify: DND -> true/false (filter=...)`. El overlay bloquea/retira píldoras de notificación con `NotificationRulePolicy.notificationAllowed(...)` y `removeAllNotificationItems("dnd")` al activarse DND (log `clear notifications (dnd)`); llamadas, carga y otros principales no se tocan. Live añade la fila **No molestar** con On/Off y texto en vivo.
+- **Cooldown por app:** en `NotificationGroupChanged` con `isNewPost`, `NotificationCooldown.tryAnnounce` decide si se anuncia; dentro de la ventana no se reanuncia ni se reinicia TTL: si la píldora de la app ya está en escena se actualiza payload/contador con `Update`, y si no está se omite (log `cooldown suppress <pkg> (window=...)`). Pasado el periodo vuelve a anunciarse.
+- **TTL configurable:** `scheduleNotificationHide` usa `graph.settings.value.normalizedNotificationTtlMs`; `PresencePolicy.autoReleaseMs(item, notificationStayMs)` acepta el TTL como parámetro puro (default original 6 500 ms).
+- **Limpieza al volver a primer plano (N8):** en `OverlayState.appVisible.collect`, cuando `visible && !appInForeground` (vuelta real desde segundo plano, no arranque en primer plano) se ejecuta `removeAllNotificationItems("foreground")`: cancela jobs de TTL, limpia nonces y retira píldoras de notificación activas/en cola/alert sin tocar principales; log `clear notifications (foreground): N`. Las notificaciones publicadas con Luma ya en primer plano mantienen el flujo de pruebas Live.
+
+### Verificación en emulador API 34 (`opentv_phone`) - build final
+- Home: grupo **Reglas de notificación** visible y localizado (`222_emulator_home_notification_rules.png`); seleccionados cooldown 15 s y TTL 3 s (`223_emulator_home_notification_rules_configured.png`), persistidos tras `install -r`.
+- **TTL 3 s:** `cmd notification post -S bigtext -t ... com.android.shell` -> `00:59:23.641 state Compact(active=notification:com.android.shell, queue=[])` y auto-retirada a `00:59:26.656 state Compact(active=idle, queue=[])` (~3,0 s); captura de la píldora `224_emulator_notification_pill_ttl.png`.
+- **Cooldown 15 s:** segundo post de `com.android.shell` ~9 s después -> `cooldown suppress com.android.shell (window=15000ms)` sin nueva píldora; post posterior fuera de ventana (>15 s) -> vuelve a mostrarse `Compact(active=notification:com.android.shell)`.
+- **DND on:** `IslandNotify: DND -> true (filter=3)`; notificación nueva -> `DND suppress com.android.shell` y no aparece; con una notificación visible, activar DND -> `clear notifications (dnd): 1` y desaparece de la cola; carga (`Compact(active=charging)`) y llamada (`Compact(active=call)`) siguen funcionando bajo DND. `set_dnd off` -> `DND -> false (filter=1)` y nuevas notificaciones aparecen. Live muestra **No molestar On** (`225_emulator_live_dnd_on.png`) y cambia a **Off** en vivo (`226_emulator_live_dnd_off.png`).
+- **Limpieza al volver (N8):** notificación visible en el launcher -> abrir Luma -> `clear notifications (foreground): 1` y `Compact(active=idle)`; al volver al launcher no reaparece la notificación vieja.
+- **Tests/builds:** `NotificationRulePolicyTest` (5) -> **252 unitarios OK** (70 core + 182 app); **102 goldens OK** (`connectedDebugAndroidTest`); debug **19 431 990 B**; release firmada **1 880 167 B**.
+- **Limitación:** verificado en emulador API 34; pasada en Nothing A065 pendiente.
+
+### Definición de Done (N2/N8) - todas las casillas cumplidas
+- [x] Reglas DND/por app/TTL con switches, persistencia DataStore y tests puros.
+- [x] Limpieza de la cola/píldoras de notificación al volver a primer plano y TTL configurable.
+- [x] Verificación en emulador con capturas/logcat; docs actualizadas.
+
+---
+
+## Punto activo: N3 - Persistencia/recuperación tras muerte del proceso (siguiente propuesto, pendiente de "Adelante")
+
+Alcance propuesto:
+1. Persistir/recuperar el estado activo de fuentes reales (cola de píldoras, notificaciones activas, llamada/música/carga) tras muerte del proceso o `force-stop` suave.
+2. Resync completo al reconectar overlay/servicios sin duplicar píldoras ni perder la cola.
+3. Tests puros de la política de recuperación y verificación en emulador.
+
+### Definición de Done (N3)
+- [ ] Recuperación de estado/cola tras muerte del proceso con resync completo y tests.
+- [ ] Verificación en emulador; docs.
 
 ---
 

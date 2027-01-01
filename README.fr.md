@@ -365,7 +365,7 @@ Luma/
 2. **Documentation :** README en anglais par défaut avec versions espagnole, française et portugaise ; notes de version en anglais par version.
 3. **Internationalisation :** localisation de l'app ES / EN / FR / PT livrée dans la 1.7.0 (langue système automatique, anglais en secours) ; garder les nouvelles chaînes synchronisées dans les quatre langues.
 4. **Suites de l'audit UX :** swipe/horloge avec Tailscale, Idle honnête sans météo de démo, priorités et HUD de volume cohérents, finitions Accueil/Réglages.
-5. **N6 — Onboarding guidé des permissions :** checklist avec état réel et premier lancement.
+5. **N6 - Onboarding guidé des permissions (fait) :** accueil en 2 étapes avec Passer, checklist en direct pour la superposition d'accessibilité, l'accès aux notifications et l'autorisation des notifications, réutilisée dans Accueil et Live.
 6. **N18 — Démo à 60/90/120 fps :** optimiser le coût continu du fond d'écran et de la waveform.
 7. **N19 — Baseline Profile method-level :** exécuter `BaselineProfileRule` dans un environnement qui le permet.
 

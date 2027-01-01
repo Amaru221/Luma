@@ -57,8 +57,8 @@ object PresencePolicy {
      * Milliseconds a pill may stay on stage before auto-releasing it, or null when it is persistent
      * (principals and every other live/demo card keep their previous behaviour).
      */
-    fun autoReleaseMs(item: IslandItem): Long? = when (item) {
-        is NotificationItem -> NOTIFICATION_STAY_MS
+    fun autoReleaseMs(item: IslandItem, notificationStayMs: Long = NOTIFICATION_STAY_MS): Long? = when (item) {
+        is NotificationItem -> notificationStayMs
         is VolumeItem -> VOLUME_HUD_MS
         is NoticeItem -> item.alert.holdMs
         else -> null

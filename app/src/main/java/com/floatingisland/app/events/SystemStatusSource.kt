@@ -281,8 +281,7 @@ class SystemStatusSource(
         update(SystemStatus.Dnd, isDnd(filter))
     }
 
-    private fun isDnd(filter: Int): Boolean =
-        filter != NotificationManager.INTERRUPTION_FILTER_ALL && filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+    private fun isDnd(filter: Int): Boolean = NotificationRulePolicy.isDndFilter(filter)
 
     // ------------------------------------------------------------------------------------------- location
 

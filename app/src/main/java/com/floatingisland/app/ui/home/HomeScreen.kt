@@ -35,7 +35,9 @@ import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Info
@@ -101,6 +103,8 @@ import com.floatingisland.app.events.SystemStatus
 import com.floatingisland.app.events.iconSlot
 import com.floatingisland.app.events.label
 import com.floatingisland.app.events.tickSlot
+import com.floatingisland.app.onboarding.OnboardingStore
+import com.floatingisland.app.onboarding.rememberPermissionChecklist
 import com.floatingisland.app.overlay.OverlayState
 import com.floatingisland.app.ui.island.EntranceEffectPreview
 import com.floatingisland.app.ui.island.BrandGlyph
@@ -109,6 +113,7 @@ import com.floatingisland.app.ui.island.brandTint
 import com.floatingisland.app.ui.island.entranceEffectDescription
 import com.floatingisland.app.ui.island.PillStylePreview
 import com.floatingisland.app.ui.island.slotVectorFor
+import com.floatingisland.app.ui.onboarding.OnboardingDialog
 import com.floatingisland.app.ui.settings.AboutVersionDialog
 import com.floatingisland.app.ui.settings.ChoiceCarousel
 import com.floatingisland.app.ui.settings.IconSlotEditorDialog
@@ -141,6 +146,9 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
     var showAppearance by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var iconEditTarget by remember { mutableStateOf<IconEditTarget?>(null) }
+    var onboardingCompleted by remember { mutableStateOf(OnboardingStore.isCompleted(context)) }
+    var showOnboarding by remember { mutableStateOf(false) }
+    val permissions = rememberPermissionChecklist(context)
     val weather by graph.weather.collectAsState()
     val weatherOnline by graph.weatherOnline.collectAsState()
     var locationGranted by remember {
@@ -202,6 +210,16 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
     }
 
     fun update(transform: (IslandSettings) -> IslandSettings) = graph.updateSettings(transform)
+
+    val onboardingVisible = !onboardingCompleted || showOnboarding
+    val finishOnboarding: (Boolean) -> Unit = { launch ->
+        if (launch) {
+            if (!overlayActive) onToggleOverlay() else OverlayState.start(context)
+        }
+        OnboardingStore.markCompleted(context)
+        onboardingCompleted = true
+        showOnboarding = false
+    }
 
     Box(
         modifier = modifier
@@ -304,20 +322,22 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                             fontSize = 13.5.sp,
                         )
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { OverlayState.openAccessibilitySettings(context) }) {
-                            Text("Accesibilidad", fontSize = 12.sp)
-                        }
-                        TextButton(
-                            onClick = {
-                                val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                runCatching { context.startActivity(intent) }
-                            }
-                        ) {
-                            Text("Acceso a notificaciones", fontSize = 12.sp)
-                        }
+                    TextButton(
+                        onClick = { showOnboarding = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Checklist,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Revisar permisos · ${permissions.checklist.doneCount} de ${permissions.checklist.requiredCount}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
             }
@@ -562,6 +582,87 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                     tickSlot = TickSlot.Navigation,
                     onEdit = { iconEditTarget = it },
                 )
+            }
+
+            PillGroup(
+                title = "Reglas de notificación",
+                subtitle = "No molestar, cooldown por app y tiempo visible de las notificaciones",
+            ) {
+                FeatureSwitchRow(
+                    icon = Icons.Rounded.DoNotDisturbOn,
+                    title = "Respetar No molestar",
+                    subtitle = "No muestra píldoras de notificaciones mientras No molestar está activo; llamadas y carga siguen",
+                    checked = settings.respectDndEnabled,
+                    onCheckedChange = { value -> update { it.copy(respectDndEnabled = value) } },
+                )
+                RowDivider()
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Text(
+                        text = "Cooldown por app",
+                        style = TextStyle(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                    Text(
+                        text = "Limita cuántas veces se anuncia una misma app seguidas",
+                        style = TextStyle(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    ChoiceCarousel {
+                        listOf(
+                            0 to "Desactivado",
+                            15 to "15 s",
+                            30 to "30 s",
+                            60 to "60 s",
+                        ).forEach { (seconds, label) ->
+                            FilterChip(
+                                selected = settings.normalizedNotificationCooldownSeconds == seconds,
+                                onClick = { update { it.copy(notificationCooldownSeconds = seconds) } },
+                                label = { Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium) },
+                            )
+                        }
+                    }
+                }
+                RowDivider()
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Text(
+                        text = "Tiempo visible de las notificaciones",
+                        style = TextStyle(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                    Text(
+                        text = "Cuánto permanece una píldora de notificación antes de volver a la anterior",
+                        style = TextStyle(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    ChoiceCarousel {
+                        listOf(
+                            3_000L to "3 s",
+                            5_000L to "5 s",
+                            6_500L to "6,5 s",
+                            10_000L to "10 s",
+                        ).forEach { (ms, label) ->
+                            FilterChip(
+                                selected = settings.normalizedNotificationTtlMs == ms,
+                                onClick = { update { it.copy(notificationTtlMs = ms) } },
+                                label = { Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium) },
+                            )
+                        }
+                    }
+                }
             }
 
             PillGroup(
@@ -872,6 +973,13 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
             settings = settings,
             onUpdate = { transform -> update(transform) },
             onDismiss = { iconEditTarget = null },
+        )
+    }
+
+    if (onboardingVisible) {
+        OnboardingDialog(
+            onDismiss = { finishOnboarding(false) },
+            onLaunchOverlay = { finishOnboarding(true) },
         )
     }
 }

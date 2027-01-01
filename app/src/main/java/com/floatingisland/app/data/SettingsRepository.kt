@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -65,6 +66,9 @@ class SettingsRepository(
         val idlePill = booleanPreferencesKey("idle_pill_enabled")
         val lockPills = booleanPreferencesKey("lock_pills_enabled")
         val pillTailscale = booleanPreferencesKey("pill_tailscale_enabled")
+        val respectDnd = booleanPreferencesKey("respect_dnd_enabled")
+        val notificationCooldown = intPreferencesKey("notification_cooldown_seconds")
+        val notificationTtl = longPreferencesKey("notification_ttl_ms")
         val statusPulses = booleanPreferencesKey("status_pulses_enabled")
         val disabledStatusPulses = stringSetPreferencesKey("disabled_status_pulses")
         val entranceEffect = stringPreferencesKey("entrance_effect")
@@ -128,6 +132,9 @@ class SettingsRepository(
                         idlePillEnabled = prefs[Keys.idlePill] ?: IslandSettings.DEFAULTS.idlePillEnabled,
                         lockPillsEnabled = prefs[Keys.lockPills] ?: IslandSettings.DEFAULTS.lockPillsEnabled,
                         tailscalePillEnabled = prefs[Keys.pillTailscale] ?: IslandSettings.DEFAULTS.tailscalePillEnabled,
+                        respectDndEnabled = prefs[Keys.respectDnd] ?: IslandSettings.DEFAULTS.respectDndEnabled,
+                        notificationCooldownSeconds = prefs[Keys.notificationCooldown] ?: IslandSettings.DEFAULTS.notificationCooldownSeconds,
+                        notificationTtlMs = prefs[Keys.notificationTtl] ?: IslandSettings.DEFAULTS.notificationTtlMs,
                         statusPulsesEnabled = prefs[Keys.statusPulses] ?: IslandSettings.DEFAULTS.statusPulsesEnabled,
                         disabledStatusPulses = prefs[Keys.disabledStatusPulses] ?: IslandSettings.DEFAULTS.disabledStatusPulses,
                         entranceEffect = prefs[Keys.entranceEffect].toEnum(EntranceEffect.None),
@@ -182,6 +189,8 @@ class SettingsRepository(
                 islandOffsetYDp = it.normalizedIslandOffsetYDp,
                 pillWidthDp = it.normalizedPillWidthDp,
                 pillHeightDp = it.normalizedPillHeightDp,
+                notificationCooldownSeconds = it.normalizedNotificationCooldownSeconds,
+                notificationTtlMs = it.normalizedNotificationTtlMs,
             )
         }
         _settings.value = next
@@ -223,6 +232,9 @@ class SettingsRepository(
                     prefs[Keys.idlePill] = next.idlePillEnabled
                     prefs[Keys.lockPills] = next.lockPillsEnabled
                     prefs[Keys.pillTailscale] = next.tailscalePillEnabled
+                    prefs[Keys.respectDnd] = next.respectDndEnabled
+                    prefs[Keys.notificationCooldown] = next.notificationCooldownSeconds
+                    prefs[Keys.notificationTtl] = next.notificationTtlMs
                     prefs[Keys.statusPulses] = next.statusPulsesEnabled
                     prefs[Keys.disabledStatusPulses] = next.disabledStatusPulses
                     prefs[Keys.entranceEffect] = next.entranceEffect.name

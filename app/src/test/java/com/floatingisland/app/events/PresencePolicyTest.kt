@@ -47,6 +47,8 @@ class PresencePolicyTest {
     fun `notifications and volume are transient with a bounded stay`() {
         assertTrue(PresencePolicy.isTransient(notification))
         assertEquals(PresencePolicy.NOTIFICATION_STAY_MS, PresencePolicy.autoReleaseMs(notification))
+        // N2: the notification TTL is configurable; explicit value overrides the default stay.
+        assertEquals(10_000L, PresencePolicy.autoReleaseMs(notification, notificationStayMs = 10_000L))
         assertTrue(PresencePolicy.isTransient(volume))
         assertEquals(PresencePolicy.VOLUME_HUD_MS, PresencePolicy.autoReleaseMs(volume))
         // other cards (demo widgets, navigation, notes…) keep their previous behaviour

@@ -90,6 +90,8 @@ sealed interface IslandEvent {
     data class WeatherChanged(val reading: WeatherReading) : IslandEvent
     /** A system state changed (Wi-Fi, headphones, Bluetooth, airplane, DND, location, USB…). */
     data class SystemStatusChanged(val status: SystemStatus, val on: Boolean) : IslandEvent
+    /** N2: Do Not Disturb state changed (drives notification pill gating in the overlay). */
+    data class DndChanged(val active: Boolean) : IslandEvent
 }
 
 /** UI-facing live status shown in the "Live" tab. */
@@ -136,4 +138,6 @@ data class LiveStatus(
     /** Tailscale control pill status. */
     val tailscaleInstalled: Boolean = false,
     val tailscaleConnected: Boolean = false,
+    /** N2: current system Do Not Disturb filter (shown in Live so the rule can be verified). */
+    val dndActive: Boolean = false,
 )

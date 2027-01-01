@@ -363,7 +363,7 @@ Luma/
 2. **Documentation:** English README by default with Spanish, French and Portuguese versions; English release notes per version.
 3. **Internationalization:** ES / EN / FR / PT app localization delivered in 1.7.0 (automatic system language, English fallback); keep new strings in sync across the four languages.
 4. **UX audit follow-ups:** Tailscale swipe/clock access, honest Idle without demo weather, priorities and volume HUD coherence, Home/Settings polish.
-5. **N6 — Guided permissions onboarding:** checklist with real state and first-run flow.
+5. **N6 - Guided permissions onboarding (done):** first-run 2-step welcome with Skip, live checklist for accessibility overlay, notification access and notifications, reused by Home and Live.
 6. **N18 — Demo at 60/90/120 fps:** optimize the continuous cost of the wallpaper and waveform.
 7. **N19 — Method-level Baseline Profile:** run `BaselineProfileRule` in an environment that allows it.
 

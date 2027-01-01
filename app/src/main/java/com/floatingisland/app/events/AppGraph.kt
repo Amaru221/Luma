@@ -2,6 +2,7 @@ package com.floatingisland.app.events
 
 import android.Manifest
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.ComponentName
@@ -109,6 +110,13 @@ class AppGraph(private val context: Context) {
     private val voipCalls = LinkedHashMap<String, VoipCallState>()
     private val voipCallTickers = HashMap<String, Job>()
 
+    /** Last interruption filter reported by the system (N2: Do Not Disturb gating for notifications). */
+    @Volatile
+    private var interruptionFilter: Int = NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+
+    /** True while the system Do Not Disturb / priority-only / alarms-only filter is active. */
+    fun isDndActive(): Boolean = NotificationRulePolicy.isDndFilter(interruptionFilter)
+
     /** Snapshot of the current VoIP call notification of one app (parsed from CallStyle/call actions). */
     private class VoipCallState(
         var notificationKey: String,
@@ -180,6 +188,31 @@ class AppGraph(private val context: Context) {
         initCallSource()
         initTailscale()
         initSystemStatus()
+        readCurrentInterruptionFilter()
+    }
+
+    private fun readCurrentInterruptionFilter() {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val filter = runCatching { nm.currentInterruptionFilter }.getOrNull() ?: return
+        applyInterruptionFilter(filter, announce = false)
+    }
+
+    /**
+     * Stores the latest interruption filter and updates [LiveStatus.dndActive]. When [announce] is true
+     * and the DND state actually changed, [IslandEvent.DndChanged] is emitted so the overlay can silence
+     * or release notification pills (calls and charging are never affected).
+     */
+    private fun applyInterruptionFilter(filter: Int, announce: Boolean) {
+        val wasDnd = NotificationRulePolicy.isDndFilter(interruptionFilter)
+        interruptionFilter = filter
+        val nowDnd = NotificationRulePolicy.isDndFilter(filter)
+        if (_status.value.dndActive != nowDnd) {
+            _status.value = _status.value.copy(dndActive = nowDnd)
+        }
+        if (wasDnd != nowDnd) {
+            Log.i("IslandNotify", "DND -> $nowDnd (filter=$filter)")
+            if (announce) emit(IslandEvent.DndChanged(nowDnd))
+        }
     }
 
     // ------------------------------------------------------------------------------------------ system status
@@ -197,6 +230,7 @@ class AppGraph(private val context: Context) {
     /** Called by the notification listener when the interruption filter (DND) changes. */
     fun onInterruptionFilterChanged(filter: Int) {
         statusSource?.onInterruptionFilterChanged(filter)
+        applyInterruptionFilter(filter, announce = true)
     }
 
     // ------------------------------------------------------------------------------------------ tailscale
@@ -881,6 +915,10 @@ class AppGraph(private val context: Context) {
             notificationAccess = isListenerEnabled(),
             notificationListenerConnected = true,
         )
+        // Read the current DND state before emitting the active groups so resync is filtered correctly.
+        runCatching { service.currentInterruptionFilter }.getOrNull()?.let {
+            applyInterruptionFilter(it, announce = false)
+        }
         val active = runCatching { service.activeNotifications }.getOrNull().orEmpty()
         grouper.clear()
         actionsByKey.clear()

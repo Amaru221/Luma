@@ -54,6 +54,8 @@ import com.floatingisland.app.events.AppGraph
 import com.floatingisland.app.events.BatteryAlert
 import com.floatingisland.app.events.BatteryAlertTracker
 import com.floatingisland.app.events.IslandEvent
+import com.floatingisland.app.events.NotificationCooldown
+import com.floatingisland.app.events.NotificationRulePolicy
 import com.floatingisland.app.events.PillPolicy
 import com.floatingisland.app.events.PresencePolicy
 import com.floatingisland.app.events.SystemStatus
@@ -189,8 +191,10 @@ class IslandOverlaySession(
     private val batteryAlerts = BatteryAlertTracker()
     private var lastAppliedSettings: IslandSettings? = null
     private var lastVisualState: String? = null
-    /** Countdown jobs of transient notifications (they release the stage after PresencePolicy.NOTIFICATION_STAY_MS). */
+    /** Countdown jobs of transient notifications (they release the stage after the configured TTL). */
     private val notificationHideJobs = HashMap<String, Job>()
+    /** Per-app announcement cooldown (N2): suppresses repeated announcements of the same app. */
+    private val notificationCooldown = NotificationCooldown()
     /** Auto-release job of the current compact transient notice (battery, status, feedback). */
     private var noticeHideJob: Job? = null
     /**
@@ -524,6 +528,7 @@ class IslandOverlaySession(
         idleChosenByUser = false
         lastTailscaleConnected = false
         pendingConnectedTailscalePromotion = false
+        notificationCooldown.clear()
 
         applySettings(graph.settings.value)
         scope.launch { graph.settings.collect { settings -> applySettings(settings) } }
@@ -658,7 +663,11 @@ class IslandOverlaySession(
         }
         scope.launch {
             OverlayState.appVisible.collect { visible ->
+                val returnedToForeground = visible && !appInForeground
                 appInForeground = visible
+                // N2/N8: when Luma comes back to the foreground, drop any notification pill/queue that was
+                // left over (and cancel its TTL timers) so nothing stale pops up when leaving the app.
+                if (returnedToForeground) removeAllNotificationItems("foreground")
                 refreshVisibility()
             }
         }
@@ -796,6 +805,8 @@ class IslandOverlaySession(
         coordinator.autoCollapseEnabled = settings.autoCollapseEnabled
         coordinator.autoCollapseMsOverride = if (settings.autoCollapseEnabled) settings.autoCollapseMs else 0L
         pruneDisabled(settings)
+        // N2: DND or a freshly enabled "Respect Do Not Disturb" switch clears notification pills at once.
+        if (settings.respectDndEnabled && graph.isDndActive()) removeAllNotificationItems("dnd-rule")
         if (previous != null && featureFlagsChanged(previous, settings)) {
             if (settings.pillChargingEnabled && charging.isCharging) {
                 val state = coordinator.state.value
@@ -895,7 +906,8 @@ class IslandOverlaySession(
             a.telegramCallsEnabled != b.telegramCallsEnabled ||
             a.idlePillEnabled != b.idlePillEnabled ||
             a.lockPillsEnabled != b.lockPillsEnabled ||
-            a.tailscalePillEnabled != b.tailscalePillEnabled
+            a.tailscalePillEnabled != b.tailscalePillEnabled ||
+            a.respectDndEnabled != b.respectDndEnabled
 
     private inline fun <reified T : IslandItem> updateActive(crossinline transform: (T) -> T) {
         val active = coordinator.state.value.displayItem
@@ -930,25 +942,21 @@ class IslandOverlaySession(
 
             is IslandEvent.NotificationGroupChanged -> {
                 val group = event.group
-                if (!PillPolicy.notificationAllowed(group.packageName, settings)) {
-                    cancelNotificationHide("notification:${group.packageName}")
-                    coordinator.send(IslandIntent.Remove("notification:${group.packageName}"))
+                val key = "notification:${group.packageName}"
+                // N2: package/category switch and the optional Do Not Disturb rule gate all notification pills.
+                if (!NotificationRulePolicy.notificationAllowed(group.packageName, settings, graph.isDndActive())) {
+                    if (NotificationRulePolicy.suppressedByDnd(settings, graph.isDndActive())) {
+                        Log.i(TAG, "DND suppress ${group.packageName}")
+                    }
+                    cancelNotificationHide(key)
+                    notificationNonces.remove(key)
+                    coordinator.send(IslandIntent.Remove(key))
                     return
                 }
                 val latest = group.latest
                 val brand = chatBrandForPackage(group.packageName)
                 val contactDisplay = settings.messageContactDisplayFor(messageContactKeyForBrand(brand))
-                val key = "notification:${group.packageName}"
-                // A new post bumps the serial so the compact pill replays its entrance; payload refreshes
-                // and service resyncs keep the previous serial, so they update in place without replaying.
-                val nonce = if (event.isNewPost) {
-                    val next = ++announceSerial
-                    notificationNonces[key] = next
-                    next
-                } else {
-                    notificationNonces[key] ?: 0L
-                }
-                val item = NotificationItem(
+                fun buildItem(nonce: Long) = NotificationItem(
                     key = key,
                     appLabel = if (group.count > 1) "${group.appLabel} · ${group.count}" else group.appLabel,
                     sender = latest.title,
@@ -964,6 +972,33 @@ class IslandOverlaySession(
                     pillShowsSenderName = contactDisplay == MessageContactDisplay.Name,
                     entranceNonce = nonce,
                 )
+                // N2: per-app cooldown. A new post inside the window never re-announces: if the app's
+                // pill is already on stage its payload/count is refreshed in place (keeping its TTL);
+                // otherwise the announcement is skipped until the window expires.
+                if (event.isNewPost) {
+                    val allowed = notificationCooldown.tryAnnounce(
+                        packageName = group.packageName,
+                        nowMs = SystemClock.elapsedRealtime(),
+                        cooldownMs = settings.notificationCooldownMs,
+                    )
+                    if (!allowed) {
+                        Log.i(TAG, "cooldown suppress ${group.packageName} (window=${settings.notificationCooldownMs}ms)")
+                        if (stateHasKey(coordinator.state.value, key)) {
+                            coordinator.send(IslandIntent.Update(buildItem(notificationNonces[key] ?: 0L)))
+                        }
+                        return
+                    }
+                }
+                // A new post bumps the serial so the compact pill replays its entrance; payload refreshes
+                // and service resyncs keep the previous serial, so they update in place without replaying.
+                val nonce = if (event.isNewPost) {
+                    val next = ++announceSerial
+                    notificationNonces[key] = next
+                    next
+                } else {
+                    notificationNonces[key] ?: 0L
+                }
+                val item = buildItem(nonce)
                 // The main compact pill is the only announcement (no secondary alert pulse): it takes the
                 // front briefly via FocusKeeping/showLive and releases the stage after its stay timer.
                 showLive(item)
@@ -975,6 +1010,13 @@ class IslandOverlaySession(
                 notificationNonces.remove(key)
                 cancelNotificationHide(key)
                 coordinator.send(IslandIntent.Remove(key))
+            }
+
+            is IslandEvent.DndChanged -> {
+                // Turning DND on (with the rule enabled) removes every notification pill/queue entry at
+                // once; calls, charging and other principals are untouched. Turning it off lets future
+                // notifications appear again without replaying old ones.
+                if (event.active && settings.respectDndEnabled) removeAllNotificationItems("dnd")
             }
 
             is IslandEvent.TailscaleChanged -> {
@@ -1144,6 +1186,45 @@ class IslandOverlaySession(
         notificationHideJobs.remove(key)?.cancel()
     }
 
+    /**
+     * N2/N8 cleanup: removes every notification pill from the stage/queue and cancels its TTL job. Called
+     * when Luma returns to the foreground and when DND (or the "Respect Do Not Disturb" rule) silences
+     * notification pills. Other pills (calls, charging, music, notices.) stay untouched.
+     */
+    private fun removeAllNotificationItems(reason: String) {
+        val state = coordinator.state.value
+        val keys = HashSet<String>(notificationHideJobs.keys)
+        fun collect(item: IslandItem?) {
+            if (item != null && item.key.startsWith("notification:")) keys.add(item.key)
+        }
+        when (state) {
+            IslandState.Hidden -> Unit
+            is IslandState.Compact -> {
+                collect(state.active)
+                state.queue.forEach(::collect)
+            }
+            is IslandState.Expanded -> {
+                collect(state.active)
+                state.queue.forEach(::collect)
+            }
+            is IslandState.Alert -> {
+                collect(state.previous)
+                state.queue.forEach(::collect)
+            }
+            is IslandState.Dismissing -> {
+                collect(state.active)
+                collect(state.nextActive)
+                state.queue.forEach(::collect)
+            }
+        }
+        if (keys.isNotEmpty()) Log.i(TAG, "clear notifications ($reason): ${keys.size}")
+        keys.forEach { key ->
+            cancelNotificationHide(key)
+            notificationNonces.remove(key)
+            coordinator.send(IslandIntent.Remove(key))
+        }
+    }
+
     private fun stateHasKey(state: IslandState, key: String): Boolean = when (state) {
         IslandState.Hidden -> false
         is IslandState.Compact -> state.active.key == key || state.queue.any { it.key == key }
@@ -1162,7 +1243,8 @@ class IslandOverlaySession(
     private fun scheduleNotificationHide(key: String) {
         cancelNotificationHide(key)
         notificationHideJobs[key] = scope.launch {
-            var remaining = PresencePolicy.NOTIFICATION_STAY_MS
+            // N2: configurable TTL from the settings (normalized to 2-15 s; default 6.5 s).
+            var remaining = graph.settings.value.normalizedNotificationTtlMs
             val step = PresencePolicy.countdownStepMs()
             while (remaining > 0L) {
                 delay(step)

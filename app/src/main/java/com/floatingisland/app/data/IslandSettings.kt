@@ -114,6 +114,12 @@ data class IslandSettings(
     val discordCallsEnabled: Boolean = false,
     /** Pinned Tailscale control pill (On/Off): stays available to connect / disconnect Tailscale. */
     val tailscalePillEnabled: Boolean = false,
+    /** N2: silence notification pills while the system Do Not Disturb filter is active. */
+    val respectDndEnabled: Boolean = true,
+    /** N2: minimum seconds between announcements of the same app (0 = disabled). */
+    val notificationCooldownSeconds: Int = 0,
+    /** N2: how long a notification pill stays on stage before releasing it (ms). */
+    val notificationTtlMs: Long = 6_500L,
     /** Status pulses (icon + tick, no text) when system states change: Wi-Fi, headphones, BT, airplane… */
     val statusPulsesEnabled: Boolean = true,
     /**
@@ -178,6 +184,12 @@ data class IslandSettings(
             val minH = IslandDimens.pillMinHeight(cameraHoleEnabled, normalizedCameraHoleHeightDp)
             return pillHeightDp?.coerceIn(minH, maxOf(minH, IslandDimens.PILL_HEIGHT_MAX_DP))
         }
+    val normalizedNotificationCooldownSeconds: Int
+        get() = notificationCooldownSeconds.coerceIn(0, 300)
+    val notificationCooldownMs: Long
+        get() = normalizedNotificationCooldownSeconds * 1_000L
+    val normalizedNotificationTtlMs: Long
+        get() = notificationTtlMs.coerceIn(2_000L, 15_000L)
 
     companion object {
         const val TOP_OFFSET_MIN_DP = 8f
