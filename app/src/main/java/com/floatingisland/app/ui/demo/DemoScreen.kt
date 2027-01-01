@@ -49,6 +49,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.floatingisland.app.FloatingIslandApp
 import com.floatingisland.app.data.OverlayEngine
 import com.floatingisland.app.demo.DemoState
+import com.floatingisland.app.data.AppDrawerRepository
 import com.floatingisland.app.events.AppGraph
 import com.floatingisland.app.events.QuickActions
 import com.floatingisland.app.overlay.OverlayState
@@ -59,7 +60,11 @@ import com.floatingisland.app.ui.settings.IslandSettingsSheet
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.machine.IslandIntent
+import com.floatingisland.core.machine.IslandState
 import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.AppDrawer
+import com.floatingisland.core.model.AppDrawerItem
+import com.floatingisland.core.model.AppDrawerTool
 import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.motion.IslandDimens
 import kotlinx.coroutines.delay
@@ -192,10 +197,50 @@ fun DemoScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
             onNotificationRead = { deck.coordinator.send(IslandIntent.DismissActive) },
             onToggleRecording = { deck.updateRecording { it.copy(isPaused = !it.isPaused) } },
             onStopRecording = { deck.coordinator.send(IslandIntent.Remove(deck.recording.key)) },
+            onToggleStopwatch = { deck.updateStopwatch { it.copy(isRunning = !it.isRunning) } },
+            onResetStopwatch = { deck.updateStopwatch { it.copy(elapsedMs = 0L, isRunning = false) } },
             onToggleTimer = { deck.updateTimer { it.copy(isRunning = !it.isRunning) } },
             onResetTimer = { deck.updateTimer { it.copy(remainingMs = it.totalMs, isRunning = false) } },
             onDismissCard = { deck.coordinator.send(IslandIntent.DismissActive) },
-            onLongPress = { deck.togglePlaybackShortcut() },
+            onLongPress = {
+                val entries = AppDrawerRepository.entriesForSelection(context, graph.settings.value.normalizedAppDrawerEntries)
+                val drawer = AppDrawerItem(entries = entries)
+                deck.appDrawer = drawer
+                if (deck.coordinator.state.value is IslandState.Expanded) {
+                    deck.coordinator.send(IslandIntent.Focus(drawer))
+                } else {
+                    deck.coordinator.send(IslandIntent.FocusKeeping(drawer))
+                    deck.coordinator.send(IslandIntent.Tap)
+                }
+            },
+            onDrawerEntry = { id ->
+                when {
+                    id == AppDrawer.toolId(AppDrawerTool.Flashlight) -> {
+                        deck.updateFlashlight { it.copy(isOn = true) }
+                        deck.coordinator.send(IslandIntent.Focus(deck.flashlight))
+                    }
+                    id == AppDrawer.toolId(AppDrawerTool.Recorder) -> {
+                        deck.updateRecording { it.copy(isPaused = false) }
+                        deck.coordinator.send(IslandIntent.Focus(deck.recording))
+                    }
+                    id == AppDrawer.toolId(AppDrawerTool.Stopwatch) -> {
+                        deck.updateStopwatch { it.copy(isRunning = true) }
+                        deck.coordinator.send(IslandIntent.Focus(deck.stopwatch))
+                    }
+                    id.startsWith(AppDrawer.APP_PREFIX) -> {
+                        val packageName = id.removePrefix(AppDrawer.APP_PREFIX)
+                        val ok = AppDrawerRepository.launchApp(context, packageName)
+                        deck.coordinator.send(IslandIntent.DismissActive)
+                        if (!ok) {
+                            deck.coordinator.send(
+                                IslandIntent.Pulse(
+                                    IslandAlert("No se pudo abrir la app", AlertIcon.Info, 0xFF9AD7FF, 1_800L)
+                                )
+                            )
+                        }
+                    }
+                }
+            },
             onQuickAction = { id ->
                 deck.updateControls { item ->
                     val toggles = if (id in item.activeToggles) item.activeToggles - id else item.activeToggles + id

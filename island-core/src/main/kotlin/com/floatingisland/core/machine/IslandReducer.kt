@@ -1,5 +1,6 @@
 package com.floatingisland.core.machine
 
+import com.floatingisland.core.model.AppDrawerItem
 import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.IslandAlert
 import com.floatingisland.core.model.IslandItem
@@ -290,13 +291,23 @@ object IslandReducer {
     }
 
     private fun collapse(state: IslandState): IslandState = when (state) {
-        is IslandState.Expanded -> IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, state.active)
+        // The app drawer is an overlay panel, never a compact pill: closing its card returns to the
+        // previous pill/queue (or Idle) instead of leaving a drawer pill behind.
+        is IslandState.Expanded -> if (state.active is AppDrawerItem) {
+            dismissActive(state)
+        } else {
+            IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, state.active)
+        }
         is IslandState.Alert -> compactAfterAlert(state.previous, state.queue)
         else -> state
     }
 
     private fun swipeUpDismiss(state: IslandState): IslandState = when (state) {
-        is IslandState.Expanded -> IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, state.active)
+        is IslandState.Expanded -> if (state.active is AppDrawerItem) {
+            dismissActive(state)
+        } else {
+            IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, state.active)
+        }
         is IslandState.Alert -> compactAfterAlert(state.previous, state.queue)
         else -> state
     }
@@ -358,8 +369,10 @@ object IslandReducer {
     private fun timeout(state: IslandState, kind: TimeoutKind): IslandState = when (kind) {
         TimeoutKind.AlertHold -> if (state is IslandState.Alert) compactAfterAlert(state.previous, state.queue) else state
         TimeoutKind.AutoCollapse ->
-            if (state is IslandState.Expanded) IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, state.active)
-            else state
+            if (state is IslandState.Expanded) {
+                if (state.active is AppDrawerItem) dismissActive(state)
+                else IslandState.Dismissing(state.active, state.queue, DismissTarget.Compact, state.active)
+            } else state
     }
 
     private fun transitionFinished(state: IslandState): IslandState {

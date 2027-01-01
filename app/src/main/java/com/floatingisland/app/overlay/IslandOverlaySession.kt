@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
+import com.floatingisland.app.data.AppDrawerRepository
 import com.floatingisland.app.data.IslandSettings
 import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.MessageContactDisplay
@@ -90,6 +91,9 @@ import com.floatingisland.core.machine.IslandState
 import com.floatingisland.core.machine.PillOrder
 import com.floatingisland.core.machine.displayItem
 import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.AppDrawer
+import com.floatingisland.core.model.AppDrawerItem
+import com.floatingisland.core.model.AppDrawerTool
 import com.floatingisland.core.model.ChatBrand
 import com.floatingisland.core.model.ChargingItem
 import com.floatingisland.core.model.TickSlot
@@ -103,6 +107,7 @@ import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.StopwatchItem
 import com.floatingisland.core.model.TailscaleItem
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
@@ -196,6 +201,14 @@ class IslandOverlaySession(
 
     private var charging = ChargingItem(percent = 50, isCharging = false)
     private var idle = IdleItem()
+    /** Recorder tool (long-press drawer): real MediaRecorder session + its RecordingItem widget. */
+    private var recordingItem: RecordingItem? = null
+    private var recordingJob: Job? = null
+    /** Stopwatch tool (long-press drawer): elapsed clock + its StopwatchItem widget. */
+    private var stopwatchItem: StopwatchItem? = null
+    private var stopwatchJob: Job? = null
+    /** Keeps the flashlight widget visible from the drawer even if the auto pill switch is off. */
+    private var flashlightToolPinned = false
     private var firstBatteryEvent = true
     private var receiverRegistered = false
     private var started = false
@@ -455,7 +468,9 @@ class IslandOverlaySession(
                 emitNotice(IslandAlert("App no encontrada", AlertIcon.Info, 0xFF9AD7FF, 1_500L))
             }
         },
-        onToggleRecording = { updateActive<RecordingItem> { it.copy(isPaused = !it.isPaused) } },
+        onToggleRecording = { toggleRecordingTool() },
+        onToggleStopwatch = { toggleStopwatchTool() },
+        onResetStopwatch = { resetStopwatchTool() },
         onToggleTimer = { updateActive<TimerItem> { it.copy(isRunning = !it.isRunning) } },
         onResetTimer = { updateActive<TimerItem> { it.copy(remainingMs = it.totalMs, isRunning = false) } },
         onTransferTogglePause = { updateActive<TransferItem> { it.copy(paused = !it.paused) } },
@@ -489,7 +504,7 @@ class IslandOverlaySession(
                 graph.performNotificationAction(active.key.removePrefix("notification:"), actionId)
             }
         },
-        onStopRecording = { coordinator.send(IslandIntent.Remove("recording")) },
+        onStopRecording = { stopRecordingTool() },
         onVolumeChange = { fraction ->
             coordinator.send(IslandIntent.Update(graph.setVolumeLevel(fraction)))
         },
@@ -532,18 +547,225 @@ class IslandOverlaySession(
                 emitNotice(IslandAlert("Tailscale no encontrada", AlertIcon.Info, 0xFF9AD7FF, 1_800L))
             }
         },
+        onDrawerEntry = { id -> handleDrawerEntry(id) },
         onDismissCard = {
             val active = coordinator.state.value.displayItem
-            if (active is IdleItem) coordinator.send(IslandIntent.Collapse)
-            else coordinator.send(IslandIntent.DismissActive)
-        },
-        onLongPress = {
-            val active = coordinator.state.value.displayItem
-            if (active is IdleItem) {
-                emitNotice(IslandAlert("Luma · sobre apps", AlertIcon.Check, 0xFFA9E8C6, 2_000L))
+            when (active) {
+                is IdleItem -> coordinator.send(IslandIntent.Collapse)
+                is StopwatchItem -> {
+                    stopwatchItem = null
+                    stopwatchJob?.cancel()
+                    stopwatchJob = null
+                    coordinator.send(IslandIntent.DismissActive)
+                }
+                is RecordingItem -> stopRecordingTool()
+                else -> coordinator.send(IslandIntent.DismissActive)
             }
         },
+        onLongPress = { openAppDrawer() },
     )
+
+    // ------------------------------------------------------------------------------ long-press app drawer
+
+    /** Opens the app drawer as an expanded card, keeping the current pill in the queue for when it closes. */
+    private fun openAppDrawer() {
+        val entries = AppDrawerRepository.entriesForSelection(context, graph.settings.value.normalizedAppDrawerEntries)
+        val drawer = AppDrawerItem(entries = entries)
+        val state = coordinator.state.value
+        when (state) {
+            is IslandState.Expanded -> coordinator.send(IslandIntent.Focus(drawer))
+            IslandState.Hidden -> {
+                coordinator.send(IslandIntent.Focus(drawer))
+                coordinator.send(IslandIntent.Tap)
+            }
+            else -> {
+                coordinator.send(IslandIntent.FocusKeeping(drawer))
+                coordinator.send(IslandIntent.Tap)
+            }
+        }
+    }
+
+    private fun handleDrawerEntry(id: String) {
+        when {
+            id == AppDrawer.toolId(AppDrawerTool.Flashlight) -> openFlashlightFromDrawer()
+            id == AppDrawer.toolId(AppDrawerTool.Recorder) -> openRecorderFromDrawer()
+            id == AppDrawer.toolId(AppDrawerTool.Stopwatch) -> openStopwatchFromDrawer()
+            id.startsWith(AppDrawer.APP_PREFIX) -> {
+                val packageName = id.removePrefix(AppDrawer.APP_PREFIX)
+                if (AppDrawerRepository.launchApp(context, packageName)) {
+                    coordinator.send(IslandIntent.DismissActive)
+                } else {
+                    dismissDrawerWithNotice("No se pudo abrir la app", 0xFF9AD7FF, 1_800L)
+                }
+            }
+        }
+    }
+
+    private fun dismissDrawerWithNotice(title: String, accent: Long, holdMs: Long) {
+        coordinator.send(IslandIntent.DismissActive)
+        // Let the drawer's exit transition settle back onto the previous pill before the notice takes
+        // the front, so the queued pill is preserved behind it.
+        sessionScope.launch {
+            delay(450L)
+            if (started) emitNotice(IslandAlert(title, AlertIcon.Info, accent, holdMs))
+        }
+    }
+
+    private fun openFlashlightFromDrawer() {
+        val status = graph.status.value
+        val ok = if (status.torchOn) true else graph.toggleTorch()
+        val now = graph.status.value
+        if (!ok || !now.torchOn) {
+            dismissDrawerWithNotice("Linterna no disponible", 0xFF9AD7FF, 1_800L)
+            return
+        }
+        flashlightToolPinned = true
+        val item = FlashlightItem(
+            key = "flashlight",
+            brightness = now.torchBrightness.coerceIn(0.05f, 1f),
+            isOn = true,
+            brightnessAdjustable = now.torchBrightnessSupported,
+        )
+        coordinator.send(IslandIntent.Focus(item))
+    }
+
+    private fun openRecorderFromDrawer() {
+        val existing = recordingItem ?: (itemInState(coordinator.state.value, "recording") as? RecordingItem)
+        if (existing != null) {
+            recordingItem = existing
+            coordinator.send(IslandIntent.Focus(existing))
+            startRecordingTicker()
+            return
+        }
+        if (!graph.hasMicPermission()) {
+            dismissDrawerWithNotice("Permiso de micrófono requerido", 0xFF9AD7FF, 2_000L)
+            return
+        }
+        if (!graph.startRecording()) {
+            dismissDrawerWithNotice("No se pudo iniciar la grabación", 0xFFFF8E86, 2_000L)
+            return
+        }
+        val item = RecordingItem(key = "recording", elapsedMs = 0L, isPaused = false)
+        recordingItem = item
+        coordinator.send(IslandIntent.Focus(item))
+        startRecordingTicker()
+    }
+
+    private fun stopRecordingTool() {
+        recordingJob?.cancel()
+        recordingJob = null
+        val file = graph.stopRecording()
+        recordingItem = null
+        closeItem("recording")
+        if (file != null) {
+            sessionScope.launch {
+                delay(450L)
+                if (started) {
+                    emitNotice(IslandAlert("Grabación guardada", AlertIcon.Check, 0xFFA9E8C6, 1_800L))
+                }
+            }
+        }
+    }
+
+    private fun toggleRecordingTool() {
+        val current = recordingItem
+        if (current == null) {
+            updateActive<RecordingItem> { it.copy(isPaused = !it.isPaused) }
+            return
+        }
+        val pause = !current.isPaused
+        val ok = if (pause) graph.pauseRecording() else graph.resumeRecording()
+        if (!ok) return
+        val next = current.copy(isPaused = pause)
+        recordingItem = next
+        coordinator.send(IslandIntent.Update(next))
+    }
+
+    private fun startRecordingTicker() {
+        if (recordingJob?.isActive == true) return
+        recordingJob = sessionScope.launch {
+            while (isActive) {
+                delay(1_000L)
+                val current = recordingItem ?: break
+                if (current.isPaused) continue
+                val next = current.copy(elapsedMs = current.elapsedMs + 1_000L)
+                recordingItem = next
+                if (stateHasKey(coordinator.state.value, next.key)) {
+                    coordinator.send(IslandIntent.Update(next))
+                }
+            }
+            recordingJob = null
+        }
+    }
+
+    private fun openStopwatchFromDrawer() {
+        val existing = stopwatchItem ?: (itemInState(coordinator.state.value, "stopwatch") as? StopwatchItem)
+        if (existing != null) {
+            stopwatchItem = existing
+            coordinator.send(IslandIntent.Focus(existing))
+            startStopwatchTicker()
+            return
+        }
+        val item = StopwatchItem(key = "stopwatch", elapsedMs = 0L, isRunning = true)
+        stopwatchItem = item
+        coordinator.send(IslandIntent.Focus(item))
+        startStopwatchTicker()
+    }
+
+    private fun toggleStopwatchTool() {
+        val current = stopwatchItem ?: (coordinator.state.value.displayItem as? StopwatchItem) ?: return
+        val next = current.copy(isRunning = !current.isRunning)
+        stopwatchItem = next
+        coordinator.send(IslandIntent.Update(next))
+    }
+
+    private fun resetStopwatchTool() {
+        val current = stopwatchItem ?: (coordinator.state.value.displayItem as? StopwatchItem) ?: return
+        val next = current.copy(elapsedMs = 0L, isRunning = false)
+        stopwatchItem = next
+        coordinator.send(IslandIntent.Update(next))
+    }
+
+    private fun startStopwatchTicker() {
+        if (stopwatchJob?.isActive == true) return
+        stopwatchJob = sessionScope.launch {
+            while (isActive) {
+                delay(1_000L)
+                val current = stopwatchItem ?: break
+                if (!current.isRunning) continue
+                val next = current.copy(elapsedMs = current.elapsedMs + 1_000L)
+                stopwatchItem = next
+                if (stateHasKey(coordinator.state.value, next.key)) {
+                    coordinator.send(IslandIntent.Update(next))
+                }
+            }
+            stopwatchJob = null
+        }
+    }
+
+    private fun itemInState(state: IslandState, key: String): IslandItem? = when (state) {
+        IslandState.Hidden -> null
+        is IslandState.Compact ->
+            if (state.active.key == key) state.active else state.queue.firstOrNull { it.key == key }
+        is IslandState.Expanded ->
+            if (state.active.key == key) state.active else state.queue.firstOrNull { it.key == key }
+        is IslandState.Alert ->
+            if (state.previous?.key == key) state.previous else state.queue.firstOrNull { it.key == key }
+        is IslandState.Dismissing ->
+            if (state.active?.key == key) state.active
+            else if (state.nextActive?.key == key) state.nextActive
+            else state.queue.firstOrNull { it.key == key }
+    }
+
+    /** Closes an expanded card smoothly (promoting the queue) or removes a queued/compact item. */
+    private fun closeItem(key: String) {
+        val state = coordinator.state.value
+        if (state is IslandState.Expanded && state.active.key == key) {
+            coordinator.send(IslandIntent.DismissActive)
+        } else {
+            coordinator.send(IslandIntent.Remove(key))
+        }
+    }
 
     fun start() {
         if (started) return
@@ -552,6 +774,13 @@ class IslandOverlaySession(
         userPillNavigationFromKey = null
         tailscaleOffChosenByUser = false
         idleChosenByUser = false
+        recordingJob?.cancel()
+        stopwatchJob?.cancel()
+        recordingJob = null
+        stopwatchJob = null
+        recordingItem = null
+        stopwatchItem = null
+        flashlightToolPinned = false
         lastTailscaleConnected = false
         pendingConnectedTailscalePromotion = false
         notificationCooldown.clear()
@@ -804,6 +1033,13 @@ class IslandOverlaySession(
         started = false
         notificationHideJobs.values.forEach { it.cancel() }
         notificationHideJobs.clear()
+        recordingJob?.cancel()
+        recordingJob = null
+        stopwatchJob?.cancel()
+        stopwatchJob = null
+        graph.releaseRecorder()
+        recordingItem = null
+        stopwatchItem = null
         if (receiverRegistered) {
             runCatching { context.unregisterReceiver(batteryReceiver) }
             receiverRegistered = false
@@ -1192,11 +1428,11 @@ class IslandOverlaySession(
             }
 
             is IslandEvent.TorchChanged -> {
-                if (!settings.pillFlashlightEnabled) {
-                    coordinator.send(IslandIntent.Remove("flashlight"))
-                    return
-                }
                 if (event.on) {
+                    if (!settings.pillFlashlightEnabled && !flashlightToolPinned) {
+                        coordinator.send(IslandIntent.Remove("flashlight"))
+                        return
+                    }
                     showLive(
                         FlashlightItem(
                             key = "flashlight",
@@ -1206,6 +1442,7 @@ class IslandOverlaySession(
                         )
                     )
                 } else {
+                    flashlightToolPinned = false
                     coordinator.send(IslandIntent.Remove("flashlight"))
                 }
             }

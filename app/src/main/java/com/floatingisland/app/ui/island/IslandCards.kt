@@ -120,6 +120,7 @@ import com.floatingisland.app.data.PillStyle
 import com.floatingisland.app.ui.rememberThrottledPhase
 import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandSettings
+import com.floatingisland.core.model.AppDrawerItem
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.BarcodeItem
 import com.floatingisland.core.model.CallItem
@@ -136,6 +137,7 @@ import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.StopwatchItem
 import com.floatingisland.core.model.TailscaleItem
 import com.floatingisland.core.model.TailscaleTransition
 import com.floatingisland.core.model.TimerItem
@@ -179,6 +181,7 @@ fun IslandCardContent(
             is NotificationItem -> NotificationCard(item, callbacks, modifier)
             is RecordingItem -> RecordingCard(item, callbacks, modifier)
             is TimerItem -> TimerCard(item, callbacks, modifier)
+            is StopwatchItem -> StopwatchCard(item, callbacks, modifier)
             is QuickControlsItem -> QuickControlsCard(item, callbacks, modifier)
             is VolumeItem -> VolumeCard(item, callbacks, modifier)
             is TransferItem -> TransferCard(item, callbacks, modifier)
@@ -187,6 +190,7 @@ fun IslandCardContent(
             is NavigationItem -> NavigationCard(item, callbacks, modifier)
             is NoticeItem -> NoticeCard(item, modifier)
             is AppSearchItem -> AppSearchCard(item, callbacks, modifier)
+            is AppDrawerItem -> AppDrawerCard(item, callbacks, modifier)
             is IdleItem -> IdleCard(item, callbacks, modifier)
         }
     }
@@ -1644,6 +1648,155 @@ private fun TimerCard(item: TimerItem, callbacks: IslandCallbacks, modifier: Mod
                     modifier = Modifier
                         .fillMaxHeight()
                         .fillMaxWidth(animatedProgress.coerceIn(0.02f, 1f))
+                        .clip(RoundedCornerShape(50))
+                        .background(Brush.horizontalGradient(listOf(IslandColors.Blue, IslandColors.Sky, IslandColors.Mint))),
+                )
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Stopwatch
+
+@Composable
+private fun StopwatchCard(item: StopwatchItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
+    val glassBgAlpha = LocalCardGlassAlpha.current
+    // One-minute sweep ring: gives motion while running without inventing a total duration.
+    val progress = ((item.elapsedMs % 60_000L).coerceAtLeast(0L)) / 60_000f
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 160f),
+        label = "stopwatchProgress",
+    )
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0E1726), Color(0xFF070A14)).map { it.copy(alpha = it.alpha * glassBgAlpha) }))
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(IslandColors.Blue.copy(alpha = 0.22f), Color.Transparent),
+                        center = Offset(size.width * 0.10f, 0f),
+                        radius = size.width * 0.62f,
+                    )
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(IslandColors.Violet.copy(alpha = 0.12f), Color.Transparent),
+                        center = Offset(size.width * 0.94f, size.height * 0.95f),
+                        radius = size.width * 0.5f,
+                    )
+                )
+            }
+            .padding(start = 16.dp, end = 16.dp, top = 13.dp + LocalCardTopInset.current, bottom = 13.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.size(58.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val stroke = 5.dp.toPx()
+                        val inset = stroke / 2f
+                        val arcSize = Size(size.width - stroke, size.height - stroke)
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.12f),
+                            startAngle = -90f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = Offset(inset, inset),
+                            size = arcSize,
+                            style = Stroke(stroke, cap = StrokeCap.Round),
+                        )
+                        if (item.isRunning) {
+                            drawArc(
+                                brush = Brush.sweepGradient(
+                                    listOf(IslandColors.Blue, IslandColors.Sky, IslandColors.Mint, IslandColors.Blue),
+                                    center = center,
+                                ),
+                                startAngle = -90f,
+                                sweepAngle = 360f * animatedProgress.coerceIn(0f, 1f),
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
+                                style = Stroke(stroke, cap = StrokeCap.Round),
+                            )
+                        }
+                    }
+                    SlotIcon(
+                        slot = IconSlot.Timer,
+                        defaultTint = if (item.isRunning) Color.White.copy(alpha = 0.9f) else IslandColors.Amber,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = if (item.isRunning) "Cronómetro" else "Pausado",
+                        style = TextStyle(color = Color.White.copy(alpha = 0.62f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = formatTimer(item.elapsedMs),
+                        style = TextStyle(
+                            color = IslandColors.TextPrimary,
+                            fontSize = 29.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                            letterSpacing = (-0.6).sp,
+                            lineHeight = 32.sp,
+                        ),
+                    )
+                }
+                CardIconButton(
+                    icon = if (item.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (item.isRunning) "Pause stopwatch" else "Resume stopwatch",
+                    onClick = callbacks.onToggleStopwatch,
+                    size = 38.dp,
+                    container = Color.White.copy(alpha = 0.10f),
+                    iconSize = 20.dp,
+                )
+                Spacer(Modifier.width(8.dp))
+                CardIconButton(
+                    icon = Icons.Rounded.Refresh,
+                    contentDescription = "Reset stopwatch",
+                    onClick = callbacks.onResetStopwatch,
+                    size = 36.dp,
+                    container = Color.White.copy(alpha = 0.08f),
+                    iconSize = 18.dp,
+                )
+                Spacer(Modifier.width(8.dp))
+                CardIconButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = "Close card",
+                    onClick = callbacks.onDismissCard,
+                    size = 34.dp,
+                    container = Color.White.copy(alpha = 0.08f),
+                    iconSize = 16.dp,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    text = "Tiempo transcurrido",
+                    style = TextStyle(color = Color.White.copy(alpha = 0.48f), fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                )
+                Text(
+                    text = if (item.isRunning) "En marcha" else "En pausa",
+                    style = TextStyle(color = Color.White.copy(alpha = 0.48f), fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.10f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(if (item.isRunning) animatedProgress.coerceIn(0.02f, 1f) else 0.02f)
                         .clip(RoundedCornerShape(50))
                         .background(Brush.horizontalGradient(listOf(IslandColors.Blue, IslandColors.Sky, IslandColors.Mint))),
                 )

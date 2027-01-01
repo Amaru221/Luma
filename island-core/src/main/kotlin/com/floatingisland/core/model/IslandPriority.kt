@@ -12,6 +12,7 @@ fun IslandItem.priority(): Int = when (this) {
     is FlashlightItem -> if (isOn) IslandKind.Flashlight.rank else IslandKind.Flashlight.rank + 1
     is RecordingItem -> if (isPaused) IslandKind.Recording.rank + 1 else IslandKind.Recording.rank
     is TimerItem -> if (isRunning) IslandKind.Timer.rank else IslandKind.Timer.rank + 1
+    is StopwatchItem -> if (isRunning) IslandKind.Timer.rank else IslandKind.Timer.rank + 1
     is VolumeItem -> IslandKind.Volume.rank
     is QuickControlsItem -> IslandKind.Controls.rank
     is BarcodeItem -> IslandKind.Barcode.rank
@@ -20,6 +21,7 @@ fun IslandItem.priority(): Int = when (this) {
     is NoticeItem -> IslandKind.Notice.rank
     is NotesItem -> IslandKind.Notes.rank
     is AppSearchItem -> IslandKind.AppSearch.rank
+    is AppDrawerItem -> IslandKind.AppDrawer.rank
     is NotificationItem -> IslandKind.Notification.rank
     // N16: the primary fallback Idle keeps its rank; extra simultaneous Idle widgets queue right behind
     // it (and behind Tailscale Off) so they never displace the main resting widget.

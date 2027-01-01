@@ -243,13 +243,13 @@ class IslandSettingsTest {
         assertTrue(d.pillOrder.isEmpty())
         assertTrue(d.normalizedPillOrder.isDefault)
         assertFalse(d.hasCustomPillOrder)
-        assertEquals(17, d.normalizedPillOrder.kinds.size)
+        assertEquals(18, d.normalizedPillOrder.kinds.size)
 
         val custom = d.copy(pillOrder = listOf("Charging", "Call"))
         assertTrue(custom.hasCustomPillOrder)
         assertEquals("Charging", custom.normalizedPillOrder.kinds[0].name)
         assertEquals("Call", custom.normalizedPillOrder.kinds[1].name)
-        assertEquals(17, custom.normalizedPillOrder.kinds.toSet().size)
+        assertEquals(18, custom.normalizedPillOrder.kinds.toSet().size)
 
         // Unknown-only orders fall back to the default; reset (empty) restores default.
         assertTrue(d.copy(pillOrder = listOf("Bogus")).normalizedPillOrder.isDefault)

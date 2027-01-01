@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Call
@@ -62,6 +63,7 @@ import com.floatingisland.app.ui.theme.IslandColors
 import com.floatingisland.app.ui.theme.LocalIslandPalette
 import com.floatingisland.app.data.hasWeatherFor
 import com.floatingisland.app.ui.theme.LocalIslandSettings
+import com.floatingisland.core.model.AppDrawerItem
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.BarcodeItem
 import com.floatingisland.core.model.CallItem
@@ -78,6 +80,7 @@ import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.StopwatchItem
 import com.floatingisland.core.model.TailscaleItem
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
@@ -148,6 +151,10 @@ private fun stackSummary(item: IslandItem): StackSummary = when (item) {
         Icons.Rounded.Timer, IslandColors.Blue, "Focus session",
         formatTimer(item.remainingMs) + if (item.isRunning) "" else " · paused",
     )
+    is StopwatchItem -> StackSummary(
+        Icons.Rounded.Timer, IslandColors.Blue, "Cronómetro",
+        formatTimer(item.elapsedMs) + if (item.isRunning) "" else " · paused",
+    )
     is VolumeItem -> StackSummary(
         if (item.muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, IslandColors.Sky, "Volume",
         if (item.muted) "Muted · ${item.outputLabel}" else "${(item.level.coerceIn(0f, 1f) * 100).roundToInt()}% · ${item.outputLabel}",
@@ -166,6 +173,7 @@ private fun stackSummary(item: IslandItem): StackSummary = when (item) {
     is NavigationItem -> StackSummary(Icons.Rounded.TurnRight, IslandColors.Sky, "${item.distance} · ${item.maneuver}", item.road)
     is NotesItem -> StackSummary(Icons.Rounded.Checklist, IslandColors.Mint, item.title, "${item.doneCount}/${item.entries.size} done")
     is AppSearchItem -> StackSummary(Icons.Rounded.Search, IslandColors.Violet, "App search", "\u201C${item.query}\u201D")
+    is AppDrawerItem -> StackSummary(Icons.Rounded.Apps, IslandColors.Violet, "Accesos rápidos", "${item.visibleEntries.size}/8")
     is IdleItem -> {
         val settings = LocalIslandSettings.current
         val hasWeather = item.hasWeatherFor(settings)

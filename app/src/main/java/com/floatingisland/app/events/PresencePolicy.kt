@@ -9,6 +9,7 @@ import com.floatingisland.core.model.NavigationItem
 import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.StopwatchItem
 import com.floatingisland.core.model.TailscaleItem
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.VolumeItem
@@ -103,7 +104,7 @@ object PresencePolicy {
         item is VolumeItem -> true
         item is NotificationItem -> active is ChargingItem || active is MusicItem ||
             active is FlashlightItem || active is TailscaleItem ||
-            active is RecordingItem || active is TimerItem
+            active is RecordingItem || active is TimerItem || active is StopwatchItem
         item is FlashlightItem -> active is ChargingItem
         else -> false
     }

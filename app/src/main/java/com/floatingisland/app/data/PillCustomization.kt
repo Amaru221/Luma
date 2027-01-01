@@ -20,7 +20,9 @@ import com.floatingisland.core.model.TickSlot
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
 import com.floatingisland.core.model.VolumeItem
+import com.floatingisland.core.model.AppDrawerItem
 import com.floatingisland.core.model.AppSearchItem
+import com.floatingisland.core.model.StopwatchItem
 import java.util.Locale
 
 /** One of the two wings/sides of a pill. */
@@ -167,6 +169,7 @@ fun IslandItem.pillCustomKey(): String? = when (this) {
         },
     )
     is TimerItem -> pillCustomKey(IconSlot.Timer, null)
+    is StopwatchItem -> pillCustomKey(IconSlot.Timer, null)
     is RecordingItem -> pillCustomKey(IconSlot.Recording, null)
     is TransferItem -> pillCustomKey(IconSlot.Transfer, null)
     is BarcodeItem -> pillCustomKey(IconSlot.Barcode, null)
@@ -174,6 +177,7 @@ fun IslandItem.pillCustomKey(): String? = when (this) {
     is NavigationItem -> pillCustomKey(IconSlot.Navigation, TickSlot.Navigation)
     is NoticeItem -> null
     is AppSearchItem -> pillCustomKey(IconSlot.Search, null)
+    is AppDrawerItem -> null
     is MusicItem, is QuickControlsItem -> null
 }
 

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AirplanemodeActive
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AirplanemodeInactive
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.BatterySaver
@@ -100,6 +101,7 @@ import com.floatingisland.app.ui.theme.LocalIslandPalette
 import com.floatingisland.app.ui.rememberThrottledPhase
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.AppDrawerItem
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.BarcodeItem
 import com.floatingisland.core.model.CallItem
@@ -117,6 +119,7 @@ import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.StopwatchItem
 import com.floatingisland.core.model.TailscaleItem
 import com.floatingisland.core.model.TailscaleTransition
 import com.floatingisland.core.model.TimerItem
@@ -137,6 +140,7 @@ fun IslandPillContent(item: IslandItem, modifier: Modifier = Modifier) {
         is NotificationItem -> NotificationPill(item, modifier)
         is RecordingItem -> RecordingPill(item, modifier)
         is TimerItem -> TimerPill(item, modifier)
+        is StopwatchItem -> StopwatchPill(item, modifier)
         is VolumeItem -> VolumePill(item, modifier)
         is QuickControlsItem -> QuickControlsPill(item, modifier)
         is BarcodeItem -> BarcodePill(item, modifier)
@@ -145,6 +149,7 @@ fun IslandPillContent(item: IslandItem, modifier: Modifier = Modifier) {
         is NavigationItem -> NavigationPill(item, modifier)
         is NoticeItem -> IslandAlertPillContent(alert = item.alert, modifier = modifier)
         is AppSearchItem -> AppSearchPill(item, modifier)
+        is AppDrawerItem -> AppDrawerPill(item, modifier)
         is IdleItem -> IdlePill(item, modifier)
     }
 }
@@ -677,6 +682,37 @@ private fun TimerPill(item: TimerItem, modifier: Modifier) {
 }
 
 @Composable
+private fun StopwatchPill(item: StopwatchItem, modifier: Modifier) {
+    PillRow(modifier, horizontalPadding = 9.dp) {
+        SlotIconBubble(
+            slot = IconSlot.Timer,
+            defaultTint = IslandColors.Blue,
+            defaultContainer = IslandColors.Blue.copy(alpha = 0.18f),
+            size = 22.dp,
+            iconSize = 13.dp,
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = formatTimer(item.elapsedMs),
+            style = TextStyle(
+                color = IslandColors.TextPrimary,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+            maxLines = 1,
+        )
+        Spacer(Modifier.weight(1f))
+        if (!item.isRunning) {
+            Text(
+                text = "II",
+                style = TextStyle(color = Color.White.copy(alpha = 0.5f), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+            )
+        }
+    }
+}
+
+@Composable
 private fun QuickControlsPill(item: QuickControlsItem, modifier: Modifier) {
     val settings = LocalIslandSettings.current
     PillRow(modifier, horizontalPadding = 9.dp) {
@@ -894,6 +930,28 @@ private fun AppSearchPill(item: AppSearchItem, modifier: Modifier) {
         Spacer(Modifier.weight(1f))
     }
 }
+
+@Composable
+private fun AppDrawerPill(item: AppDrawerItem, modifier: Modifier) {
+    PillRow(modifier, horizontalPadding = 9.dp) {
+        IconBubble(
+            icon = appDrawerGridIcon(),
+            tint = Color(0xFF0B0D12),
+            container = IslandColors.Violet,
+            size = 22.dp,
+            iconSize = 13.dp,
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = "Apps",
+            style = TextStyle(color = IslandColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+        )
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+private fun appDrawerGridIcon(): ImageVector = Icons.Rounded.Apps
 
 @Composable
 private fun IdlePill(item: IdleItem, modifier: Modifier) {

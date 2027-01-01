@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Call
@@ -82,9 +83,11 @@ import com.floatingisland.core.model.MusicItem
 import com.floatingisland.core.model.NavigationItem
 import com.floatingisland.core.model.NoticeItem
 import com.floatingisland.core.model.NotesItem
+import com.floatingisland.core.model.AppDrawerItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.StopwatchItem
 import com.floatingisland.core.model.TailscaleItem
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
@@ -337,6 +340,14 @@ private fun HoleLeftWing(item: IslandItem) {
             iconSize = 13.dp,
         )
 
+        is StopwatchItem -> SlotIconBubble(
+            slot = IconSlot.Timer,
+            defaultTint = IslandColors.Blue,
+            defaultContainer = IslandColors.Blue.copy(alpha = 0.18f),
+            size = 22.dp,
+            iconSize = 13.dp,
+        )
+
         is VolumeItem -> {
             val muted = item.muted || item.level <= 0.001f
             SlotIconBubble(
@@ -411,6 +422,14 @@ private fun HoleLeftWing(item: IslandItem) {
             defaultTint = Color(0xFF0B0D12),
             defaultContainer = IslandColors.Violet,
             defaultGradient = Brush.linearGradient(listOf(IslandColors.Sky, IslandColors.Violet)),
+            size = 22.dp,
+            iconSize = 13.dp,
+        )
+
+        is AppDrawerItem -> IconBubble(
+            icon = Icons.Rounded.Apps,
+            tint = Color(0xFF0B0D12),
+            container = IslandColors.Violet,
             size = 22.dp,
             iconSize = 13.dp,
         )
@@ -544,6 +563,12 @@ private fun HoleRightWing(item: IslandItem) {
             fontSize = 11.5f,
         )
 
+        is StopwatchItem -> WingValue(
+            text = formatTimer(item.elapsedMs),
+            color = if (item.isRunning) IslandColors.TextPrimary else Color.White.copy(alpha = 0.52f),
+            fontSize = 11.5f,
+        )
+
         is VolumeItem -> {
             val muted = item.muted || item.level <= 0.001f
             WingValue(
@@ -590,6 +615,12 @@ private fun HoleRightWing(item: IslandItem) {
 
         is AppSearchItem -> WingValue(
             text = "Search",
+            color = IslandColors.TextPrimary,
+            fontSize = 11f,
+        )
+
+        is AppDrawerItem -> WingValue(
+            text = "Apps",
             color = IslandColors.TextPrimary,
             fontSize = 11f,
         )

@@ -1,5 +1,7 @@
 package com.floatingisland.core.motion
 
+import com.floatingisland.core.model.AppDrawer
+import com.floatingisland.core.model.AppDrawerItem
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.BarcodeItem
 import com.floatingisland.core.model.CallItem
@@ -15,6 +17,7 @@ import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.StopwatchItem
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
 import com.floatingisland.core.model.VolumeItem
@@ -61,6 +64,7 @@ object IslandDimens {
         } else 118f
         is RecordingItem -> 104f
         is TimerItem -> 92f
+        is StopwatchItem -> 92f
         is VolumeItem -> 96f
         is QuickControlsItem -> 92f
         is BarcodeItem -> 98f
@@ -69,6 +73,7 @@ object IslandDimens {
         is NavigationItem -> 100f
         is NoticeItem -> noticeWidth(item.alert.title)
         is AppSearchItem -> 96f
+        is AppDrawerItem -> 96f
         is IdleItem -> 90f
     }
 
@@ -100,6 +105,7 @@ object IslandDimens {
         is NotificationItem -> 142f
         is RecordingItem -> 144f
         is TimerItem -> 144f
+        is StopwatchItem -> 144f
         is VolumeItem -> 156f
         is QuickControlsItem -> 196f
         is BarcodeItem -> 164f
@@ -108,8 +114,52 @@ object IslandDimens {
         is NavigationItem -> 152f
         is NoticeItem -> 120f
         is AppSearchItem -> 176f
+        is AppDrawerItem -> appDrawerHeight(item.visibleEntries.size)
         is IdleItem -> 232f
     }
+
+    // ------------------------------------------------------------------------------------------------
+    // Long-press app drawer card: header + responsive grid depending on how many shortcuts are selected.
+    // Everything is derived from the entry count so the card grows smoothly and never leaves dead space.
+    // ------------------------------------------------------------------------------------------------
+
+    /** Outer padding and header/grid tokens shared with `AppDrawerCard` (dp). */
+    const val APP_DRAWER_TOP = 12f
+    const val APP_DRAWER_HEADER = 36f
+    const val APP_DRAWER_HEADER_GAP = 8f
+    const val APP_DRAWER_CELL = 80f
+    const val APP_DRAWER_ROW_GAP = 8f
+    const val APP_DRAWER_BOTTOM = 12f
+    const val APP_DRAWER_EMPTY = 56f
+    const val APP_DRAWER_MAX_COLUMNS = 4
+
+    /**
+     * Balanced column count for [count] shortcuts:
+     * 1-4 -> one full row (1/2/3/4 cols), 5-6 -> 3x2, 7-8 -> 4x2.
+     */
+    fun appDrawerColumns(count: Int): Int {
+        val visible = count.coerceIn(0, AppDrawer.MAX_ENTRIES)
+        return when {
+            visible <= 0 -> 1
+            visible <= 4 -> visible
+            visible <= 6 -> 3
+            else -> APP_DRAWER_MAX_COLUMNS
+        }
+    }
+
+    /** Grid height (dp) of the rows needed for [count] entries; empty selection keeps a compact hint. */
+    fun appDrawerGridHeight(count: Int): Float {
+        val visible = count.coerceIn(0, AppDrawer.MAX_ENTRIES)
+        if (visible <= 0) return APP_DRAWER_EMPTY
+        val columns = appDrawerColumns(visible)
+        val rows = (visible + columns - 1) / columns
+        return rows * APP_DRAWER_CELL + (rows - 1) * APP_DRAWER_ROW_GAP
+    }
+
+    /** Total expanded card height (dp) for [count] entries. */
+    fun appDrawerHeight(count: Int): Float =
+        APP_DRAWER_TOP + APP_DRAWER_HEADER + APP_DRAWER_HEADER_GAP +
+            appDrawerGridHeight(count) + APP_DRAWER_BOTTOM
 
     // Card stack shown under the expanded active card: every queued item is listed so tapping the pill
     // reveals all active pills below the expanded card.

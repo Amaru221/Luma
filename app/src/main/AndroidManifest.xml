@@ -22,6 +22,8 @@
          Without it Luma uses a coarse IP lookup and shows an "IP" notice. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Recorder tool in the long-press app drawer: records AAC audio to app-private storage. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Weather integration: find/open the phone's weather app (launcher query + known packages). -->
     <queries>

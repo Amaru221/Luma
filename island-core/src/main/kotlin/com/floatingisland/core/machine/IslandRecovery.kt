@@ -1,8 +1,10 @@
 package com.floatingisland.core.machine
 
+import com.floatingisland.core.model.AppDrawerItem
 import com.floatingisland.core.model.IdleItem
 import com.floatingisland.core.model.IslandItem
 import com.floatingisland.core.model.NoticeItem
+import com.floatingisland.core.model.StopwatchItem
 import com.floatingisland.core.model.VolumeItem
 
 /**
@@ -30,7 +32,8 @@ object IslandRecovery {
     const val DEFAULT_MAX_AGE_MS: Long = 24L * 60L * 60L * 1_000L
 
     fun isRestorable(item: IslandItem): Boolean =
-        item !is NoticeItem && item !is VolumeItem && !(item is IdleItem && item.key == "idle")
+        item !is NoticeItem && item !is VolumeItem && item !is AppDrawerItem && item !is StopwatchItem &&
+            !(item is IdleItem && item.key == "idle")
 
     /** True when [savedAtMs] is a valid recent timestamp (non-zero, not in the future, within the cap). */
     fun isFresh(

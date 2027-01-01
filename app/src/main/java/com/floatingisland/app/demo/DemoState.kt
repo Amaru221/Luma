@@ -11,6 +11,7 @@ import com.floatingisland.core.machine.IslandIntent
 import com.floatingisland.core.machine.IslandState
 import com.floatingisland.core.machine.displayItem
 import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.AppDrawerItem
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.BarcodeItem
 import com.floatingisland.core.model.ChargingItem
@@ -25,6 +26,7 @@ import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.StopwatchItem
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
 import com.floatingisland.core.model.VolumeItem
@@ -75,6 +77,7 @@ class DemoState(private val scope: CoroutineScope) {
         )
     )
     var recording by mutableStateOf(RecordingItem(elapsedMs = 14_000L))
+    var stopwatch by mutableStateOf(StopwatchItem(elapsedMs = 0L, isRunning = false))
     var timer by mutableStateOf(TimerItem(remainingMs = 272_000L, totalMs = 300_000L, isRunning = true))
     var quickControls by mutableStateOf(QuickControlsItem())
     var volume by mutableStateOf(VolumeItem())
@@ -83,6 +86,7 @@ class DemoState(private val scope: CoroutineScope) {
     var notes by mutableStateOf(NotesItem())
     var navigation by mutableStateOf(NavigationItem())
     var appSearch by mutableStateOf(AppSearchItem())
+    var appDrawer by mutableStateOf(AppDrawerItem())
     var idle by mutableStateOf(IdleItem(batteryPercent = 76, weatherSource = "Demo"))
 
     /** Demo | Lab */
@@ -110,6 +114,7 @@ class DemoState(private val scope: CoroutineScope) {
         IslandKind.Notes -> notes
         IslandKind.Navigation -> navigation
         IslandKind.AppSearch -> appSearch
+        IslandKind.AppDrawer -> appDrawer
         IslandKind.Idle -> idle
         else -> music
     }
@@ -267,6 +272,11 @@ class DemoState(private val scope: CoroutineScope) {
         coordinator.send(IslandIntent.Update(recording))
     }
 
+    fun updateStopwatch(transform: (StopwatchItem) -> StopwatchItem) {
+        stopwatch = transform(stopwatch)
+        coordinator.send(IslandIntent.Update(stopwatch))
+    }
+
     fun updateTimer(transform: (TimerItem) -> TimerItem) {
         timer = transform(timer)
         coordinator.send(IslandIntent.Update(timer))
@@ -355,6 +365,11 @@ class DemoState(private val scope: CoroutineScope) {
         if (!recording.isPaused) {
             recording = recording.copy(elapsedMs = recording.elapsedMs + 1_000L)
             publishIfInScene(recording, keys)
+        }
+        // Stopwatch elapsed time
+        if (stopwatch.isRunning) {
+            stopwatch = stopwatch.copy(elapsedMs = stopwatch.elapsedMs + 1_000L)
+            publishIfInScene(stopwatch, keys)
         }
         // Timer countdown
         if (timer.isRunning && timer.remainingMs > 0L) {

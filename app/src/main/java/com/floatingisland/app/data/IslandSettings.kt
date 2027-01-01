@@ -1,6 +1,7 @@
 package com.floatingisland.app.data
 
 import com.floatingisland.core.machine.PillOrder
+import com.floatingisland.core.model.AppDrawer
 import com.floatingisland.core.motion.IslandDimens
 
 /** Accent palette used when Material You dynamic color is unavailable or disabled. */
@@ -139,6 +140,11 @@ data class IslandSettings(
      * the main Idle pill/card. Empty = only the main Idle widget (original behaviour).
      */
     val idleExtraWidgets: Set<String> = emptySet(),
+    /**
+     * Long-press app drawer: ordered ids (`tool:...` / `app:<package>`) of the shortcuts shown when the
+     * compact pill is held. Up to [AppDrawer.MAX_ENTRIES] entries; defaults to the built-in tools.
+     */
+    val appDrawerEntries: List<String> = AppDrawer.DEFAULT_IDS,
     /** Status pulses (icon + tick, no text) when system states change: Wi-Fi, headphones, BT, airplane… */
     val statusPulsesEnabled: Boolean = true,
     /**
@@ -209,6 +215,10 @@ data class IslandSettings(
         get() = normalizedNotificationCooldownSeconds * 1_000L
     val normalizedNotificationTtlMs: Long
         get() = notificationTtlMs.coerceIn(2_000L, 15_000L)
+
+    /** App drawer selection normalized to at most 8 distinct non-blank ids, order preserved. */
+    val normalizedAppDrawerEntries: List<String>
+        get() = AppDrawerSelection.normalize(appDrawerEntries)
 
     /** N16: effective free pill order (decoded, deduplicated, missing kinds appended). */
     val normalizedPillOrder: PillOrder
