@@ -30,6 +30,7 @@ enum class IslandKind(val rank: Int) {
     Notification(50),
     Notes(55),
     AppSearch(56),
+    AppDrawer(57),
     Idle(60),
 }
 
@@ -247,6 +248,15 @@ data class TimerItem(
 ) : IslandItem {
     override val kind: IslandKind get() = IslandKind.Timer
     val progress: Float get() = if (totalMs <= 0L) 0f else (1f - remainingMs.toFloat() / totalMs).coerceIn(0f, 1f)
+}
+
+/** Stopwatch tool widget: elapsed time counting up with pause/resume and reset. */
+data class StopwatchItem(
+    override val key: String = "stopwatch",
+    val elapsedMs: Long = 0L,
+    val isRunning: Boolean = true,
+) : IslandItem {
+    override val kind: IslandKind get() = IslandKind.Timer
 }
 
 data class IdleItem(

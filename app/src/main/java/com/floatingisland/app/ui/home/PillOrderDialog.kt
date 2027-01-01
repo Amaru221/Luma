@@ -202,5 +202,6 @@ internal fun islandKindLabel(kind: IslandKind): String = when (kind) {
     IslandKind.Notification -> "Notificaciones"
     IslandKind.Notes -> "Notas"
     IslandKind.AppSearch -> "Búsqueda"
+    IslandKind.AppDrawer -> "Cajón de apps"
     IslandKind.Idle -> "Idle"
 }

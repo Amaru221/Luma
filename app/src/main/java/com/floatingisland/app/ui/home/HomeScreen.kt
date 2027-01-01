@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,11 +26,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.BatteryFull
@@ -43,9 +47,11 @@ import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.TurnRight
 import androidx.compose.material.icons.rounded.Visibility
@@ -84,12 +90,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.floatingisland.app.FloatingIslandApp
+import com.floatingisland.app.data.AppDrawerRepository
 import com.floatingisland.app.data.EntranceEffect
 import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.IconEditTarget
@@ -115,11 +123,15 @@ import com.floatingisland.app.ui.island.entranceEffectDescription
 import com.floatingisland.app.ui.island.PillStylePreview
 import com.floatingisland.app.ui.island.slotVectorFor
 import com.floatingisland.app.ui.onboarding.OnboardingDialog
+import com.floatingisland.app.ui.AppIconImage
 import com.floatingisland.app.ui.settings.AboutVersionDialog
 import com.floatingisland.app.ui.settings.ChoiceCarousel
 import com.floatingisland.app.ui.settings.IconSlotEditorDialog
 import com.floatingisland.app.ui.settings.IslandSettingsSheet
 import com.floatingisland.app.ui.theme.IslandColors
+import com.floatingisland.core.model.AppDrawer
+import com.floatingisland.core.model.AppDrawerEntry
+import com.floatingisland.core.model.AppDrawerTool
 import com.floatingisland.core.model.ChatBrand
 import com.floatingisland.core.model.TickSlot
 
@@ -127,6 +139,7 @@ import com.floatingisland.core.model.TickSlot
  * Normal home page shown when the app opens. It centralises the overlay status, the switches for which
  * real pills/alerts the island may show, the appearance settings and the entry to the demo/test screen.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -150,6 +163,15 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
     var onboardingCompleted by remember { mutableStateOf(OnboardingStore.isCompleted(context)) }
     var showOnboarding by remember { mutableStateOf(false) }
     var showPillOrder by remember { mutableStateOf(false) }
+    var showAppDrawerPicker by remember { mutableStateOf(false) }
+    var micGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val micPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        micGranted = granted
+    }
     val permissions = rememberPermissionChecklist(context)
     val weather by graph.weather.collectAsState()
     val weatherOnline by graph.weatherOnline.collectAsState()
@@ -173,6 +195,7 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                 graph.refreshAccess()
                 locationGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                micGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 if (awaitingOverlayPermission) {
                     awaitingOverlayPermission = false
                     if (Settings.canDrawOverlays(context)) OverlayState.start(context)
@@ -495,6 +518,71 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
                             TextButton(onClick = { update { it.copy(pillOrder = emptyList()) } }) {
                                 Text("Restablecer orden", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
+                        }
+                    }
+                }
+            }
+
+            val drawerEntries = remember(context, settings.appDrawerEntries) {
+                AppDrawerRepository.entriesForSelection(context, settings.appDrawerEntries)
+            }
+            PillGroup(
+                title = "Cajón de apps",
+                subtitle = "Mantén pulsada la píldora para abrir tus apps y herramientas favoritas (hasta 8)",
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    if (drawerEntries.isEmpty()) {
+                        Text(
+                            text = "Sin accesos. Elige hasta 8 apps o herramientas para el cajón.",
+                            style = TextStyle(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        )
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            drawerEntries.forEach { entry -> DrawerPreviewChip(entry) }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { showAppDrawerPicker = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp),
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Apps,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Elegir apps y herramientas", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    val usesRecorder = AppDrawer.toolId(AppDrawerTool.Recorder) in settings.normalizedAppDrawerEntries
+                    if (usesRecorder && !micGranted) {
+                        TextButton(
+                            onClick = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = "Permiso de micrófono requerido para la grabadora",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                     }
                 }
@@ -1202,6 +1290,70 @@ fun HomeScreen(onOpenDemo: () -> Unit, modifier: Modifier = Modifier) {
             onUpdate = { transform -> update(transform) },
             onDismiss = { showPillOrder = false },
         )
+    }
+
+    if (showAppDrawerPicker) {
+        AppDrawerPickerDialog(
+            settings = settings,
+            onUpdate = { transform -> update(transform) },
+            onDismiss = { showAppDrawerPicker = false },
+        )
+    }
+}
+
+@Composable
+private fun DrawerPreviewChip(entry: AppDrawerEntry) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = scheme.surfaceContainerHighest.copy(alpha = 0.82f),
+        contentColor = scheme.onSurface,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 6.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val tool = entry.tool
+            if (tool != null) {
+                Surface(
+                    modifier = Modifier.size(22.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    color = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = when (tool) {
+                                AppDrawerTool.Flashlight -> Icons.Rounded.FlashlightOn
+                                AppDrawerTool.Recorder -> Icons.Rounded.Mic
+                                AppDrawerTool.Stopwatch -> Icons.Rounded.Timer
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                }
+            } else {
+                AppIconImage(
+                    packageName = entry.packageName.orEmpty(),
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = entry.label,
+                modifier = Modifier.widthIn(max = 120.dp),
+                style = TextStyle(
+                    color = scheme.onSurface,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

@@ -43,6 +43,7 @@ data class PillOrder(val kinds: List<IslandKind> = DEFAULT_KINDS) {
             is FlashlightItem -> IslandKind.Flashlight to if (item.isOn) 0 else 1
             is RecordingItem -> IslandKind.Recording to if (item.isPaused) 1 else 0
             is TimerItem -> IslandKind.Timer to if (item.isRunning) 0 else 1
+            is com.floatingisland.core.model.StopwatchItem -> IslandKind.Timer to if (item.isRunning) 0 else 1
             is VolumeItem -> IslandKind.Volume to 0
             is QuickControlsItem -> IslandKind.Controls to 0
             is BarcodeItem -> IslandKind.Barcode to 0
@@ -51,6 +52,7 @@ data class PillOrder(val kinds: List<IslandKind> = DEFAULT_KINDS) {
             is NotificationItem -> IslandKind.Notification to 0
             is NotesItem -> IslandKind.Notes to 0
             is AppSearchItem -> IslandKind.AppSearch to 0
+            is com.floatingisland.core.model.AppDrawerItem -> IslandKind.AppDrawer to 0
             is IdleItem -> IslandKind.Idle to if (item.key == "idle") 0 else 2
         }
         val index = kinds.indexOf(kind).let { if (it >= 0) it else DEFAULT_KINDS.indexOf(kind) }

@@ -81,6 +81,7 @@ class SettingsRepository(
         val notificationTtl = longPreferencesKey("notification_ttl_ms")
         val pillOrder = stringPreferencesKey("pill_order")
         val idleExtraWidgets = stringSetPreferencesKey("idle_extra_widgets")
+        val appDrawerEntries = stringPreferencesKey("app_drawer_entries")
         val statusPulses = booleanPreferencesKey("status_pulses_enabled")
         val disabledStatusPulses = stringSetPreferencesKey("disabled_status_pulses")
         val entranceEffect = stringPreferencesKey("entrance_effect")
@@ -159,6 +160,10 @@ class SettingsRepository(
                         notificationTtlMs = prefs[Keys.notificationTtl] ?: IslandSettings.DEFAULTS.notificationTtlMs,
                         pillOrder = prefs[Keys.pillOrder].orEmpty().split(',').filter { it.isNotBlank() },
                         idleExtraWidgets = prefs[Keys.idleExtraWidgets] ?: IslandSettings.DEFAULTS.idleExtraWidgets,
+                        appDrawerEntries = prefs[Keys.appDrawerEntries]
+                            ?.split(',')
+                            ?.let { AppDrawerSelection.normalize(it) }
+                            ?: IslandSettings.DEFAULTS.appDrawerEntries,
                         statusPulsesEnabled = prefs[Keys.statusPulses] ?: IslandSettings.DEFAULTS.statusPulsesEnabled,
                         disabledStatusPulses = prefs[Keys.disabledStatusPulses] ?: IslandSettings.DEFAULTS.disabledStatusPulses,
                         entranceEffect = prefs[Keys.entranceEffect].toEnum(EntranceEffect.None),
@@ -217,6 +222,7 @@ class SettingsRepository(
                 notificationTtlMs = it.normalizedNotificationTtlMs,
                 pillOrder = it.normalizedPillOrder.kinds.map { kind -> kind.name },
                 idleExtraWidgets = it.normalizedExtraIdleWidgets,
+                appDrawerEntries = it.normalizedAppDrawerEntries,
             )
         }
         _settings.value = next
@@ -273,6 +279,7 @@ class SettingsRepository(
                     prefs[Keys.notificationTtl] = next.notificationTtlMs
                     prefs[Keys.pillOrder] = next.pillOrder.joinToString(",")
                     prefs[Keys.idleExtraWidgets] = next.idleExtraWidgets
+                    prefs[Keys.appDrawerEntries] = next.appDrawerEntries.joinToString(",")
                     prefs[Keys.statusPulses] = next.statusPulsesEnabled
                     prefs[Keys.disabledStatusPulses] = next.disabledStatusPulses
                     prefs[Keys.entranceEffect] = next.entranceEffect.name

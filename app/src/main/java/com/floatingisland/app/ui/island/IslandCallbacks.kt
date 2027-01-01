@@ -35,6 +35,11 @@ data class IslandCallbacks(
     val onNoteToggle: (Int) -> Unit = {},
     /** App search quick launch. */
     val onAppLaunch: (String) -> Unit = {},
+    /** Long-press app drawer: opens the shortcut identified by its stable id (`tool:...` / `app:...`). */
+    val onDrawerEntry: (String) -> Unit = {},
+    /** Stopwatch tool widget: pause/resume and reset to 00:00. */
+    val onToggleStopwatch: () -> Unit = {},
+    val onResetStopwatch: () -> Unit = {},
     /** Weather chip in the Idle card: launches the phone's weather app. */
     val onOpenWeather: () -> Unit = {},
     /** Real phone-call card: answer a ringing call, hang up / reject, toggle microphone mute. */

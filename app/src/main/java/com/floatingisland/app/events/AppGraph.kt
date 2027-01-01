@@ -940,6 +940,112 @@ class AppGraph(private val context: Context) {
         return ok
     }
 
+    // ------------------------------------------------------------------------------------------ recorder
+
+    private var recorder: android.media.MediaRecorder? = null
+    private var recorderFile: java.io.File? = null
+    private var recorderPaused = false
+
+    fun hasMicPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Starts a real AAC recording (MPEG-4 container) into app-private storage for the drawer's Recorder
+     * tool widget. Returns false when the microphone permission is missing or MediaRecorder cannot start
+     * (e.g. the hardware is busy), so the overlay can report it honestly instead of faking a recording.
+     */
+    @Suppress("DEPRECATION")
+    fun startRecording(): Boolean {
+        if (recorder != null) return true
+        if (!hasMicPermission()) return false
+        val dir = (context.getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC) ?: context.filesDir)
+            .resolve("recordings")
+            .also { runCatching { it.mkdirs() } }
+        val file = java.io.File(dir, "recording_${System.currentTimeMillis()}.m4a")
+        val r = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            android.media.MediaRecorder(context)
+        } else {
+            android.media.MediaRecorder()
+        }
+        return try {
+            r.setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
+            r.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
+            r.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
+            r.setAudioEncodingBitRate(128_000)
+            r.setAudioSamplingRate(44_100)
+            r.setOutputFile(file.absolutePath)
+            r.prepare()
+            r.start()
+            recorder = r
+            recorderFile = file
+            recorderPaused = false
+            true
+        } catch (t: Throwable) {
+            Log.w("IslandRecorder", "startRecording failed", t)
+            runCatching { r.release() }
+            runCatching { file.delete() }
+            false
+        }
+    }
+
+    fun pauseRecording(): Boolean {
+        val r = recorder ?: return false
+        if (recorderPaused) return true
+        return try {
+            r.pause()
+            recorderPaused = true
+            true
+        } catch (t: Throwable) {
+            Log.w("IslandRecorder", "pauseRecording failed", t)
+            false
+        }
+    }
+
+    fun resumeRecording(): Boolean {
+        val r = recorder ?: return false
+        if (!recorderPaused) return true
+        return try {
+            r.resume()
+            recorderPaused = false
+            true
+        } catch (t: Throwable) {
+            Log.w("IslandRecorder", "resumeRecording failed", t)
+            false
+        }
+    }
+
+    /** Stops an active recording and returns the saved file (null when nothing usable was recorded). */
+    fun stopRecording(): java.io.File? {
+        val r = recorder ?: return null
+        val file = recorderFile
+        var saved: java.io.File? = null
+        try {
+            r.stop()
+            saved = file
+        } catch (t: Throwable) {
+            Log.w("IslandRecorder", "stopRecording failed", t)
+            runCatching { file?.delete() }
+        } finally {
+            runCatching { r.reset() }
+            runCatching { r.release() }
+            recorder = null
+            recorderFile = null
+            recorderPaused = false
+        }
+        return saved
+    }
+
+    /** Releases an active recorder without emitting anything (session stop). */
+    fun releaseRecorder() {
+        val r = recorder ?: return
+        runCatching { r.stop() }
+        runCatching { r.reset() }
+        runCatching { r.release() }
+        recorder = null
+        recorderFile = null
+        recorderPaused = false
+    }
+
     // ------------------------------------------------------------------------------------------ volume
 
     /** Sets the system media volume from a 0..1 slider value; returns the resulting real state. */

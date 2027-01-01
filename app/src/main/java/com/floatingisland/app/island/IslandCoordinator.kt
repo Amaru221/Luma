@@ -5,6 +5,7 @@ import com.floatingisland.core.machine.IslandReducer
 import com.floatingisland.core.machine.IslandState
 import com.floatingisland.core.machine.PillOrder
 import com.floatingisland.core.machine.TimeoutKind
+import com.floatingisland.core.model.AppDrawerItem
 import com.floatingisland.core.model.AppSearchItem
 import com.floatingisland.core.model.BarcodeItem
 import com.floatingisland.core.model.ChargingItem
@@ -18,6 +19,7 @@ import com.floatingisland.core.model.NotesItem
 import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.RecordingItem
+import com.floatingisland.core.model.StopwatchItem
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
 import com.floatingisland.core.model.VolumeItem
@@ -134,6 +136,7 @@ class IslandCoordinator(private val scope: CoroutineScope) {
         is NotificationItem -> 7_000L
         is RecordingItem -> 0L
         is TimerItem -> 0L
+        is StopwatchItem -> 0L
         is VolumeItem -> 6_000L
         is QuickControlsItem -> 0L
         is TransferItem -> 0L
@@ -142,6 +145,7 @@ class IslandCoordinator(private val scope: CoroutineScope) {
         is NavigationItem -> 0L
         is NoticeItem -> 0L
         is AppSearchItem -> 5_000L
+        is AppDrawerItem -> 0L
         is IdleItem -> 0L
     }
 }
