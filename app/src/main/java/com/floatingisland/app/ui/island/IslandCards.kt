@@ -89,6 +89,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -108,7 +109,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatingisland.app.events.WeatherKit
 import com.floatingisland.app.events.WeatherTone
+import com.floatingisland.app.data.CardFinish
 import com.floatingisland.app.data.IconSlot
+import com.floatingisland.app.data.cardCustomization
+import com.floatingisland.app.data.cardKind
 import com.floatingisland.app.data.IdleWidgetStyle
 import com.floatingisland.app.data.MessageContactDisplay
 import com.floatingisland.app.data.hasWeatherFor
@@ -159,6 +163,9 @@ internal val LocalCardTopInset = compositionLocalOf { 0.dp }
 /** Card background opacity: 1 in Normal (opaque artwork), ~0.34 in Liquid Glass so the glass shows through. */
 internal val LocalCardGlassAlpha = compositionLocalOf { 1f }
 
+/** Per-card accent override chosen from Home → Tarjetas y widgets; null keeps the card's own colours. */
+internal val LocalCardAccent = compositionLocalOf<Color?> { null }
+
 /** Expanded card dispatcher. Cards are laid out at the final expanded size; the stage clips them while morphing. */
 @Composable
 fun IslandCardContent(
@@ -167,31 +174,74 @@ fun IslandCardContent(
     modifier: Modifier = Modifier,
     topInsetDp: Float = 0f,
 ) {
-    val glassAlpha = if (LocalIslandSettings.current.pillStyle == PillStyle.LiquidGlass) 0.34f else 1f
-    CompositionLocalProvider(
-        LocalCardTopInset provides topInsetDp.dp,
-        LocalCardGlassAlpha provides glassAlpha,
-    ) {
-        when (item) {
-            is CallItem -> CallCard(item, callbacks, modifier)
-            is TailscaleItem -> TailscaleCard(item, callbacks, modifier)
-            is MusicItem -> MusicCard(item, callbacks, modifier)
-            is ChargingItem -> ChargingCard(item, modifier)
-            is FlashlightItem -> FlashlightCard(item, callbacks, modifier)
-            is NotificationItem -> NotificationCard(item, callbacks, modifier)
-            is RecordingItem -> RecordingCard(item, callbacks, modifier)
-            is TimerItem -> TimerCard(item, callbacks, modifier)
-            is StopwatchItem -> StopwatchCard(item, callbacks, modifier)
-            is QuickControlsItem -> QuickControlsCard(item, callbacks, modifier)
-            is VolumeItem -> VolumeCard(item, callbacks, modifier)
-            is TransferItem -> TransferCard(item, callbacks, modifier)
-            is BarcodeItem -> BarcodeCard(item, modifier)
-            is NotesItem -> NotesCard(item, callbacks, modifier)
-            is NavigationItem -> NavigationCard(item, callbacks, modifier)
-            is NoticeItem -> NoticeCard(item, modifier)
-            is AppSearchItem -> AppSearchCard(item, callbacks, modifier)
-            is AppDrawerItem -> AppDrawerCard(item, callbacks, modifier)
-            is IdleItem -> IdleCard(item, callbacks, modifier)
+    val settings = LocalIslandSettings.current
+    val cardKind = item.cardKind()
+    val custom = cardKind?.let { settings.cardCustomization(it) }
+    val styleGlassAlpha = if (settings.pillStyle == PillStyle.LiquidGlass) 0.34f else 1f
+    val glassAlpha = when (custom?.finish) {
+        CardFinish.Solid -> 1f
+        CardFinish.Glass -> 0.34f
+        else -> styleGlassAlpha
+    }
+    val accent = custom?.accent?.argb?.let { Color(it) }
+    Box(modifier = modifier.fillMaxSize()) {
+        CompositionLocalProvider(
+            LocalCardTopInset provides topInsetDp.dp,
+            LocalCardGlassAlpha provides glassAlpha,
+            LocalCardAccent provides accent,
+        ) {
+            when (item) {
+                is CallItem -> CallCard(item, callbacks, Modifier.fillMaxSize())
+                is TailscaleItem -> TailscaleCard(item, callbacks, Modifier.fillMaxSize())
+                is MusicItem -> MusicCard(item, callbacks, Modifier.fillMaxSize())
+                is ChargingItem -> ChargingCard(item, Modifier.fillMaxSize())
+                is FlashlightItem -> FlashlightCard(item, callbacks, Modifier.fillMaxSize())
+                is NotificationItem -> NotificationCard(item, callbacks, Modifier.fillMaxSize())
+                is RecordingItem -> RecordingCard(item, callbacks, Modifier.fillMaxSize())
+                is TimerItem -> TimerCard(item, callbacks, Modifier.fillMaxSize())
+                is StopwatchItem -> StopwatchCard(item, callbacks, Modifier.fillMaxSize())
+                is QuickControlsItem -> QuickControlsCard(item, callbacks, Modifier.fillMaxSize())
+                is VolumeItem -> VolumeCard(item, callbacks, Modifier.fillMaxSize())
+                is TransferItem -> TransferCard(item, callbacks, Modifier.fillMaxSize())
+                is BarcodeItem -> BarcodeCard(item, Modifier.fillMaxSize())
+                is NotesItem -> NotesCard(item, callbacks, Modifier.fillMaxSize())
+                is NavigationItem -> NavigationCard(item, callbacks, Modifier.fillMaxSize())
+                is NoticeItem -> NoticeCard(item, Modifier.fillMaxSize())
+                is AppSearchItem -> AppSearchCard(item, callbacks, Modifier.fillMaxSize())
+                is AppDrawerItem -> AppDrawerCard(item, callbacks, Modifier.fillMaxSize())
+                is IdleItem -> IdleCard(item, callbacks, Modifier.fillMaxSize())
+            }
+        }
+        if (accent != null) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawWithContent {
+                        drawContent()
+                        val radius = CornerRadius(36.dp.toPx())
+                        drawRoundRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(accent.copy(alpha = 0.26f), Color.Transparent),
+                                center = Offset(size.width * 0.08f, 0f),
+                                radius = size.width * 0.85f,
+                            ),
+                            cornerRadius = radius,
+                        )
+                        drawRoundRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(accent.copy(alpha = 0.18f), Color.Transparent),
+                                center = Offset(size.width * 0.96f, size.height),
+                                radius = size.width * 0.72f,
+                            ),
+                            cornerRadius = radius,
+                        )
+                        drawRoundRect(
+                            color = accent.copy(alpha = 0.55f),
+                            cornerRadius = radius,
+                            style = Stroke(width = 1.2.dp.toPx()),
+                        )
+                    },
+            )
         }
     }
 }
@@ -250,7 +300,7 @@ private fun CallCard(item: CallItem, callbacks: IslandCallbacks, modifier: Modif
     val glassBgAlpha = LocalCardGlassAlpha.current
     val ringing = item.state == CallState.Ringing
     val voip = item.origin != CallOrigin.Phone
-    val accent = when (item.origin) {
+    val accent = LocalCardAccent.current ?: when (item.origin) {
         CallOrigin.WhatsApp -> Color(0xFF5BE38F)
         CallOrigin.Telegram -> Color(0xFF62C8FF)
         CallOrigin.Signal -> Color(0xFF7EAEFF)
@@ -663,8 +713,8 @@ private fun TailscaleCard(item: TailscaleItem, callbacks: IslandCallbacks, modif
 @Composable
 private fun MusicCard(item: MusicItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
     val glassBgAlpha = LocalCardGlassAlpha.current
-    val accent = Color(item.accent)
-    val accentSecondary = Color(item.accentSecondary)
+    val accent = LocalCardAccent.current ?: Color(item.accent)
+    val accentSecondary = LocalCardAccent.current ?: Color(item.accentSecondary)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -1196,7 +1246,7 @@ private fun FlashlightCard(item: FlashlightItem, callbacks: IslandCallbacks, mod
 private fun NotificationCard(item: NotificationItem, callbacks: IslandCallbacks, modifier: Modifier = Modifier) {
     val glassBgAlpha = LocalCardGlassAlpha.current
     var replied by remember(item.key) { mutableStateOf(false) }
-    val accent = Color(item.accent)
+    val accent = LocalCardAccent.current ?: Color(item.accent)
     val brand = item.brand
 
     Box(
