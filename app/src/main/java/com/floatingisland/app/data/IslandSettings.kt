@@ -187,6 +187,8 @@ data class IslandSettings(
      * [pillCustomKey] (icon slot + tick owner). Default values reproduce the designed look exactly.
      */
     val pillCustomizations: Map<String, PillCustomization> = emptyMap(),
+    /** Per-card/widget look opened from Home → Tarjetas y widgets (defaults keep designed cards). */
+    val cardCustomizations: Map<String, CardCustomization> = emptyMap(),
 ) {
     val autoCollapseMs: Long get() = autoCollapseSeconds.coerceIn(AUTO_COLLAPSE_MIN_SECONDS, AUTO_COLLAPSE_MAX_SECONDS) * 1_000L
     val normalizedTopOffsetDp: Float get() = islandTopOffsetDp.coerceIn(TOP_OFFSET_MIN_DP, TOP_OFFSET_MAX_DP)

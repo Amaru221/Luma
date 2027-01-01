@@ -23,6 +23,8 @@ class TelegramKitTest {
         title: String = "Telegram call",
         text: String = "",
         actionLabels: List<String> = emptyList(),
+        hasAnswerIntent: Boolean = false,
+        hasEndIntent: Boolean = false,
     ): VoipCallDraft? = TelegramKit.parseCall(
         packageName = packageName,
         tag = tag,
@@ -37,6 +39,8 @@ class TelegramKitTest {
         title = title,
         text = text,
         actionLabels = actionLabels,
+        hasAnswerIntent = hasAnswerIntent,
+        hasEndIntent = hasEndIntent,
     )
 
     @Test
@@ -87,6 +91,33 @@ class TelegramKitTest {
         assertEquals(VoipCallAction.Unmute, TelegramKit.callActionOf("Quitar silencio"))
         assertNull(TelegramKit.callActionOf("Reply"))
         assertNull(TelegramKit.callActionOf(""))
+    }
+
+    @Test
+    fun `parses incoming CallStyle voice call from platform extras without action titles`() {
+        val draft = parse(
+            callTypeIncoming = true,
+            callIsVideo = false,
+            callPersonName = "Marta",
+            title = "Telegram call",
+            actionLabels = emptyList(),
+            hasAnswerIntent = true,
+            hasEndIntent = true,
+        )
+        assertNotNull(draft)
+        assertTrue(draft!!.ringing)
+        assertEquals("Marta", draft.callerName)
+
+        val ongoing = parse(
+            isOngoing = true,
+            callTypeIncoming = false,
+            callPersonName = "Marta",
+            title = "Telegram call",
+            actionLabels = emptyList(),
+            hasEndIntent = true,
+        )
+        assertNotNull(ongoing)
+        assertFalse(ongoing!!.ringing)
     }
 
     @Test

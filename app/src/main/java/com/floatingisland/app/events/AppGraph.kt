@@ -1,6 +1,7 @@
 package com.floatingisland.app.events
 
 import android.Manifest
+import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -590,6 +591,15 @@ class AppGraph(private val context: Context) {
         }
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        // CallStyle notifications keep their real Answer / Decline / Hang up PendingIntents in extras
+        // (Notification.EXTRA_ANSWER_INTENT, EXTRA_DECLINE_INTENT, EXTRA_HANG_UP_INTENT). Their action
+        // buttons are rendered by SystemUI with null/localized labels, so relying only on action titles
+        // left the intents map empty and Answer / Hang up did nothing on real WhatsApp/Signal/Telegram/
+        // Discord calls. Read the platform extras first; labelled custom actions are the fallback.
+        val extraIntents = LinkedHashMap<VoipCallAction, PendingIntent>()
+        callExtraPendingIntent(extras, Notification.EXTRA_ANSWER_INTENT)?.let { extraIntents[VoipCallAction.Answer] = it }
+        callExtraPendingIntent(extras, Notification.EXTRA_DECLINE_INTENT)?.let { extraIntents[VoipCallAction.Decline] = it }
+        callExtraPendingIntent(extras, Notification.EXTRA_HANG_UP_INTENT)?.let { extraIntents[VoipCallAction.HangUp] = it }
         val draft = kit.parseCall(
             packageName = sbn.packageName,
             tag = sbn.tag,
@@ -604,13 +614,18 @@ class AppGraph(private val context: Context) {
             title = title,
             text = text,
             actionLabels = labels,
+            hasAnswerIntent = VoipCallAction.Answer in extraIntents,
+            hasEndIntent = VoipCallAction.Decline in extraIntents || VoipCallAction.HangUp in extraIntents,
         ) ?: return false
 
-        val intents = LinkedHashMap<VoipCallAction, PendingIntent>()
+        val intents = LinkedHashMap(extraIntents)
         actions.forEach { action ->
             val canonical = kit.callActionOf(action.title?.toString()) ?: return@forEach
             val intent = action.actionIntent ?: return@forEach
             intents.putIfAbsent(canonical, intent)
+        }
+        if (draft.ringing && VoipCallAction.Answer !in intents) {
+            Log.w("IslandVoip", "ringing ${kit.id} call has no Answer intent (labels=$labels extras=${extraIntents.keys})")
         }
 
         val existing = voipCalls[kit.callKey]
@@ -698,7 +713,7 @@ class AppGraph(private val context: Context) {
     private fun answerVoipCall(kit: VoipKit): Boolean {
         val state = voipCalls[kit.callKey] ?: return false
         val intent = state.intents[VoipCallAction.Answer] ?: return false
-        val ok = runCatching { intent.send() }.isSuccess
+        val ok = sendCallIntent(intent)
         if (ok) {
             state.ringing = false
             if (state.activeSince == null) state.activeSince = SystemClock.elapsedRealtime()
@@ -711,7 +726,7 @@ class AppGraph(private val context: Context) {
     private fun endVoipCall(kit: VoipKit): Boolean {
         val state = voipCalls[kit.callKey] ?: return false
         val intent = state.intents[VoipCallAction.HangUp] ?: state.intents[VoipCallAction.Decline]
-        val ok = intent != null && runCatching { intent.send() }.isSuccess
+        val ok = intent != null && sendCallIntent(intent)
         if (ok) clearVoipCall(kit)
         return ok
     }
@@ -722,13 +737,39 @@ class AppGraph(private val context: Context) {
         val intent = state.intents[primary]
             ?: state.intents[if (state.muted) VoipCallAction.Mute else VoipCallAction.Unmute]
             ?: return state.muted
-        val ok = runCatching { intent.send() }.isSuccess
+        val ok = sendCallIntent(intent)
         if (ok) {
             state.muted = !state.muted
             publishVoipCall(kit)
         }
         return state.muted
     }
+
+    private fun callExtraPendingIntent(extras: Bundle, key: String): PendingIntent? = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            extras.getParcelable(key, PendingIntent::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            extras.getParcelable(key) as? PendingIntent
+        }
+    }.getOrNull()
+
+    /**
+     * Fires a VoIP call action PendingIntent. On Android 14+ the activity/service launched by the
+     * messenger needs the PendingIntent background-activity-start mode allowed; without it answering
+     * WhatsApp video/voice calls (which open the call screen) is silently blocked by the system.
+     */
+    private fun sendCallIntent(intent: PendingIntent): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val options = ActivityOptions.makeBasic()
+                .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                .toBundle()
+            intent.send(context, 0, Intent(), null, null, null, options)
+        } else {
+            intent.send()
+        }
+        true
+    }.onFailure { Log.w("IslandVoip", "call action send failed", it) }.getOrDefault(false)
 
     private fun startCallTicker() {
         if (callTicker?.isActive == true) return
