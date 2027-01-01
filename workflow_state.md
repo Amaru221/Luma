@@ -1065,6 +1065,17 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 82 - Release 1.8.0 (cerrado)
+
+- **Versión:** bump a `versionName 1.8.0` / `versionCode 18` en `app/build.gradle.kts`; build `:app:assembleRelease` firmada con la clave de distribución y R8.
+- **Artefactos:** `releases/luma-1.8.0.apk` (1 923 387 B; SHA-256 `0ade522bdf57e6c1c369dbf5dfd11a9bec840232f4951c6a504b6274d5f90698`), `releases/luma-1.8.0-mapping.txt.gz` (2 748 840 B; SHA-256 `a8ac79143470d7757c053e770e8296101db0c454fcf3ee1eb18e80afc58d5e39`), `releases/SHA256SUMS.txt` y `releases/RELEASE_NOTES.md` en inglés solo de 1.8.0.
+- **Validación:** APK verificado con `apksigner` (v2, certificado SHA-256 `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`); instalado y arrancado en emulador API 34 (`versionName=1.8.0`, `versionCode=18`, onboarding visible); tests 279 unitarios y 102 goldens OK (sin cambios de lógica desde N29).
+- **Documentación:** `README.md`, `README.es.md`, `README.fr.md` y `README.pt.md` actualizados a 1.8.0 (enlaces, tamaño ~1,9 MB, SHA-256, contadores 279 tests, novedades de onboarding/reglas/recuperación/orden libre/redes sociales); `RELEASE_NOTES.md` incluye todas las novedades de 1.8.0.
+- **Alcance:** incluye lo acumulado desde 1.7.0: N6 onboarding, N2/N8 reglas de notificación, N3 recuperación, N16 orden libre e Idle simultáneo, N28/N29 notificaciones sociales (10 redes) y `work_state_optimization.md`.
+- **Pendiente:** publicar tag/release en GitHub si se solicita; pasada final en Nothing A065 con apps reales.
+
+---
+
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
 
 - **Pospuestos al final por decisión del usuario:** N13 (App search real), N14 (colores por tarjeta), N15 (tema claro/contraste alto), N17 (región táctil real con `OnComputeInternalInsets` / limitación conocida).
@@ -1406,6 +1417,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 79 | R79 | Pedido: N16 - orden libre de píldoras y múltiples widgets Idle simultáneos | `PillOrder` en core + `IslandReducer`/`IslandCoordinator` con orden libre y `Restore` coherente; `IdleItem.widgetStyle`, `IdleWidgetStyle` en core, extras `idle:clock`/`idle:weather` persistidos (`idle_extra_widgets`), `syncIdleExtras`/`pushExtraIdleUpdates`, recuperación; `PillOrderDialog` y chips en Inicio; render en tarjeta/píldora/pila; 12 claves i18n ES/EN/FR/PT; 10 tests nuevos (9 `PillOrderTest` + 1 recuperación) y 2 en `IslandSettingsTest` | 270 unitarios OK (86 core + 184 app); 102 goldens OK; debug 19 892 205 B; release firmada 1 897 823 B; emulador: extras simultáneos y swipe/pila, orden libre en vivo con Idle primero respetado en overlay y tras Restore, reset a defaults; capturas 229-238 | **Hecho** |
 | 80 | R80 | Pedido: N28 - integración de notificaciones con Twitter (X) e Instagram | `SocialKit`/`XKit`/`InstagramKit` + `ChatBrand.X`/`Instagram` + `TickSlot.XNotifications`/`InstagramNotifications`; `AppGraph.mapNotification` con marca, MessagingStyle, acciones y reply inline; interruptores `xNotificationsEnabled`/`instagramNotificationsEnabled` en DataStore/Inicio/`PillPolicy`; dibujables originales X/Instagram; panel de personalización y tick propios; `XTest`/`InstagramTest` en Live con receptores; 10 claves i18n ES/EN/FR/PT; 5 tests nuevos | 275 unitarios OK (86 core + 189 app); 102 goldens OK; debug 19 579 430 B; release firmada 1 899 847 B; emulador: Settings (`239`), píldora/tarjeta X (`240`,`241`) y reply inline X (`IslandX`), píldora/tarjeta Instagram (`242`,`243`) | **Hecho** |
 | 81 | R81 | Pedido: N29 - Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky y Mastodon oficial | 8 `SocialKit` nuevos (`ThreadsKit`…`MastodonKit`) y registro de 10 fuentes; `ChatBrand`/`TickSlot` +8; 8 drawables de marca y colores; 8 interruptores en DataStore/Inicio/`PillPolicy`/`featureFlagsChanged`; panel de personalización y previews; 8 helpers de prueba + receptores en Live; 33 claves i18n ES/EN/FR/PT; 4 tests nuevos | 279 unitarios OK (86 core + 193 app); 102 goldens OK; debug 19 582 145 B; release firmada 1 923 387 B; emulador: ajustes (`244`) y publicación de prueba reconocida en logcat para las 8 redes (Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky, Mastodon) | **Hecho** |
+| 82 | R82 | Pedido: "Adelante con la generación de la release" tras merge a main | Bump `versionCode 18` / `versionName 1.8.0`; `assembleRelease` firmada R8; `releases/luma-1.8.0.apk`, `luma-1.8.0-mapping.txt.gz`, `SHA256SUMS.txt` y `RELEASE_NOTES.md` en inglés solo 1.8.0; READMEs ES/EN/FR/PT actualizados a 1.8.0 | APK 1 923 387 B SHA-256 `0ade522b…f90698`; mapping 2 748 840 B SHA-256 `a8ac7914…d5e39`; `apksigner` v2 OK; 279 tests / 102 goldens OK; sin publicación GitHub (pendiente si se pide) | **Hecho** |
 
 ---
 

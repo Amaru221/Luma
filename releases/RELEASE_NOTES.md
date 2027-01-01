@@ -1,56 +1,67 @@
-# Luma 1.7.0 - Release notes
+# Luma 1.8.0 - Release notes
 
-**Date:** 29 December 2026 · **Package:** `com.floatingisland.app` · **versionCode:** 17 · **versionName:** 1.7.0
-**File:** [`luma-1.7.0.apk`](luma-1.7.0.apk) (1,857,527 bytes · ~1.86 MB) · **Signature:** Luma distribution key (self-signed, RSA 4096)
+**Date:** 1 January 2027 · **Package:** `com.floatingisland.app` · **versionCode:** 18 · **versionName:** 1.8.0
+**File:** [`luma-1.8.0.apk`](luma-1.8.0.apk) (1,923,387 bytes · ~1.92 MB) · **Signature:** Luma distribution key (self-signed, RSA 4096)
 **Requirements:** Android 8.0+ (API 26) · **targetSdk:** 35 (Android 15)
 
-Luma **1.7.0** is a major customization and messaging update: a full per-pill customization panel with a faithful live preview, Signal and Discord support for messages and calls, contact name/photo pills, Open-Meteo weather fallback with clear IP/GPS notices, and a night landscape for the weather card.
+Luma **1.8.0** is a major features and integrations update: guided permission onboarding, notification rules (Do Not Disturb, per-app cooldown, configurable TTL and foreground cleanup), recovery after process death or service reconnect, free pill ordering with simultaneous Idle widgets, and social notifications for ten networks (X, Instagram, Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky and the official Mastodon client).
 
 ---
 
-## What's new in 1.7.0
+## What's new in 1.8.0
 
-### Per-pill customization panel (both sides)
-- Open it from any Home pill/alert icon: it shows a **live preview** of the real pill and of its sample alert at the exact overlay geometry (camera-hole split wings, dark cutout, charging ring, Liquid Glass, true size), with **Izq. / Der.** selectors around the capsule.
-- **Contenido:** animation (Still / Pulse / Shimmer), speed (0.5x–2x), content variant (Original / Compact / Highlighted) and **Contact on the pill** for message rows.
-- **Icono:** per-pill glyph options, including the **app's own icon** (WhatsApp, Telegram, Signal, Discord) as the default choice for message rows.
-- **Color:** 16 palettes per side (Auto + 15 colours), synced with Home rows and the right-hand tick.
-- **Estilo:** icon fill (Toned / Filled / Simple), 5 shapes, 4 effects (None / Glow / Halo / Shadow), applied consistently to Charging, Idle weather, message brand icons, Tailscale, calls and alert pulses.
-- **Show event** replays the sample alert with its tick animation. **Reset side**, reset all and DataStore persistence included; older saved customizations remain compatible.
+### Guided permission onboarding
+- First launch now opens a **two-step welcome**: a short explanation of what Luma needs and a live **permission checklist** (accessibility overlay → notification access → notifications).
+- Each step shows its real status and a direct **Activate / Enable / Allow** button; completing all three unlocks **Activate floating island over apps** (or **Later**).
+- **Skip** or back marks onboarding as done and never shows it again. Home adds **Review permissions · x of y**, and Live replaces the old single row with a full **Luma permissions** section (progress, live rows, direct buttons and an overlay CTA when everything is ready).
+- Existing installs that update from an older version are treated as already onboarded.
 
-### Signal and Discord: messages and calls
-- **Signal** (`org.thoughtcrime.securesms`, blue identity) and **Discord** (`com.discord`, blurple identity) join WhatsApp and Telegram in the same message/call pipeline: sender and message preview, inline reply, incoming/ongoing voice and video calls with Answer / Decline / Hang up / Mute, own tick slots and independent Home switches (messages on by default, calls opt-in).
-- New brand icons are used in compact pills, alerts, cards, Home rows and the Live test buttons. Test helpers and Live rows added for Signal and Discord messages/calls.
+### Notification rules: DND, cooldown, TTL and cleanup
+- New Home group **Notification rules**:
+  - **Respect Do Not Disturb** (on by default): hides notification pills while the system DND filter (Priority / None / Alarms) is active. Calls and charging keep working.
+  - **Per-app cooldown** (0 / 15 / 30 / 60 s): suppresses repeated announcements from the same app inside the window while still refreshing an already visible pill.
+  - **Notification visible time** (TTL: 3 / 5 / 6.5 / 10 s): how long a notification pill stays before returning to the previous pill or the resting Idle.
+- **Foreground cleanup:** returning to Luma drops any leftover notification pill/queue and cancels its timers, so stale notifications never pop up when leaving the app.
+- Live shows the current **Do Not Disturb** state and the active rule.
 
-### Message pills: contact name or photo
-- New **Contact on the pill** selector: **Counter** (default `1 msg`), **Name** or **Photo**.
-- **Name** replaces the right-wing counter with the sender's name in the app's brand colour (for example `Emma` in green on WhatsApp); the capsule grows symmetrically so the name fits without moving the camera hole.
-- **Photo** shows the contact photo supplied by the notification (`MessagingStyle` sender icon or large icon), falling back to the sender initial when no photo is available. The pill and the expanded notification card both support it.
-- The counter itself gets a little extra wing room so it no longer ellipsizes on wide fonts.
+### Recovery after process death or service reconnect
+- Luma persists a small snapshot with the **active pill and queue order** (keys only, no notification bodies or message payloads) with a 24-hour freshness cap.
+- After **process death** or an **accessibility service reconnect**, the sources resync first and then a pure `Restore` action brings back the previous selection and queue order, keeping newly arrived items and ignoring missing keys without duplicates.
+- Explicitly stopping the overlay clears the snapshot for a clean next start.
 
-### Weather: Open-Meteo fallback and IP/GPS notices
-- Real weather still prefers the phone's weather app notification, but when that app does not publish a readable notification (for example Nothing Weather on Nothing OS), Luma now falls back to **Open-Meteo** over the internet. No extra app or API key is required.
-- The location comes from the **device (GPS/network)** when location permission is granted, otherwise from a coarse **IP** lookup.
-- Home shows a clear weather-source card under **Time**: source, current reading, a badge **IP location (approx.)** or **GPS location** (or **Phone notification**), an explicit IP/GPS notice, **Refresh** and **Allow GPS / Use GPS**. Live shows the same IP/GPS badge and source.
-- New optional permissions `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION`; denying location keeps the IP fallback and shows its notice.
+### Free pill order and simultaneous Idle widgets
+- **Free pill order:** new Home group **Free pill order** → **Edit order** opens a numbered list of all 17 pill/widget kinds with up/down controls. The top is the highest priority; the default list is the original recommended order, so untouched installs keep the previous behaviour. Changes apply live to the current stage and queue and persist in DataStore (**Reset order** restores defaults).
+- **Simultaneous Idle widgets:** under **Island and rest** you can enable extra **Clock** and/or **Weather** widgets alongside the main Idle widget. They share the real clock, battery and weather, rotate with lateral swipes, appear in the expanded stack with distinct summaries, stay behind the primary Idle widget, persist across restarts and are recovered with the rest of the stage.
+- Recovery and restored selections respect the custom order: if Idle is ranked above a saved pill, the resting Idle stays in front.
 
-### Weather card: night landscape and moon
-- At night the Idle weather card switches to a **nocturnal landscape**: deep indigo sky per weather condition, crescent moon with a soft halo, deterministic stars with a few glints, horizon mist and darker mountain ridges. The daytime landscape is unchanged.
-- Night is decided by Open-Meteo's `is_day` flag when available (real sunrise/sunset for the location) and otherwise by the real 24 h clock shown by the pill (night 19:00–05:59, day 06:00–18:59).
-- The weather chip that opens the weather app shows a **crescent moon** instead of the sun at night (`Dark Mode`), and a moon + cloud for partly cloudy nights.
+### Social notifications: ten networks
+- New **Social networks** group in Home with dedicated switches (on by default), brand icon/colour and their own customization key/tick:
+  - **X / Twitter** (`com.twitter.android`, `com.twitter.android.lite`)
+  - **Instagram** (`com.instagram.android`, `com.instagram.lite`)
+  - **Threads** (`com.instagram.barcelona`)
+  - **Facebook** (`com.facebook.katana`, `com.facebook.lite`)
+  - **TikTok** (`com.zhiliaoapp.musically`, `com.ss.android.ugc.trill`)
+  - **LinkedIn** (`com.linkedin.android`)
+  - **Reddit** (`com.reddit.frontpage`)
+  - **Pinterest** (`com.pinterest`)
+  - **Bluesky** (`xyz.blueskyweb.app`)
+  - **Mastodon** official client (`org.joinmastodon.android`)
+- Notifications show the app's brand icon and colour in compact pills, expanded cards, alerts, stack widgets, Home rows and the customization panel.
+- Direct actions (Reply / Mark as read) and **inline reply** work when the app exposes them (`RemoteInput` / `MessagingStyle`); direct messages and social alerts use sender/title, preview text and contact photo when available.
+- Each network has its own switch in `PillPolicy` (independent from generic Notifications), per-pill customization options (`brand_*`, tick, contact display) and **Live test helpers** with real reply receivers so the flow can be tried on devices without the apps installed.
+- All new strings are localized in **ES / EN / FR / PT**.
 
-### Polish and fixes
-- **Settings sheet footer:** the last **Ready** button no longer gets cut off behind the gesture bar on Android 16 phones (Nothing A065); the scroll reserves the real bottom system inset plus a safe band.
-- **Home preview fixed:** the live preview now uses the same `IslandDimens` width/height, hole-aware split content, finish and charging ring as the real overlay; the sample alert uses its true full-width layout.
-- **Fill/shape/effect fixed across pills:** Charging, Idle weather, message brand icons, Tailscale and generic alerts now all honour the selected style instead of falling back to bare glyphs.
-- **License:** the repository is distributed under the **MIT License plus the Commons Clause License Condition v1.0** (source-available, not OSI open source). See [`LICENSE`](https://github.com/Amaru221/Luma/blob/main/LICENSE).
+### Other polish
+- Current Social networks rows and per-pill panels include previews and brand icons for every supported network.
+- Version bump to **1.8.0 (versionCode 18)**; settings from 1.7.0 are preserved on update.
 
 ---
 
 ## Tests and quality
-- **236 unit tests passing** (70 `island-core` + 166 `:app`), including new tests for the customization model/encoding/geometry, Signal and Discord message/call parsing and switches, contact display, Open-Meteo parsing and IP/GPS labels, and weather day/night logic.
-- **98 golden screenshots** verified on the API 34 emulator, including Signal/Discord pills and alerts, WhatsApp contact name and brand-icon styling, and the night weather card; existing daytime goldens stay unchanged.
-- Verified on the API 34 emulator and on a **Nothing Phone 2 (A065)**: pill customization preview and styles, contact name (`Emma`) and photo, Signal icon option, Live Signal/Discord test notifications, weather fallback by IP and GPS with the real Android permission dialog, and the Settings footer above the gesture bar.
+- **279 unit tests passing** (86 `island-core` + 193 `:app`), including onboarding checklist/policy, notification rule policy/cooldown/TTL, recovery snapshot/restore, free pill order, simultaneous Idle widgets, social source/brand extraction and switches, and per-pill customization.
+- **102 golden screenshots** verified on the API 34 emulator; existing goldens remain unchanged.
+- **Manual verification on the API 34 emulator:** onboarding flow, DND/cooldown/TTL/foreground cleanup, recovery after reconnect and real process death, simultaneous Idle widgets with swipe/stack, free order live reordering and reset, and the ten social networks via Live test notifications (including inline reply for X; cards/pills for X and Instagram and test publication recognized for Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky and Mastodon).
+- Screenshots for the new features are in `docs/screenshots/` (`211`–`244`).
 
 ---
 
@@ -58,21 +69,21 @@ Luma **1.7.0** is a major customization and messaging update: a full per-pill cu
 
 | File | What it is |
 |---|---|
-| `luma-1.7.0.apk` | Signed release APK, R8-minified and zipaligned. Ready to install and used by the in-app updater. |
-| `luma-1.7.0-mapping.txt.gz` | Compressed R8 mapping for this version (to deobfuscate crash traces). |
+| `luma-1.8.0.apk` | Signed release APK, R8-minified and zipaligned. Ready to install and used by the in-app updater. |
+| `luma-1.8.0-mapping.txt.gz` | Compressed R8 mapping for this version (to deobfuscate crash traces). |
 | `SHA256SUMS.txt` | SHA-256 hashes of the APK and mapping. |
 | `RELEASE_NOTES.md` | This document (used as the body of the GitHub release). |
 
 **APK SHA-256:**
 
 ```
-060d2d60008eedf21e16b4943d4d8833b8d2700f7468a9f0c8b358f7afc8c353  luma-1.7.0.apk
+0ade522bdf57e6c1c369dbf5dfd11a9bec840232f4951c6a504b6274d5f90698  luma-1.8.0.apk
 ```
 
 **Mapping SHA-256:**
 
 ```
-50d07c928441327d4ef5ad1436aa37a923d684fe1840a8c6b53ea62a3d697942  luma-1.7.0-mapping.txt.gz
+a8ac79143470d7757c053e770e8296101db0c454fcf3ee1eb18e80afc58d5e39  luma-1.8.0-mapping.txt.gz
 ```
 
 **Signing certificate fingerprint (SHA-256):**
@@ -88,13 +99,13 @@ The key and its credentials live in `signing/` (`luma-release.jks` + `keystore.p
 ## Installation
 
 ### From the phone
-1. Copy `luma-1.7.0.apk` to the phone (or download it from the repository / GitHub release).
+1. Copy `luma-1.8.0.apk` to the phone (or download it from the repository / GitHub release).
 2. Open the file with the file manager and allow "Install unknown apps" for that app when asked.
-3. Open **Luma** and tap the activation button: if prompted, enable Luma's **Accessibility** service and grant **notification access** and the **notifications** permission.
+3. Open **Luma** and follow the permission onboarding (or tap **Activate floating island** if you skipped it).
 
 ### Via ADB
 ```powershell
-adb install -r releases\luma-1.7.0.apk
+adb install -r releases\luma-1.8.0.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
 
@@ -102,8 +113,8 @@ adb shell am start -n com.floatingisland.app/.MainActivity
 
 ### Permissions used by Luma
 - **Accessibility:** draw the island above the status bar, the lock screen and fullscreen apps (recommended engine). Alternative: "Draw over other apps" (system overlay).
-- **Notification access:** message pills (WhatsApp, Telegram, Signal, Discord), calls, weather, Tailscale.
-- **Notifications:** persistent notification of the foreground overlay service.
+- **Notification access:** message/social pills (WhatsApp, Telegram, Signal, Discord, X, Instagram, Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky, Mastodon), calls, weather, Tailscale.
+- **Notifications:** persistent notification of the foreground overlay service and test notifications.
 - **Location (optional):** GPS/network weather fallback. Without it Luma uses the coarse IP lookup and displays the corresponding notice.
 - **Phone** (`READ_PHONE_STATE`, `ANSWER_PHONE_CALLS`, `READ_CALL_LOG`): phone call pill/card. Optional; the app works without granting it (phone calls will not appear).
 - **Internet** (`INTERNET`): Open-Meteo weather fallback and GitHub release checks/downloads.

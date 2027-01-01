@@ -9,7 +9,7 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="242 tests unitaires" src="https://img.shields.io/badge/tests-242%20r%C3%A9ussis-2EA043?style=flat-square">
+    <img alt="279 tests unitaires" src="https://img.shields.io/badge/tests-279%20r%C3%A9ussis-2EA043?style=flat-square">
     <img alt="102 goldens" src="https://img.shields.io/badge/goldens-102-2EA043?style=flat-square">
     <img alt="APK release 1,9 Mo" src="https://img.shields.io/badge/APK%20release-1%2C9%20Mo-7C5CFF?style=flat-square">
     <img alt="Consommation ≈ 0,10 %/h" src="https://img.shields.io/badge/consommation-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
@@ -32,21 +32,21 @@ Développée en **Kotlin + Jetpack Compose**, avec un cœur pur (sans Android) p
 
 ---
 
-## 📥 Télécharger · Release 1.7.0
+## 📥 Télécharger · Release 1.8.0
 
 | Fichier | Ce que c'est |
 |---|---|
-| **[`releases/luma-1.7.0.apk`](releases/luma-1.7.0.apk)** | APK release **signé** (R8 + shrinkResources, 1 857 527 o ~ 1,86 Mo), prêt pour Android 8.0+. Inclut un **panneau de personnalisation par pilule** avec aperçu fidèle, les messages/appels **Signal et Discord**, les pilules avec **nom/photo** du contact, le secours météo **Open-Meteo** avec avis IP/GPS et un **paysage nocturne** avec croissant de lune sur la carte météo. |
+| **[`releases/luma-1.8.0.apk`](releases/luma-1.8.0.apk)** | APK release **signé** (R8 + shrinkResources, 1 923 387 o ~ 1,92 Mo), prêt pour Android 8.0+. Inclut un **onboarding guidé des permissions**, des **règles de notification** (Ne pas déranger, cooldown par app, TTL et nettoyage au retour), la **récupération après la mort du processus**, l'**ordre libre des pilules avec widgets Idle simultanés** et des **notifications sociales** pour X, Instagram, Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky et Mastodon. |
 | [`releases/RELEASE_NOTES.md`](releases/RELEASE_NOTES.md) | Notes de version en anglais, uniquement pour cette version (nouveautés, installation, permissions, signature et reproduction). C'est aussi le corps de la release GitHub. |
-| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 de l'APK et du mapping R8 compressé (`luma-1.7.0-mapping.txt.gz`). |
+| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 de l'APK et du mapping R8 compressé (`luma-1.8.0-mapping.txt.gz`). |
 | [`signing/`](signing/README.md) | Clé de distribution auto-signée (`luma-release.jks` + `keystore.properties`) pour régénérer la release avec la même signature. |
 
-SHA-256 de l'APK : `060d2d60008eedf21e16b4943d4d8833b8d2700f7468a9f0c8b358f7afc8c353`.
+SHA-256 de l'APK : `0ade522bdf57e6c1c369dbf5dfd11a9bec840232f4951c6a504b6274d5f90698`.
 
 **Mises à jour in-app :** dans Accueil → **À propos de la version**, Luma vérifie la dernière release sur [GitHub Releases](https://github.com/Amaru221/Luma/releases) et la télécharge et l'installe en un toucher (avec la permission « Installer des applis inconnues »). Pour publier une nouvelle version : incrémentez `versionCode`/`versionName`, compilez `.\gradlew.bat :app:assembleRelease`, copiez l'APK dans `releases/luma-X.Y.Z.apk` et créez la release GitHub avec le tag `vX.Y.Z` et cet APK (`gh release create vX.Y.Z releases/luma-X.Y.Z.apk --notes-file releases/RELEASE_NOTES.md`). Remplacez `RELEASE_NOTES.md` par les **notes en anglais de cette version uniquement** — ne recopiez pas les versions précédentes. Empreinte du certificat de signature (SHA-256) : `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`.
 
 ```powershell
-adb install -r releases\luma-1.7.0.apk
+adb install -r releases\luma-1.8.0.apk
 ```
 
 > **Vous venez d'un APK debug ?** La release est signée avec la clé de Luma, pas avec la clé debug : Android refuse de mettre à jour par-dessus une autre signature (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Désinstallez d'abord la version précédente (ses réglages sont perdus) et installez cet APK ; les releases suivantes avec la même clé s'installeront par-dessus.
@@ -55,7 +55,7 @@ adb install -r releases\luma-1.7.0.apk
 
 Luma est distribué **hors Google Play**, signé avec sa propre clé de distribution (SHA-256 ci-dessus) et utilise des permissions sensibles (accessibilité, superposition, accès aux notifications). Android et Play Protect peuvent donc afficher un avertissement ou bloquer l'installation. **L'app est propre** : aucun traqueur, aucune publicité, aucune connexion cachée ; tout le code est dans ce dépôt et l'APK correspond au SHA-256 publié.
 
-- **Play Protect signale l'app comme dangereuse ou bloque l'installation :** ouvrez **Play Store → profil → Play Protect → roue dentée**, désactivez temporairement **Analyser les apps avec Play Protect**, installez `luma-1.7.0.apk` **depuis Fichiers ou le navigateur** (le programme de mise à jour interne n'affiche pas toujours le contournement « Installer quand même »), puis réactivez Play Protect. Si **Plus de détails → Installer quand même** apparaît, utilisez-le.
+- **Play Protect signale l'app comme dangereuse ou bloque l'installation :** ouvrez **Play Store → profil → Play Protect → roue dentée**, désactivez temporairement **Analyser les apps avec Play Protect**, installez `luma-1.8.0.apk` **depuis Fichiers ou le navigateur** (le programme de mise à jour interne n'affiche pas toujours le contournement « Installer quand même »), puis réactivez Play Protect. Si **Plus de détails → Installer quand même** apparaît, utilisez-le.
 - **« Accès refusé » à l'activation de l'accessibilité (paramètres restreints Android 13+) :** ouvrez **Paramètres → Applications → Voir toutes les apps → Luma → ⋮ → Autoriser les paramètres restreints** et confirmez avec votre code/empreinte, puis activez **Accessibilité → Applis téléchargées → Luma**. Si le menu est masqué, essayez d'activer l'accessibilité une fois pour faire apparaître le refus, puis recommencez.
 - **Vérifiez vous-même :** comparez le SHA-256 de l'APK avec `releases/SHA256SUMS.txt` ou laissez votre **agent IA de confiance** inspecter le dépôt et l'APK avant l'installation. Vérifier est toujours une bonne idée, sans aucune gêne.
 
@@ -67,7 +67,8 @@ Luma est distribué **hors Google Play**, signé avec sa propre clé de distribu
 - **Overlay réel par accessibilité.** S'affiche **au-dessus de la barre d'état**, de l'écran de verrouillage et des apps plein écran ; les touchers hors de l'îlot passent à l'app en dessous.
 - **Deux fenêtres aux limites fixes.** Une compacte autour du trou et une plein écran pour les cartes, alertes et morphing. Aucune ne change de taille ni de position : fini le tremblement d'Android 16.
 - **Des alertes qui n'interrompent pas.** Les alertes sont visibles mais **non tactiles** ; seule la carte ouverte capte les touchers. L'îlot se cache avec le volet de notifications ou quand la barre d'état disparaît (jeux, vidéo plein écran).
-- **De vraies intégrations.** Notifications avec réponse inline, **média musique et vidéo** (YouTube, Flow…), lampe torche, volume, batterie, appels téléphoniques, **WhatsApp, Telegram, Signal et Discord** (messages avec leur **propre icône de marque par défaut**, nom ou photo du contact, réponse inline et appels VoIP), Tailscale, **météo avec secours Open-Meteo et paysage nocturne** et alertes d'état système.
+- **De vraies intégrations.** Notifications avec réponse inline, **média musique et vidéo** (YouTube, Flow…), lampe torche, volume, batterie, appels téléphoniques, **WhatsApp, Telegram, Signal, Discord, X, Instagram, Threads, Facebook, TikTok, LinkedIn, Reddit, Pinterest, Bluesky et Mastodon** (messages et notifications sociales avec leur **propre icône de marque par défaut**, nom ou photo du contact, réponse inline et appels VoIP), Tailscale, **météo avec secours Open-Meteo et paysage nocturne** et alertes d'état système.
+- **Onboarding guidé, règles et récupération.** Onboarding des permissions en deux étapes avec état en direct ; **Ne pas déranger**, cooldown par app, TTL configurable et nettoyage au retour ; récupération de la pilule active et de la file après la mort du processus ; et **ordre libre des pilules** avec widgets Idle horloge et météo simultanés.
 - **Chaque pilule à votre façon.** Touchez la bulle d'icône (avec crayon) d'une ligne de l'accueil pour ouvrir son **panneau de personnalisation** : aperçu fidèle de la vraie pilule, côtés Gauche/Droite, animation et variantes de contenu, **nom ou photo du contact**, **icône propre à chaque app**, 16 couleurs par côté, remplissage, 5 formes, 4 effets, une animation d'entrée par pilule avec sa couleur et le tick droit (8 icônes, 5 cadres, 15 couleurs + Auto). Les 29 icônes des pilules, alertes et cartes restent disponibles ; celles de Démo/Lab sont dans Réglages → Icônes → « Autres icônes ».
 - **Deux finitions de capsule.** **Normal** (noire classique) ou **Liquid Glass** (verre translucide avec caustiques colorées, reflet liquide et bord lumineux), avec aperçu en direct et changement instantané.
 - **Trou de caméra réglable.** Guide rouge avec anneau blanc sur la pilule réelle pendant que vous déplacez les curseurs de largeur et hauteur ; la hauteur agrandit la capsule (jusqu'à 38 dp) et les flèches ↑ ↓ ← → déplacent l'îlot par pas de 2 dp, toujours avec **Réinitialiser**.
@@ -234,7 +235,7 @@ flowchart TB
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# Tests JVM (70 du cœur + 172 de l'app = 242)
+# Tests JVM (86 du cœur + 193 de l'app = 279)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # APK debug
@@ -243,7 +244,7 @@ cd Luma
 
 # APK release minifié R8 et SIGNÉ (clé signing/luma-release.jks ; voir signing/README.md)
 ./gradlew :app:assembleRelease
-# → app/build/outputs/apk/release/app-release.apk  (~1,86 Mo, signé et installable)
+# → app/build/outputs/apk/release/app-release.apk  (~1,92 Mo, signé et installable)
 # (si signing/keystore.properties est absent, le build produit app-release-unsigned.apk non signé)
 
 # Build release-like non debuggable pour les mesures de performance
@@ -255,7 +256,7 @@ Sous Windows utilisez `.\gradlew.bat` avec les mêmes arguments. Installer et ou
 
 ```powershell
 # release empaquetée (signée) ou APK debug fraîchement compilé
-adb install -r releases\luma-1.7.0.apk
+adb install -r releases\luma-1.8.0.apk
 # adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
@@ -300,13 +301,13 @@ python tools\perf_suite.py
 
 | Métrique | Résultat | Où |
 |---|---|---|
-| Tests unitaires | **242 réussis** (70 `island-core` + 172 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Tests unitaires | **279 réussis** (86 `island-core` + 193 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
 | Golden screenshots | **102** captures de référence Compose | `app/src/androidTest/assets/goldens/` |
 | Démarrage à froid · Nothing A065 (Android 16) | **273,7 ms** avec Baseline Profile vs 311,2 ms sans (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animation avec touchers réels · Nothing A065 | 1 153 images, **0,35 % janky**, 0 vsync manqué, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Démarrage et images · émulateur API 34 (sans GPU) | 1 354 ms de démarrage ; référence comparable entre tours | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
 | Consommation · Nothing A065 | **≈ 0,10 %/h** en moyenne (≈ 2,4 %/jour) : 0,15 %/h écran allumé, 0,04 %/h au repos ; CPU uniquement | `workflow_state.md` (R30) |
-| Taille APK | debug **~18–21 Mo** · release R8 signé **1,86 Mo** (`releases/luma-1.7.0.apk`) · benchmark **1,63 Mo** | `releases/` · `app/build/outputs/apk/` |
+| Taille APK | debug **~18–21 Mo** · release R8 signé **1,92 Mo** (`releases/luma-1.8.0.apk`) · benchmark **1,63 Mo** | `releases/` · `app/build/outputs/apk/` |
 
 Le **Baseline Profile** (93 règles de classe) est empaqueté dans `assets/dexopt/baseline.prof` avec `profileinstaller`. Le module `:benchmark` utilise le Macrobenchmark officiel (`StartupTimingMetric` et `FrameTimingMetric`). Lecture honnête des performances : avec des touchers réels l'app tient 90 Hz presque sans jank ; le scénario UiAutomator + Perfetto rapporte un overrun positif et ne tient pas 120 fps (le coût continu se concentre dans le fond d'écran animé plein écran et la waveform du Laboratoire, noté N18).
 
