@@ -1313,6 +1313,7 @@ class IslandOverlaySession(
                     brand = brand,
                     avatarPhotoId = latest.avatarPhotoId,
                     pillShowsSenderName = contactDisplay == MessageContactDisplay.Name,
+                    pillShowsCounter = contactDisplay == MessageContactDisplay.Count,
                     entranceNonce = nonce,
                 )
                 // N2: per-app cooldown. A new post inside the window never re-announces: if the app's

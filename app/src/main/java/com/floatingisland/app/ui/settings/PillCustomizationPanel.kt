@@ -987,9 +987,10 @@ private fun RealPillPreview(
     }
     // Grow the capsule to fit the sender's name exactly like the real overlay does for this pill.
     val shownItem = if (item is NotificationItem) {
+        val display = settings.messageContactDisplayFor(messageContactKeyForBrand(item.brand))
         item.copy(
-            pillShowsSenderName = settings.messageContactDisplayFor(messageContactKeyForBrand(item.brand)) ==
-                MessageContactDisplay.Name,
+            pillShowsSenderName = display == MessageContactDisplay.Name,
+            pillShowsCounter = display == MessageContactDisplay.Count,
         )
     } else item
     val holeEnabled = settings.cameraHoleActive
@@ -1159,7 +1160,7 @@ private fun PanelContentTab(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             MessageContactDisplay.entries.forEach { display ->
                 val description = when (display) {
-                    MessageContactDisplay.Count -> "1 msg"
+                    MessageContactDisplay.Count -> com.floatingisland.app.data.MessageCounter.sourceLabel(1)
                     MessageContactDisplay.Name -> "Nombre real"
                     MessageContactDisplay.Photo -> "Foto o inicial"
                 }

@@ -92,11 +92,25 @@ class CameraHoleGeometryTest {
             // Compact capsules stay at 90 dp at the default 22 dp hole unless the content needs extra wing room.
             assertEquals(90f + 2f * extra, IslandDimens.compactWidthWithHole(item, 22f), 0f)
         }
-        // Message count gets 2 dp per wing; a contact name grows both wings symmetrically up to a cap.
+        // Message counter grows both wings so the localized "1 mensaje"/"2 messages" chip never
+        // ellipsizes in any supported language; Photo keeps the compact 2 dp wing.
         val plainMessage = com.floatingisland.core.model.NotificationItem(sender = "Marta", message = "Hola")
-        assertEquals(2f, IslandDimens.holeWingExtraWidth(plainMessage), 0f)
-        assertEquals(94f, IslandDimens.compactWidthWithHole(plainMessage, 22f), 0f)
-        val named = plainMessage.copy(pillShowsSenderName = true)
+        val counterExtra = IslandDimens.messageCounterWingExtra(1)
+        assertTrue(counterExtra > 2f)
+        assertEquals(counterExtra, IslandDimens.holeWingExtraWidth(plainMessage), 0f)
+        assertEquals(90f + 2f * counterExtra, IslandDimens.compactWidthWithHole(plainMessage, 22f), 0f)
+        assertEquals(2f, IslandDimens.holeWingExtraWidth(plainMessage.copy(pillShowsCounter = false)), 0f)
+        assertEquals(
+            2f,
+            IslandDimens.holeWingExtraWidth(plainMessage.copy(pillShowsCounter = false, pillShowsSenderName = false)),
+            0f,
+        )
+        // More digits need more room; the worst-case word length (Portuguese plural) is reserved.
+        assertTrue(IslandDimens.messageCounterChars(2) > IslandDimens.messageCounterChars(1))
+        assertTrue(IslandDimens.messageCounterWingExtra(12) > IslandDimens.messageCounterWingExtra(2))
+        assertEquals(10, IslandDimens.messageCounterChars(1))
+        assertEquals(11, IslandDimens.messageCounterChars(2))
+        val named = plainMessage.copy(pillShowsSenderName = true, pillShowsCounter = false)
         val emma = named.copy(sender = "Emma")
         val emmaExtra = IslandDimens.contactNameWingExtra("Emma")
         assertTrue(emmaExtra > 2f)
