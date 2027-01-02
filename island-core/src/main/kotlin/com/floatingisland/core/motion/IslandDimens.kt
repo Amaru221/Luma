@@ -386,9 +386,10 @@ object IslandDimens {
     fun alertWidthWithHole(title: String, holeWidthDp: Float, maxWidthDp: Float = Float.MAX_VALUE): Float {
         val hole = clampHoleWidth(holeWidthDp)
         // Percentage titles (the minimal "100%" full-charge notice) are drawn at 15 sp bold: reserve
-        // ~9.5 dp per glyph so they never ellipsize inside the right wing. Other titles keep the
-        // existing 6.9 dp/char estimate so their capsule widths stay unchanged.
-        val titleW = if (title.endsWith("%")) title.length * 9.5f + 10f else title.length * 6.9f + 10f
+        // ~10.5 dp per glyph so they never ellipsize inside the right wing, even at large system font
+        // scales (~1.3x). Other titles keep the existing 6.9 dp/char estimate so their capsule widths
+        // stay unchanged.
+        val titleW = if (title.endsWith("%")) title.length * 10.5f + 10f else title.length * 6.9f + 10f
         val wing = if (title.isEmpty()) {
             CAMERA_HOLE_WING_WIDTH
         } else {

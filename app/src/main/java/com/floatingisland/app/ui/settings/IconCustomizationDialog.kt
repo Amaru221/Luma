@@ -352,8 +352,8 @@ internal fun IconTickPreview(settings: IslandSettings, tickSlot: TickSlot? = nul
             ) {
                 IslandAlertPillContent(
                     alert = IslandAlert(
-                        title = "Carga completa",
-                        icon = AlertIcon.Check,
+                        title = "100%",
+                        icon = AlertIcon.BatteryFull,
                         accent = 0xFFA9E8C6,
                         holdMs = 1_500L,
                         serial = 1L,

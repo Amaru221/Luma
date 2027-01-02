@@ -24,7 +24,7 @@ import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AirplanemodeInactive
 import androidx.compose.material.icons.rounded.BatteryAlert
-import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothDisabled
@@ -1168,7 +1168,7 @@ internal fun ArtworkThumb(
 
 internal fun AlertIcon.vector(): ImageVector = when (this) {
     AlertIcon.Bolt -> Icons.Rounded.Bolt
-    AlertIcon.BatteryFull -> Icons.Rounded.BatteryChargingFull
+    AlertIcon.BatteryFull -> Icons.Rounded.BatteryFull
     AlertIcon.BatteryLow -> Icons.Rounded.BatteryAlert
     AlertIcon.Volume -> Icons.Rounded.VolumeUp
     AlertIcon.Check -> Icons.Rounded.CheckCircle
