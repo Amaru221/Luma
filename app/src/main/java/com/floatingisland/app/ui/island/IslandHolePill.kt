@@ -150,6 +150,7 @@ fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier:
     val hasText = !alert.status && alert.title.isNotEmpty()
     val percentTitle = alert.title.endsWith("%")
     val tickLook = effectiveTickLook(tickSlotFor(alert))
+    val tickGlyph = alertTickGlyph(alert, tickLook)
     Row(
         modifier = modifier
             .fillMaxSize()
@@ -189,7 +190,7 @@ fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier:
                         AnimatedTick(
                             tint = alertTickTint(alert),
                             modifier = Modifier.size((IslandDimens.ALERT_TICK_SIZE - 1f).dp),
-                            glyph = tickLook.glyph,
+                            glyph = tickGlyph,
                             shape = tickLook.shape,
                             fillStyle = tickLook.fill,
                             effect = tickLook.effect,
@@ -204,7 +205,7 @@ fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier:
                     AnimatedTick(
                         tint = alertTickTint(alert),
                         modifier = Modifier.size(IslandDimens.ALERT_TICK_SIZE.dp),
-                        glyph = tickLook.glyph,
+                        glyph = tickGlyph,
                         shape = tickLook.shape,
                         fillStyle = tickLook.fill,
                         effect = tickLook.effect,

@@ -187,11 +187,12 @@ fun IslandAlertPillContent(alert: IslandAlert, modifier: Modifier = Modifier) {
         // New alert content → fresh tick animation (pop + trim) even when replacing another pulse. The
         // glyph, chip shape, colour, fill, effect and motion follow the pill's right-side customization.
         val tickLook = effectiveTickLook(tickSlotFor(alert))
+        val tickGlyph = alertTickGlyph(alert, tickLook)
         key(alert.contentKey) {
             AnimatedTick(
                 tint = alertTickTint(alert),
                 modifier = Modifier.size(IslandDimens.ALERT_TICK_SIZE.dp),
-                glyph = tickLook.glyph,
+                glyph = tickGlyph,
                 shape = tickLook.shape,
                 fillStyle = tickLook.fill,
                 effect = tickLook.effect,
@@ -336,9 +337,11 @@ internal fun AlertGlyph(alert: IslandAlert, modifier: Modifier = Modifier, size:
 @Composable
 internal fun alertTickTint(alert: IslandAlert): Color {
     val palette = LocalIslandPalette.current
-    val base = effectiveTickLook(tickSlotFor(alert)).color.argb?.let { Color(it) }
-        ?: if (alert.icon == AlertIcon.BatteryLow) alert.color() else palette.primary
-    return if (alert.status && !alert.active) base.copy(alpha = 0.50f) else base
+    val custom = effectiveTickLook(tickSlotFor(alert)).color.argb?.let { Color(it) }
+    val offStatus = alert.status && !alert.active
+    // Off/disconnected status pulses use the same muted slate accent as their crossed-out icon.
+    val base = custom ?: if (alert.icon == AlertIcon.BatteryLow || offStatus) alert.color() else palette.primary
+    return if (offStatus && custom == null) base.copy(alpha = 0.85f) else base
 }
 
 @Composable

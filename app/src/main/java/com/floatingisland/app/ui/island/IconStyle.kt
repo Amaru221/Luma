@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Contactless
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DoNotDisturb
@@ -146,6 +147,7 @@ import com.floatingisland.app.data.iconColorOption
 import com.floatingisland.app.data.iconOptionId
 import com.floatingisland.app.ui.theme.LocalIslandSettings
 import com.floatingisland.core.model.AlertIcon
+import com.floatingisland.core.model.IslandAlert
 
 /**
  * Maps every [IconSlot] + persisted option id to the Material glyph that is actually drawn. Pure
@@ -344,6 +346,7 @@ internal fun tickGlyphVector(glyph: TickGlyph): ImageVector = when (glyph) {
     TickGlyph.Check -> Icons.Rounded.Check
     TickGlyph.Alert -> Icons.Rounded.ReportProblem
     TickGlyph.Exclamation -> Icons.Rounded.PriorityHigh
+    TickGlyph.Cross -> Icons.Rounded.Close
     TickGlyph.Sparkle -> Icons.Rounded.AutoAwesome
     TickGlyph.Star -> Icons.Rounded.Star
     TickGlyph.Heart -> Icons.Rounded.Favorite
@@ -386,6 +389,14 @@ internal fun alertIconOff(icon: AlertIcon): Boolean = when (icon) {
     -> true
     else -> false
 }
+
+/**
+ * Tick glyph shown for [alert]: off/disconnected status pulses swap the default check for an X so the
+ * right side mirrors the crossed-out glyph on the left. Any explicit glyph choice (or a custom shape /
+ * colour that keeps the default check) still applies, so the tick stays customizable as before.
+ */
+internal fun alertTickGlyph(alert: IslandAlert, look: EffectiveTickLook): TickGlyph =
+    if (alert.status && !alert.active && look.glyph == TickGlyph.Check) TickGlyph.Cross else look.glyph
 
 /** Colour override for [slot], or null when the slot keeps its designed colour. */
 @Composable

@@ -42,6 +42,7 @@ enum class TickGlyph(val label: String) {
     Check("Tic"),
     Alert("Alerta"),
     Exclamation("Exclamación"),
+    Cross("Cruz"),
     Sparkle("Destello"),
     Star("Estrella"),
     Heart("Corazón"),

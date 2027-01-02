@@ -1265,6 +1265,17 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 102 - Avisos de sistema: X a la derecha al desconectar o apagar
+
+- **Comportamiento:** Wi-Fi, auriculares, Bluetooth, modo avión, No molestar, GPS, USB, hotspot, etc. mantienen el icono tachado al apagarse y muestran ahora una X en el tic derecho con el acento gris del estado apagado (`alertTickGlyph`); los estados activos conservan su check.
+- **Personalizable:** `TickGlyph.Cross` («Cruz», `Close`) añadido a los selectores de tic derecho; se mantiene la personalización por ranura de glifo, cuadro y color; un glifo distinto elegido por el usuario se respeta también en apagado; bloqueo/desbloqueo no cambia.
+- **i18n:** «Cruz» en ES/EN/FR/PT (1472 claves por idioma).
+- **Verificación:** 315 unitarios OK (96 core + 219 app); 7 goldens `hole_alert_*_off` regrabados y 108 goldens + 2 `WaveSliderGestureTest` OK en emulador API 34; builds debug/release OK.
+
+---
+
+---
+
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
 
 - **Pospuestos al final por decisión del usuario:** N13 (App search real), N14 (colores por tarjeta; cubierto en la ronda 93 con acabado y color de acento por tarjeta), N15 (tema claro/contraste alto), N17 (región táctil real con `OnComputeInternalInsets` / limitación conocida).
@@ -1626,6 +1637,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 99 | R99 | Fix: barra de progreso de vídeo no desplaza YouTube tras cierre/reapertura, cambio de píldoras y otras acciones | `MediaSessionSource`: `freshController()` por acción, seek con objetivo/token, timeout 3,5 s (8 s con buffering), reintentos (máx. 3 cada 450 ms), conservación ante `null` transitorio y logs; `MediaSessionPolicy.shouldRetrySeek`/`extendedSeekDeadline` + tests | 313 unitarios OK (96 core + 217 app); 108 goldens + 2 WaveSlider OK; builds OK; YouTube real en emulador: cierre/reapertura, Recientes, píldoras, volumen, cajón, Siguiente y autoplay con seek correcto | **Hecho en local** (pendiente Nothing A065) |
 | 100 | R100 | Pedido: arreglar el corte del aviso de carga completa y rediseñarlo minimalista dejando claro que la batería llegó al 100 % | `AlertIcon.BatteryFull` + aviso `100%` con `TickSlot.FullCharge`; icono de batería, texto 15 sp negrita centrado y tic; `alertWidthWithHole` reserva 10,5 dp/carácter para títulos con `%` | 313 unitarios OK (96 core + 217 app); `hole_notice_full_charge` regrabado (540×102) y 108 goldens + 2 WaveSlider OK; builds debug/release OK; demo de carga en emulador muestra «100%» sin cortes | **Hecho en local** (pendiente Nothing A065) |
 | 101 | R101 | Pedido: mejorar aviso de batería baja como píldora simple con símbolo derecho de alerta o exclamación, personalizable en la app | Aviso `15%` con `AlertIcon.BatteryLow` y `TickSlot.LowBattery`; nuevos `TickGlyph.Alert`/`Exclamation` con `Alert` por defecto y color coral automático; editor/preview y i18n ES/EN/FR/PT | 314 unitarios OK (96 core + 218 app); `hole_notice_low_battery` regrabado (540×102) y 108 goldens + 2 WaveSlider OK; builds debug/release OK | **Hecho en local** (pendiente Nothing A065) |
+| 102 | R102 | Pedido: avisos de sistema (Bluetooth, GPS, etc.): al desconectar mostrar icono tachado y una X a la derecha, personalizable como actualmente | Aviso de estado apagado con icono tachado + `TickGlyph.Cross` por defecto (`alertTickGlyph`) en gris pizarra; nueva «Cruz» en los selectores de tic derecho y i18n ES/EN/FR/PT | 315 unitarios OK (96 core + 219 app); 7 goldens `hole_alert_*_off` regrabados y 108 goldens + 2 WaveSlider OK; builds debug/release OK | **Hecho en local** (pendiente Nothing A065) |
 
 ---
 

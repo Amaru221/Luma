@@ -2,6 +2,8 @@ package com.floatingisland.app.data
 
 import androidx.compose.ui.graphics.Color
 import com.floatingisland.app.events.PresencePolicy
+import com.floatingisland.app.ui.island.EffectiveTickLook
+import com.floatingisland.app.ui.island.alertTickGlyph
 import com.floatingisland.app.ui.island.entranceEffectColors
 import com.floatingisland.app.ui.island.itemEntranceAccent
 import com.floatingisland.app.ui.island.isMessageBrandOptionId
@@ -587,5 +589,36 @@ class PillCustomizationTest {
         assertEquals(Color(0xFF5BE38F), itemEntranceAccent(ChargingItem(percent = 50), fallback))
         assertEquals(fallback, itemEntranceAccent(IdleItem(), fallback))
         assertEquals(fallback, itemEntranceAccent(null, fallback))
+    }
+
+    @Test
+    fun `off status alerts show a cross tick while on alerts keep the check`() {
+        fun look(glyph: TickGlyph) = EffectiveTickLook(
+            glyph = glyph,
+            shape = TickShape.Circle,
+            color = IconColorOption.Auto,
+            fill = PillIconFill.Toned,
+            effect = PillIconEffect.None,
+            animation = PillContentAnimation.Static,
+            animationSpeed = 1f,
+            variant = PillContentVariant.Original,
+        )
+        val offWifi = IslandAlert("", AlertIcon.WifiOff, 0xFF8E97A8, 1_500L, status = true, active = false, tickSlot = TickSlot.Wifi)
+        val offBluetooth = IslandAlert("", AlertIcon.BluetoothOff, 0xFF8E97A8, 1_500L, status = true, active = false, tickSlot = TickSlot.Bluetooth)
+        val offLocation = IslandAlert("", AlertIcon.LocationOff, 0xFF8E97A8, 1_500L, status = true, active = false, tickSlot = TickSlot.Location)
+        val onWifi = IslandAlert("", AlertIcon.Wifi, 0xFF7FE3F0, 1_500L, status = true, active = true, tickSlot = TickSlot.Wifi)
+        val check = look(TickGlyph.Check)
+        listOf(offWifi, offBluetooth, offLocation).forEach { assertEquals(TickGlyph.Cross, alertTickGlyph(it, check)) }
+        assertEquals(TickGlyph.Check, alertTickGlyph(onWifi, check))
+        // The new Cross glyph is selectable and explicit glyph customisation still wins.
+        assertTrue(TickGlyph.Cross in TickGlyph.entries && TickGlyph.Cross.label.isNotBlank())
+        assertEquals(TickGlyph.Star, alertTickGlyph(offWifi, look(TickGlyph.Star)))
+        assertEquals(TickGlyph.Cross, alertTickGlyph(onWifi, look(TickGlyph.Cross)))
+        // Active status pulses (unlock, lock) and non-status notices keep their own glyph.
+        val unlock = IslandAlert("", AlertIcon.Unlock, 0xFFA9E8C6, 1_600L, status = true, active = true)
+        assertEquals(TickGlyph.Check, alertTickGlyph(unlock, check))
+        val low = IslandAlert("15%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L, active = false, tickSlot = TickSlot.LowBattery)
+        assertEquals(TickGlyph.Check, alertTickGlyph(low, check))
+        assertEquals(TickGlyph.Alert, alertTickGlyph(low, look(TickGlyph.Alert)))
     }
 }
