@@ -1231,6 +1231,17 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 99 - Fix seek de vídeo tras cierre/reapertura de YouTube, cambios de píldora y otras acciones
+
+- **Problema:** la barra de progreso del vídeo podía no desplazar la reproducción; el `seekTo` se enviaba una sola vez a un `MediaController` cacheado, el timeout de 1,4 s revertía antes de que un vídeo en buffering terminase y no había reintento si el primer seek se perdía al cambiar de sesión/proceso.
+- **Corrección (`MediaSessionSource`):** `freshController()` resuelve la sesión viva antes de cada acción; seek con objetivo pendiente por token, timeout 3,5 s ampliable por buffering hasta 8 s, hasta 3 intentos separados 450 ms, conservación ante `null` transitorio de la misma sesión, `rawPositionMs()` unificado y logs `IslandMedia`/`IslandOverlay` de intento/asentamiento/reintento/timeout.
+- **Reglas puras (`MediaSessionPolicy`):** `shouldRetrySeek`, `extendedSeekDeadline` y constantes de reintento/buffering, con tests nuevos.
+- **Verificación:** 313 unitarios OK (96 core + 217 app); 108 goldens + 2 `WaveSliderGestureTest` OK; builds debug/release OK. Pruebas extensas con YouTube real en emulador API 34: seek reproduciendo y en pausa, cierre forzado/reapertura, cierre desde Recientes/reapertura, cambio de píldoras (Música→Inactivo→Música), HUD de volumen, cajón de apps, Siguiente/otro vídeo, fin de vídeo con autoplay; todos los seeks asentaron en la posición pedida. Pendiente Nothing A065.
+
+---
+
+---
+
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
 
 - **Pospuestos al final por decisión del usuario:** N13 (App search real), N14 (colores por tarjeta; cubierto en la ronda 93 con acabado y color de acento por tarjeta), N15 (tema claro/contraste alto), N17 (región táctil real con `OnComputeInternalInsets` / limitación conocida).
@@ -1589,6 +1600,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 96 | R96 | Pedido: aplicar la receta CSS solo al Liquid Glass de la píldora y sus widgets, sin cambiar el tema principal de la app (rama `feature/liquid-glass-theme`) | `GlassStyle.kt` con tokens/helpers de tarjeta, tecla/píldora, primario y estado; `LiquidGlass.kt` con velo índigo, relleno diagonal, manchas de tema, borde/inset/destellos/lente y preview vibrante; controles y widgets de las tarjetas en cristal solo con Liquid Glass; `AppDrawerCard` glass; `IslandStackCard` sin borde duplicado; Inicio/Ajustes/Demo intactos | 311 unitarios OK (96 core + 215 app); 108 goldens + 2 WaveSlider OK (3 glass regrabados); builds debug/release OK; emulador API 34: píldora, tarjeta de música, controles rápidos, widget en reposo, mini-tarjeta y cajón de apps | **Implementado y verificado en local** (sin merge/push/release; pendiente Nothing A065) |
 | 97 | R97 | Publicar release 1.8.4 con el nuevo Liquid Glass de la píldora y sus widgets (ronda 96) sobre 1.8.3 | Bump `versionCode 22` / `versionName 1.8.4`; APK firmado `luma-1.8.4.apk` (2 046 099 B, SHA-256 `e2af6255...1b83`); mapping comprimido `luma-1.8.4-mapping.txt.gz` (2 982 687 B, SHA-256 `d1aa2058...7f1`); notas EN solo 1.8.4; READMEs ES/EN/FR/PT actualizados (311 tests, 2,05 MB, Liquid Glass CSS) | 311 unitarios OK (96 core + 215 app); 108 goldens + 2 WaveSlider OK; apksigner v2 y zipalign OK; instalado/arrancado en emulador API 34 (1.8.4 / 22) | **Hecho** |
 | 98 | R98 | Fix: botones «Quitar todo» y «Listo» del diálogo «Apps y herramientas» fuera de pantalla | `AppDrawerPickerDialog`: edge-to-edge + `WindowInsets.safeDrawing`, altura máxima 640 dp y lista con `weight(1f, fill = true)` para mantener el pie visible | Tests core/app y assembleDebug OK; verificado en emulador API 34 | **Hecho en local** |
+| 99 | R99 | Fix: barra de progreso de vídeo no desplaza YouTube tras cierre/reapertura, cambio de píldoras y otras acciones | `MediaSessionSource`: `freshController()` por acción, seek con objetivo/token, timeout 3,5 s (8 s con buffering), reintentos (máx. 3 cada 450 ms), conservación ante `null` transitorio y logs; `MediaSessionPolicy.shouldRetrySeek`/`extendedSeekDeadline` + tests | 313 unitarios OK (96 core + 217 app); 108 goldens + 2 WaveSlider OK; builds OK; YouTube real en emulador: cierre/reapertura, Recientes, píldoras, volumen, cajón, Siguiente y autoplay con seek correcto | **Hecho en local** (pendiente Nothing A065) |
 
 ---
 

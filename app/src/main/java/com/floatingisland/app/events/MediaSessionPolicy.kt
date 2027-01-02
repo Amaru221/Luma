@@ -76,6 +76,46 @@ object MediaSessionPolicy {
     /** Tolerance used to consider a requested seek reached while the player catches up. */
     const val SEEK_SETTLE_TOLERANCE_MS = 1_500L
 
+    /** Retry cadence for a seek that the active player did not act on yet (e.g. stale controller). */
+    const val SEEK_RETRY_AFTER_MS = 450L
+
+    /** Maximum number of transports seeks sent for one progress-bar gesture (initial + retries). */
+    const val SEEK_MAX_ATTEMPTS = 3
+
+    /** Extra wait granted while the player is buffering a previous seek (capped per request). */
+    const val SEEK_BUFFER_EXTENSION_MS = 1_500L
+
+    /** Hard cap for how long one seek may stay optimistically pending while buffering. */
+    const val SEEK_MAX_DURATION_MS = 8_000L
+
+    /** True when a seek should be re-sent: not settled, within deadline, not buffering, attempts left. */
+    fun shouldRetrySeek(
+        attempts: Int,
+        sinceLastAttemptMs: Long,
+        settled: Boolean,
+        expired: Boolean,
+        buffering: Boolean,
+        maxAttempts: Int = SEEK_MAX_ATTEMPTS,
+        retryAfterMs: Long = SEEK_RETRY_AFTER_MS,
+    ): Boolean = !settled && !expired && !buffering &&
+        attempts in 1 until maxAttempts && sinceLastAttemptMs >= retryAfterMs.coerceAtLeast(0L)
+
+    /**
+     * Extends the optimistic seek deadline while the player reports BUFFERING, up to
+     * [SEEK_MAX_DURATION_MS] from the seek start so a stuck buffer cannot hold the bar forever.
+     */
+    fun extendedSeekDeadline(
+        nowMs: Long,
+        deadlineMs: Long,
+        startedAtMs: Long,
+        buffering: Boolean,
+        extensionMs: Long = SEEK_BUFFER_EXTENSION_MS,
+        maxDurationMs: Long = SEEK_MAX_DURATION_MS,
+    ): Long = if (!buffering) deadlineMs else {
+        val hardCap = startedAtMs + maxDurationMs.coerceAtLeast(0L)
+        minOf(hardCap, maxOf(deadlineMs, nowMs + extensionMs.coerceAtLeast(0L)))
+    }
+
     /** Converts a 0..1 progress-bar fraction into a target position in milliseconds. */
     fun seekTargetMs(fraction: Float, durationMs: Long): Long {
         if (durationMs <= 0L) return 0L

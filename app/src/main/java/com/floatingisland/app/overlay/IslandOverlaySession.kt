@@ -446,10 +446,13 @@ class IslandOverlaySession(
             val item = coordinator.state.value.displayItem as? MusicItem
             if (item != null && item.durationMs > 0L) {
                 val target = com.floatingisland.app.events.MediaSessionPolicy.seekTargetMs(fraction, item.durationMs)
+                Log.i(TAG, "media seek fraction=$fraction target=${target}ms duration=${item.durationMs}ms")
                 // Optimistic position so the bar and time labels jump immediately; the media source
                 // confirms it when the app reports the new playhead (or reverts on timeout).
                 updateActive<MusicItem> { it.copy(positionMs = target) }
                 graph.mediaSeekTo(target)
+            } else if (item != null) {
+                Log.i(TAG, "media seek ignored: unknown duration (${item.durationMs}ms)")
             }
         },
         onSkipNext = { graph.mediaSkipNext() },

@@ -666,3 +666,13 @@ es `null` y no se compone el canvas (cero animación en Música, Idle, overlays 
 | Widgets | Solo con Liquid Glass activo (o acabado Cristal): `CardIconButton` como tecla/botón primario, `CallActionButton`, acciones de Tailscale, `NotificationPillButton`, `QuickControlTile` y chip de estado con punto luminoso, `WeatherChip`, `IdlePill`, `IdleStat`, botón de linterna y aviso de brillo fijo. `AppDrawerCard` con tarjeta/tiles de cristal; `IslandStackCard` sin borde duplicado. |
 | Fuera de alcance | Inicio, Ajustes, dock de Demo y tema principal de la app permanecen con el diseño original; los widgets en estilo sólido no cambian. |
 | Verificación | 311 unitarios OK (96 core + 215 app); 108 goldens + 2 `WaveSliderGestureTest` OK (3 goldens glass regrabados); builds debug/release OK; emulador API 34: píldora, tarjeta de música, controles rápidos, widget en reposo, mini-tarjeta y cajón de apps. |
+
+## 44. Seek de vídeo fiable y reenganche de sesión (ronda 99)
+
+| Pieza | Regla / valor |
+|---|---|
+| Resolución de controlador | `MediaSessionSource.freshController()` relee `getActiveSessions(component)`, reutiliza el controlador cacheado si su token sigue activo y usable, o selecciona con `MediaSessionPolicy.selectSession`; actualiza `activeController` por token antes de `seekTo`, `togglePlayPause` y `skip`. |
+| Estado pendiente | `seekTo` fija objetivo/token/instante/deadline antes de enviar (`3,5 s`); el objetivo se mantiene en `publish` con posición optimista, se amplía a `1,5 s` por `STATE_BUFFERING` hasta un máximo de `8 s` y se conserva ante un `null` transitorio de la misma sesión; se limpia al asentar, caducar, cambiar de token (no nulo) o perder acceso. |
+| Reintentos | `MediaSessionPolicy.shouldRetrySeek`: máx. `3` intentos totales, retardo `450 ms`, solo si no está asentado/caducado, no hay buffering y quedan intentos. El job de seguimiento hace ticks (0/250/550/900/1300/1800/2400/3100/3900/4800/5700/6600/7500/8400 ms) y se detiene en cuanto el seek se confirma. |
+| Diagnóstico | Logs `IslandMedia` (`seek attempt=…`, `seek retry…`, `seek settled…`, `seek timeout…`) e `IslandOverlay` (`media seek fraction=… target=…`). |
+| Pruebas | 313 unitarios OK (96 core + 217 app); goldens e instrumentados OK; YouTube real en emulador API 34: cierre forzado/reapertura, cierre desde Recientes/reapertura, cambio de píldoras, HUD de volumen, cajón de apps, Siguiente, pausa/reanudar, seek pausado y fin de vídeo con autoplay. Pendiente Nothing A065. |

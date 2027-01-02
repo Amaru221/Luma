@@ -119,4 +119,78 @@ class MediaSessionPolicyTest {
         assertTrue(MediaSessionPolicy.isSeekSettled(60_000L, 55_000L, toleranceMs = 5_000L))
         assertFalse(MediaSessionPolicy.isSeekSettled(60_000L, 40_000L, toleranceMs = -1L))
     }
+
+    @Test
+    fun `unsettled seek retries after the delay until attempts are exhausted`() {
+        // First attempt sent; once the retry delay passes an ignored seek gets another try.
+        assertTrue(
+            MediaSessionPolicy.shouldRetrySeek(
+                attempts = 1,
+                sinceLastAttemptMs = 450L,
+                settled = false,
+                expired = false,
+                buffering = false,
+            )
+        )
+        // Too soon: wait for the retry window instead of flooding the player.
+        assertFalse(
+            MediaSessionPolicy.shouldRetrySeek(
+                attempts = 1,
+                sinceLastAttemptMs = 200L,
+                settled = false,
+                expired = false,
+                buffering = false,
+            )
+        )
+        // Settled, expired, buffering or attempts exhausted never retry.
+        assertFalse(MediaSessionPolicy.shouldRetrySeek(1, 600L, settled = true, expired = false, buffering = false))
+        assertFalse(MediaSessionPolicy.shouldRetrySeek(1, 600L, settled = false, expired = true, buffering = false))
+        assertFalse(MediaSessionPolicy.shouldRetrySeek(1, 600L, settled = false, expired = false, buffering = true))
+        assertFalse(
+            MediaSessionPolicy.shouldRetrySeek(
+                attempts = MediaSessionPolicy.SEEK_MAX_ATTEMPTS,
+                sinceLastAttemptMs = 600L,
+                settled = false,
+                expired = false,
+                buffering = false,
+            )
+        )
+    }
+
+    @Test
+    fun `seek deadline extends while buffering and stops at the hard cap`() {
+        val started = 10_000L
+        val baseDeadline = started + 3_500L
+        // Not buffering: keep the original deadline.
+        assertEquals(
+            baseDeadline,
+            MediaSessionPolicy.extendedSeekDeadline(
+                nowMs = 14_000L,
+                deadlineMs = baseDeadline,
+                startedAtMs = started,
+                buffering = false,
+            ),
+        )
+        // Buffering near the deadline pushes it forward by the extension window.
+        assertEquals(
+            14_000L + MediaSessionPolicy.SEEK_BUFFER_EXTENSION_MS,
+            MediaSessionPolicy.extendedSeekDeadline(
+                nowMs = 14_000L,
+                deadlineMs = baseDeadline,
+                startedAtMs = started,
+                buffering = true,
+            ),
+        )
+        // A never-ending buffer cannot hold the optimistic bar past the hard cap.
+        val cap = started + MediaSessionPolicy.SEEK_MAX_DURATION_MS
+        assertEquals(
+            cap,
+            MediaSessionPolicy.extendedSeekDeadline(
+                nowMs = 25_000L,
+                deadlineMs = 20_000L,
+                startedAtMs = started,
+                buffering = true,
+            ),
+        )
+    }
 }
