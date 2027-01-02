@@ -40,6 +40,8 @@ enum class IconColorOption(val label: String, val argb: Long?) {
 /** Glyph drawn inside the right-hand tick chip of every alert pulse. */
 enum class TickGlyph(val label: String) {
     Check("Tic"),
+    Alert("Alerta"),
+    Exclamation("Exclamación"),
     Sparkle("Destello"),
     Star("Estrella"),
     Heart("Corazón"),
@@ -301,20 +303,37 @@ val TickSlot.label: String
         TickSlot.MobileData -> "Datos móviles"
     }
 
-/** Resolved tick style for [tickSlot]: its own stored override, otherwise the default/legacy tick. */
-fun IslandSettings.tickStyleFor(tickSlot: TickSlot?): TickStyle =
-    tickSlot?.let { tickStyles[it] } ?: TickStyle(tickGlyph, tickShape, tickColor)
+/** Glyph a tick owner uses before the user customizes it (low battery defaults to an alert symbol). */
+val TickSlot.defaultTickGlyph: TickGlyph
+    get() = when (this) {
+        TickSlot.LowBattery -> TickGlyph.Alert
+        else -> TickGlyph.Check
+    }
 
-/** Stores [style] as the independent tick override of [tickSlot] (a fully default style clears it). */
+/** Base tick style of a tick owner (designed default glyph in a round chip with automatic colour). */
+fun TickSlot.defaultTickStyle(): TickStyle = TickStyle(glyph = defaultTickGlyph)
+
+/** Resolved tick style for [tickSlot]: its own stored override, otherwise the slot default or legacy tick. */
+fun IslandSettings.tickStyleFor(tickSlot: TickSlot?): TickStyle {
+    val global = TickStyle(tickGlyph, tickShape, tickColor)
+    if (tickSlot == null) return global
+    tickStyles[tickSlot]?.let { return it }
+    // Legacy global customisation still applies to every slot; an untouched global look lets each slot
+    // keep its designed default (e.g. alert/exclamation on the low-battery notice).
+    return if (global == TickStyle()) tickSlot.defaultTickStyle() else global
+}
+
+/** Stores [style] as the independent tick override of [tickSlot] (a default style clears it). */
 fun IslandSettings.withTickStyle(tickSlot: TickSlot, style: TickStyle): IslandSettings = copy(
-    tickStyles = if (style == TickStyle()) tickStyles - tickSlot else tickStyles + (tickSlot to style),
+    tickStyles = if (style == tickSlot.defaultTickStyle()) tickStyles - tickSlot else tickStyles + (tickSlot to style),
 )
 
-/** Clears the tick override of [tickSlot] back to the default look. */
+/** Clears the tick override of [tickSlot] back to the slot default look. */
 fun IslandSettings.resetTick(tickSlot: TickSlot): IslandSettings = copy(tickStyles = tickStyles - tickSlot)
 
-/** True when [tickSlot]'s resolved tick differs from the original check-in-a-circle look. */
-fun IslandSettings.isTickCustomized(tickSlot: TickSlot): Boolean = tickStyleFor(tickSlot) != TickStyle()
+/** True when [tickSlot]'s resolved tick differs from its designed default look. */
+fun IslandSettings.isTickCustomized(tickSlot: TickSlot): Boolean =
+    tickStyleFor(tickSlot) != tickSlot.defaultTickStyle()
 
 /** Resolves which pill/row owns the tick of [alert] (explicit field first, then icon + brand). */
 fun tickSlotFor(alert: IslandAlert): TickSlot? = when {

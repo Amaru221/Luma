@@ -340,6 +340,24 @@ internal fun IconTickPreview(settings: IslandSettings, tickSlot: TickSlot? = nul
         // on the tick configuration so the pop/halo animation replays after every change.
         val previewSlot = tickSlot ?: TickSlot.FullCharge
         val previewStyle = settings.tickStyleFor(previewSlot)
+        val previewAlert = when (previewSlot) {
+            TickSlot.LowBattery -> IslandAlert(
+                title = "15%",
+                icon = AlertIcon.BatteryLow,
+                accent = 0xFFFF7A72,
+                holdMs = 1_500L,
+                serial = 1L,
+                tickSlot = previewSlot,
+            )
+            else -> IslandAlert(
+                title = "100%",
+                icon = AlertIcon.BatteryFull,
+                accent = 0xFFA9E8C6,
+                holdMs = 1_500L,
+                serial = 1L,
+                tickSlot = previewSlot,
+            )
+        }
         key(previewSlot, previewStyle) {
             Box(
                 modifier = Modifier
@@ -350,16 +368,7 @@ internal fun IconTickPreview(settings: IslandSettings, tickSlot: TickSlot? = nul
                     .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                IslandAlertPillContent(
-                    alert = IslandAlert(
-                        title = "100%",
-                        icon = AlertIcon.BatteryFull,
-                        accent = 0xFFA9E8C6,
-                        holdMs = 1_500L,
-                        serial = 1L,
-                        tickSlot = previewSlot,
-                    ),
-                )
+                IslandAlertPillContent(alert = previewAlert)
             }
         }
         Text(

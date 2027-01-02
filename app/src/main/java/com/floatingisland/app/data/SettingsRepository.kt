@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.floatingisland.core.model.TickSlot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -93,6 +94,9 @@ class SettingsRepository(
         val tickGlyph = stringPreferencesKey("tick_glyph")
         val tickShape = stringPreferencesKey("tick_shape")
         val tickColor = stringPreferencesKey("tick_color")
+        // False on installs from before the per-slot LowBattery default: the old code persisted a
+        // Check/Circle/Auto value for every slot, which must not mask the new Alert default.
+        val tickDefaultsV2 = booleanPreferencesKey("tick_defaults_v2")
         val pillCustomizations = stringPreferencesKey("pill_customizations")
         val cardCustomizations = stringPreferencesKey("card_customizations")
         fun iconChoice(slot: IconSlot) = stringPreferencesKey("icon_choice_${slot.name}")
@@ -110,6 +114,7 @@ class SettingsRepository(
             context.islandSettingsDataStore.data
                 .catch { emit(emptyPreferences()) }
                 .collect { prefs ->
+                    val tickDefaultsV2 = prefs[Keys.tickDefaultsV2] == true
                     _settings.value = IslandSettings(
                         dynamicColor = prefs[Keys.dynamicColor] ?: IslandSettings.DEFAULTS.dynamicColor,
                         accentPalette = prefs[Keys.accentPalette].toEnum(AccentPalette.Default),
@@ -185,17 +190,19 @@ class SettingsRepository(
                             val color = prefs[Keys.iconColor(slot)].toEnumOrNull<IconColorOption>() ?: return@mapNotNull null
                             if (color == IconColorOption.Auto) null else slot to color
                         }.toMap(),
-                        tickStyles = com.floatingisland.core.model.TickSlot.entries.mapNotNull { slot ->
+                        tickStyles = TickSlot.entries.mapNotNull { slot ->
                             val glyph = prefs[Keys.tickGlyph(slot)].toEnumOrNull<TickGlyph>()
                             val shape = prefs[Keys.tickShape(slot)].toEnumOrNull<TickShape>()
                             val color = prefs[Keys.tickColor(slot)].toEnumOrNull<IconColorOption>()
                             if (glyph == null && shape == null && color == null) return@mapNotNull null
+                            val defaultStyle = slot.defaultTickStyle()
                             val style = TickStyle(
-                                glyph = glyph ?: TickGlyph.Check,
+                                glyph = glyph ?: defaultStyle.glyph,
                                 shape = shape ?: TickShape.Circle,
                                 color = color ?: IconColorOption.Auto,
                             )
-                            if (style == TickStyle()) null else slot to style
+                            val legacyLowBatteryCheck = !tickDefaultsV2 && slot == TickSlot.LowBattery && style == TickStyle()
+                            if (style == defaultStyle || legacyLowBatteryCheck) null else slot to style
                         }.toMap(),
                         pillCustomizations = decodePillCustomizations(prefs[Keys.pillCustomizations].orEmpty()),
                         cardCustomizations = decodeCardCustomizations(prefs[Keys.cardCustomizations].orEmpty()),
@@ -293,6 +300,7 @@ class SettingsRepository(
                     prefs[Keys.tickGlyph] = next.tickGlyph.name
                     prefs[Keys.tickShape] = next.tickShape.name
                     prefs[Keys.tickColor] = next.tickColor.name
+                    prefs[Keys.tickDefaultsV2] = true
                     prefs[Keys.pillCustomizations] = encodePillCustomizations(next.pillCustomizations)
                     prefs[Keys.cardCustomizations] = encodeCardCustomizations(next.cardCustomizations)
                     IconSlot.entries.forEach { slot ->

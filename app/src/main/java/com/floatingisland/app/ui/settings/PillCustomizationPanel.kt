@@ -193,7 +193,7 @@ internal data class PillPreviewSpec(val item: IslandItem?, val alert: IslandAler
 private fun previewAlertForTick(tick: TickSlot): IslandAlert = when (tick) {
     TickSlot.Charging -> IslandAlert("Cargando · 82%", AlertIcon.Bolt, 0xFF5BE38F, tickSlot = tick)
     TickSlot.FullCharge -> IslandAlert("100%", AlertIcon.BatteryFull, 0xFFA9E8C6, tickSlot = tick)
-    TickSlot.LowBattery -> IslandAlert("Batería baja · 15%", AlertIcon.BatteryLow, 0xFFFF8E86, tickSlot = tick)
+    TickSlot.LowBattery -> IslandAlert("15%", AlertIcon.BatteryLow, 0xFFFF7A72, tickSlot = tick)
     TickSlot.WhatsAppMessages -> IslandAlert("Nuevo mensaje", AlertIcon.Message, 0xFF25D366, brand = ChatBrand.WhatsApp, tickSlot = tick)
     TickSlot.TelegramMessages -> IslandAlert("Nuevo mensaje", AlertIcon.Message, 0xFF2AABEE, brand = ChatBrand.Telegram, tickSlot = tick)
     TickSlot.SignalMessages -> IslandAlert("Nuevo mensaje", AlertIcon.Message, 0xFF3A76F0, brand = ChatBrand.Signal, tickSlot = tick)
@@ -236,7 +236,7 @@ private fun previewAlertForTick(tick: TickSlot): IslandAlert = when (tick) {
 
 private fun previewAlertForSlot(slot: IconSlot): IslandAlert? = when (slot) {
     IconSlot.LockPulse -> IslandAlert("", AlertIcon.Lock, 0xFF9AD7FF, status = true, active = true, tickSlot = TickSlot.LockPulse)
-    IconSlot.LowBattery -> IslandAlert("Batería baja · 15%", AlertIcon.BatteryLow, 0xFFFF8E86, tickSlot = TickSlot.LowBattery)
+    IconSlot.LowBattery -> IslandAlert("15%", AlertIcon.BatteryLow, 0xFFFF7A72, tickSlot = TickSlot.LowBattery)
     IconSlot.Wifi -> IslandAlert("", AlertIcon.Wifi, 0xFFA9E8C6, status = true, active = true, tickSlot = TickSlot.Wifi)
     IconSlot.Headphones -> IslandAlert("", AlertIcon.Headphones, 0xFFA9E8C6, status = true, active = true, tickSlot = TickSlot.Headphones)
     IconSlot.Bluetooth -> IslandAlert("", AlertIcon.Bluetooth, 0xFF8FC7FF, status = true, active = true, tickSlot = TickSlot.Bluetooth)

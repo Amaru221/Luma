@@ -2559,7 +2559,7 @@ class IslandOverlaySession(
                 IslandAlert("100%", AlertIcon.BatteryFull, 0xFFA9E8C6, 2_800L, tickSlot = TickSlot.FullCharge)
             )
             BatteryAlert.Low -> emitNotice(
-                IslandAlert("Batería baja · $percent%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L, tickSlot = TickSlot.LowBattery)
+                IslandAlert("$percent%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L, tickSlot = TickSlot.LowBattery)
             )
             null -> Unit
         }

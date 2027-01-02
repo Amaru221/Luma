@@ -561,10 +561,20 @@ class PillCustomizationTest {
             IslandDimens.alertWidthWithHole(notice.alert.title, 22f, IslandDimens.PILL_WIDTH_MAX_DP),
             IslandDimens.compactWidthWithHole(notice, 22f),
         )
+        val lowSpec = previewSpecFor(IconEditTarget(tickSlot = TickSlot.LowBattery))
+        val lowNotice = lowSpec.item as NoticeItem
+        assertNull(lowSpec.alert)
+        assertEquals(AlertIcon.BatteryLow, lowNotice.alert.icon)
+        assertEquals("15%", lowNotice.alert.title)
+        assertEquals(TickSlot.LowBattery, lowNotice.alert.tickSlot)
+        assertEquals(
+            IslandDimens.alertWidthWithHole(lowNotice.alert.title, 22f, IslandDimens.PILL_WIDTH_MAX_DP),
+            IslandDimens.compactWidthWithHole(lowNotice, 22f),
+        )
         val lock = previewSpecFor(IconEditTarget(slot = IconSlot.LockPulse, tickSlot = TickSlot.LockPulse)).item as NoticeItem
         assertEquals(AlertIcon.Lock, lock.alert.icon)
         assertTrue(lock.alert.status)
-        val noticeItem = NoticeItem(alert = IslandAlert("Batería baja · 15%", AlertIcon.BatteryLow, 0xFFFF7A72, holdMs = 1_234L, tickSlot = TickSlot.LowBattery), entranceNonce = 7L)
+        val noticeItem = NoticeItem(alert = IslandAlert("15%", AlertIcon.BatteryLow, 0xFFFF7A72, holdMs = 1_234L, tickSlot = TickSlot.LowBattery), entranceNonce = 7L)
         assertTrue(PresencePolicy.isTransient(noticeItem))
         assertEquals(1_234L, PresencePolicy.autoReleaseMs(noticeItem))
     }

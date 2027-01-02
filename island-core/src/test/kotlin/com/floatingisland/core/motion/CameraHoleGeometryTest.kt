@@ -209,6 +209,8 @@ class CameraHoleGeometryTest {
         val fullWing = ((full - 22f) / 2f) - IslandDimens.CAMERA_HOLE_EDGE_PAD - IslandDimens.CAMERA_HOLE_CLEARANCE
         assertTrue(fullWing - IslandDimens.ALERT_TICK_ZONE - 4f >= 42f)
         assertTrue(full > status)
+        // Low-battery notice ("15%") shares the same roomy percentage wing as "100%".
+        assertEquals(full, IslandDimens.alertWidthWithHole("15%", 22f), 0f)
         // Non-hole alerts: status pulses hold icon + spacer + tick; text pulses add the tick zone too.
         assertEquals(104f, IslandDimens.alertWidth(""), 0f)
         assertEquals(64f + 17 * 6.9f + 14f, IslandDimens.alertWidth("Charger connected"), 0.001f)

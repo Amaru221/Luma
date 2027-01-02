@@ -1253,6 +1253,18 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 101 - Aviso de batería baja minimalista con tic de alerta/exclamación personalizable
+
+- **Problema:** «Batería baja · 15%» era largo, podía recortarse y mostraba un tic de check genérico.
+- **Píldora simple:** `IslandAlert("15%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L, tickSlot = TickSlot.LowBattery)` en overlay, demo y previews; «15%» en 15 sp negrita centrado, batería baja a la izquierda y símbolo de alerta a la derecha; 180 dp con hueco de 22 (comparte el ancho de porcentajes con «100%»).
+- **Tic personalizable:** nuevos `TickGlyph.Alert` (`ReportProblem`) y `TickGlyph.Exclamation` (`PriorityHigh`); `TickSlot.LowBattery` usa `Alert` por defecto (`defaultTickGlyph`/`defaultTickStyle`), color coral automático y se puede cambiar a exclamación, otro glifo, cuadro o color desde Inicio/Ajustes; resetear vuelve a `Alert`; migración `tick_defaults_v2` para instalaciones existentes que guardaban el Check genérico. `IconTickPreview` muestra el aviso de batería baja al editarlo.
+- **i18n:** «Alerta» y «Exclamación» en ES/EN/FR/PT (1471 claves por idioma).
+- **Verificación:** 314 unitarios OK (96 core + 218 app); golden `hole_notice_low_battery` regrabado (540×102) y 108 goldens + 2 `WaveSliderGestureTest` OK en emulador API 34; builds debug/release OK.
+
+---
+
+---
+
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
 
 - **Pospuestos al final por decisión del usuario:** N13 (App search real), N14 (colores por tarjeta; cubierto en la ronda 93 con acabado y color de acento por tarjeta), N15 (tema claro/contraste alto), N17 (región táctil real con `OnComputeInternalInsets` / limitación conocida).
@@ -1613,6 +1625,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 98 | R98 | Fix: botones «Quitar todo» y «Listo» del diálogo «Apps y herramientas» fuera de pantalla | `AppDrawerPickerDialog`: edge-to-edge + `WindowInsets.safeDrawing`, altura máxima 640 dp y lista con `weight(1f, fill = true)` para mantener el pie visible | Tests core/app y assembleDebug OK; verificado en emulador API 34 | **Hecho en local** |
 | 99 | R99 | Fix: barra de progreso de vídeo no desplaza YouTube tras cierre/reapertura, cambio de píldoras y otras acciones | `MediaSessionSource`: `freshController()` por acción, seek con objetivo/token, timeout 3,5 s (8 s con buffering), reintentos (máx. 3 cada 450 ms), conservación ante `null` transitorio y logs; `MediaSessionPolicy.shouldRetrySeek`/`extendedSeekDeadline` + tests | 313 unitarios OK (96 core + 217 app); 108 goldens + 2 WaveSlider OK; builds OK; YouTube real en emulador: cierre/reapertura, Recientes, píldoras, volumen, cajón, Siguiente y autoplay con seek correcto | **Hecho en local** (pendiente Nothing A065) |
 | 100 | R100 | Pedido: arreglar el corte del aviso de carga completa y rediseñarlo minimalista dejando claro que la batería llegó al 100 % | `AlertIcon.BatteryFull` + aviso `100%` con `TickSlot.FullCharge`; icono de batería, texto 15 sp negrita centrado y tic; `alertWidthWithHole` reserva 10,5 dp/carácter para títulos con `%` | 313 unitarios OK (96 core + 217 app); `hole_notice_full_charge` regrabado (540×102) y 108 goldens + 2 WaveSlider OK; builds debug/release OK; demo de carga en emulador muestra «100%» sin cortes | **Hecho en local** (pendiente Nothing A065) |
+| 101 | R101 | Pedido: mejorar aviso de batería baja como píldora simple con símbolo derecho de alerta o exclamación, personalizable en la app | Aviso `15%` con `AlertIcon.BatteryLow` y `TickSlot.LowBattery`; nuevos `TickGlyph.Alert`/`Exclamation` con `Alert` por defecto y color coral automático; editor/preview y i18n ES/EN/FR/PT | 314 unitarios OK (96 core + 218 app); `hole_notice_low_battery` regrabado (540×102) y 108 goldens + 2 WaveSlider OK; builds debug/release OK | **Hecho en local** (pendiente Nothing A065) |
 
 ---
 

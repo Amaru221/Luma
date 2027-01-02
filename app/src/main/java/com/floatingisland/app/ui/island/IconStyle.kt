@@ -85,10 +85,12 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhoneEnabled
 import androidx.compose.material.icons.rounded.PhoneInTalk
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.QrCode
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.RingVolume
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.SavedSearch
@@ -340,6 +342,8 @@ internal fun slotVectorFor(slot: IconSlot, optionId: String, off: Boolean = fals
 /** Vector of the right-hand tick glyph (used by the animated tick and the picker previews). */
 internal fun tickGlyphVector(glyph: TickGlyph): ImageVector = when (glyph) {
     TickGlyph.Check -> Icons.Rounded.Check
+    TickGlyph.Alert -> Icons.Rounded.ReportProblem
+    TickGlyph.Exclamation -> Icons.Rounded.PriorityHigh
     TickGlyph.Sparkle -> Icons.Rounded.AutoAwesome
     TickGlyph.Star -> Icons.Rounded.Star
     TickGlyph.Heart -> Icons.Rounded.Favorite

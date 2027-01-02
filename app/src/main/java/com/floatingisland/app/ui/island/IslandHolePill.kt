@@ -148,7 +148,7 @@ fun IslandHolePillContent(item: IslandItem, holeWidthDp: Float, modifier: Modifi
 fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier: Modifier = Modifier) {
     val hole = IslandDimens.clampHoleWidth(holeWidthDp)
     val hasText = !alert.status && alert.title.isNotEmpty()
-    val fullCharge = alert.icon == AlertIcon.BatteryFull
+    val percentTitle = alert.title.endsWith("%")
     val tickLook = effectiveTickLook(tickSlotFor(alert))
     Row(
         modifier = modifier
@@ -175,11 +175,11 @@ fun IslandHoleAlertPillContent(alert: IslandAlert, holeWidthDp: Float, modifier:
                         text = alert.title,
                         style = TextStyle(
                             color = IslandColors.TextPrimary,
-                            fontSize = if (fullCharge) 15.sp else 13.5.sp,
-                            fontWeight = if (fullCharge) FontWeight.Bold else FontWeight.SemiBold,
-                            fontFeatureSettings = if (fullCharge) "tnum" else null,
+                            fontSize = if (percentTitle) 15.sp else 13.5.sp,
+                            fontWeight = if (percentTitle) FontWeight.Bold else FontWeight.SemiBold,
+                            fontFeatureSettings = if (percentTitle) "tnum" else null,
                         ),
-                        textAlign = if (fullCharge) TextAlign.Center else null,
+                        textAlign = if (percentTitle) TextAlign.Center else null,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),

@@ -572,7 +572,7 @@ class GoldenScreenshotTest {
         ),
         holePill(
             "hole_notice_low_battery",
-            NoticeItem(alert = IslandAlert("Batería baja · 15%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L, tickSlot = TickSlot.LowBattery)),
+            NoticeItem(alert = IslandAlert("15%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L, tickSlot = TickSlot.LowBattery)),
         ),
         holePill(
             "hole_notice_wifi_on",

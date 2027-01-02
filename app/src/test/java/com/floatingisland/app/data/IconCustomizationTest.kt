@@ -1,5 +1,6 @@
 package com.floatingisland.app.data
 
+import com.floatingisland.core.model.TickSlot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -191,5 +192,35 @@ class IconCustomizationTest {
         assertTrue(base.copy(tickShape = TickShape.RoundedSquare).isTickCustomized())
         assertTrue(base.copy(tickColor = IconColorOption.Green).isTickCustomized())
         assertFalse(base.isTickCustomized())
+    }
+
+    @Test
+    fun `low battery tick defaults to alert and can be customized to exclamation`() {
+        val low = TickSlot.LowBattery
+        assertTrue(TickGlyph.Alert in TickGlyph.entries && TickGlyph.Exclamation in TickGlyph.entries)
+        assertEquals(TickGlyph.Alert, IslandSettings.DEFAULTS.tickStyleFor(low).glyph)
+        assertFalse(IslandSettings.DEFAULTS.isTickCustomized(low))
+        // Selecting the new right-hand alert glyphs overrides only the low-battery tick.
+        val exclamation = IslandSettings.DEFAULTS.withTickStyle(low, TickStyle(glyph = TickGlyph.Exclamation))
+        assertEquals(TickGlyph.Exclamation, exclamation.tickStyleFor(low).glyph)
+        assertTrue(exclamation.isTickCustomized(low))
+        assertFalse(exclamation.isTickCustomized(TickSlot.FullCharge))
+        val tinted = exclamation.withTickStyle(low, exclamation.tickStyleFor(low).copy(color = IconColorOption.Red))
+        assertEquals(TickGlyph.Exclamation, tinted.tickStyleFor(low).glyph)
+        assertEquals(IconColorOption.Red, tinted.tickStyleFor(low).color)
+        // Reset returns to the designed alert default; selecting that default also clears the override.
+        val reset = tinted.resetTick(low)
+        assertEquals(TickGlyph.Alert, reset.tickStyleFor(low).glyph)
+        assertFalse(reset.isTickCustomized(low))
+        assertTrue(
+            exclamation.withTickStyle(low, TickStyle(glyph = TickGlyph.Alert)).tickStyles.containsKey(low).not()
+        )
+        // A legacy global tick still applies until the slot gets its own override.
+        val legacy = IslandSettings.DEFAULTS.copy(tickGlyph = TickGlyph.Heart)
+        assertEquals(TickGlyph.Heart, legacy.tickStyleFor(low).glyph)
+        assertEquals(
+            TickGlyph.Exclamation,
+            legacy.withTickStyle(low, TickStyle(glyph = TickGlyph.Exclamation)).tickStyleFor(low).glyph,
+        )
     }
 }

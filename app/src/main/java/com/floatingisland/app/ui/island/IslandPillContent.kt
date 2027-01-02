@@ -162,23 +162,23 @@ fun IslandPillContent(item: IslandItem, modifier: Modifier = Modifier) {
 @Composable
 fun IslandAlertPillContent(alert: IslandAlert, modifier: Modifier = Modifier) {
     val hasText = !alert.status && alert.title.isNotEmpty()
-    val fullCharge = alert.icon == AlertIcon.BatteryFull
+    val percentTitle = alert.title.endsWith("%")
     PillRow(modifier, horizontalPadding = 10.dp) {
         AlertGlyph(alert = alert, size = if (alert.status) 24.dp else 22.dp)
         if (hasText) {
-            Spacer(Modifier.width(if (fullCharge) 6.dp else 7.dp))
+            Spacer(Modifier.width(if (percentTitle) 6.dp else 7.dp))
             Text(
                 text = alert.title,
                 style = TextStyle(
                     color = IslandColors.TextPrimary,
-                    fontSize = if (fullCharge) 15.sp else 13.5.sp,
-                    fontWeight = if (fullCharge) FontWeight.Bold else FontWeight.SemiBold,
-                    fontFeatureSettings = if (fullCharge) "tnum" else null,
+                    fontSize = if (percentTitle) 15.sp else 13.5.sp,
+                    fontWeight = if (percentTitle) FontWeight.Bold else FontWeight.SemiBold,
+                    fontFeatureSettings = if (percentTitle) "tnum" else null,
                 ),
-                textAlign = if (fullCharge) TextAlign.Center else null,
+                textAlign = if (percentTitle) TextAlign.Center else null,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = fullCharge),
+                modifier = Modifier.weight(1f, fill = percentTitle),
             )
             Spacer(Modifier.width(6.dp))
         } else {
@@ -336,7 +336,8 @@ internal fun AlertGlyph(alert: IslandAlert, modifier: Modifier = Modifier, size:
 @Composable
 internal fun alertTickTint(alert: IslandAlert): Color {
     val palette = LocalIslandPalette.current
-    val base = effectiveTickLook(tickSlotFor(alert)).color.argb?.let { Color(it) } ?: palette.primary
+    val base = effectiveTickLook(tickSlotFor(alert)).color.argb?.let { Color(it) }
+        ?: if (alert.icon == AlertIcon.BatteryLow) alert.color() else palette.primary
     return if (alert.status && !alert.active) base.copy(alpha = 0.50f) else base
 }
 

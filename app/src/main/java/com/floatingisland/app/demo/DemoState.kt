@@ -156,7 +156,7 @@ class DemoState(private val scope: CoroutineScope) {
      */
     private val demoPulses = listOf(
         IslandAlert("Charger connected", AlertIcon.Bolt, 0xFFFFC26B, 2_200L),
-        IslandAlert("Low battery · 15%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L),
+        IslandAlert("15%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L, tickSlot = TickSlot.LowBattery),
         IslandAlert("", AlertIcon.Lock, 0xFF9AD7FF, 1_600L, status = true, active = true),
         IslandAlert("", AlertIcon.Unlock, 0xFFA9E8C6, 1_600L, status = true, active = true),
         IslandAlert("", AlertIcon.Wifi, 0xFF7FE3F0, 1_500L, status = true, active = true),
@@ -328,7 +328,7 @@ class DemoState(private val scope: CoroutineScope) {
     }
 
     fun pulseLowBattery() {
-        coordinator.send(IslandIntent.Pulse(IslandAlert("Low battery · 15%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L)))
+        coordinator.send(IslandIntent.Pulse(IslandAlert("15%", AlertIcon.BatteryLow, 0xFFFF7A72, 2_600L, tickSlot = TickSlot.LowBattery)))
     }
 
     fun togglePlaybackShortcut() {
