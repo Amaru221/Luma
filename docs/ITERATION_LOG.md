@@ -1851,3 +1851,9 @@ Wi‑Fi on, avión off).
 - **Validación:** 311 unitarios OK; 108 goldens + 2 `WaveSliderGestureTest` OK en emulador API 34; APK instalado/arrancado en emulador (`versionName=1.8.4`, `versionCode=22`).
 - **Documentación:** READMEs ES/EN/FR/PT actualizados a 1.8.4 (luma-1.8.4.apk, SHA-256, 2 046 099 B / 2,05 MB, 311 tests, 108 goldens, descripción actualizada de Liquid Glass) y `workflow_state.md`.
 - **Pendiente:** validación física en Nothing A065 del overlay real, grabadora con micrófono físico, lanzar apps desde el cajón y YouTube real.
+
+## Ronda 98 - Fix del pie en el selector de apps del cajón
+
+- **Problema:** en pantallas con barras del sistema o teclado, el pie del diálogo «Apps y herramientas» («Quitar todo» / «Listo») quedaba fuera de la pantalla.
+- **Corrección (`AppDrawerPickerDialog`):** el diálogo se dibuja edge-to-edge con `decorFitsSystemWindows = false` y aplica `windowInsetsPadding(WindowInsets.safeDrawing)` (barras del sistema, cutout y teclado); la superficie se limita a la altura disponible (máx. 640 dp) y la lista `LazyColumn` usa `weight(1f, fill = true)`, de modo que la fila inferior queda siempre dentro de la tarjeta y visible.
+- **Verificación:** `:island-core:test :app:testDebugUnitTest :app:assembleDebug` OK; en emulador API 34 (360×640 dp) el pie «Quitar todo / Listo» queda visible y dentro de la pantalla.

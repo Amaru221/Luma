@@ -1221,6 +1221,16 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 98 - Fix del pie del selector de apps (cajón)
+
+- **Problema:** los botones «Quitar todo» y «Listo» del diálogo «Apps y herramientas» podían quedar fuera de la pantalla en dispositivos con barras del sistema/teclado.
+- **Corrección (`AppDrawerPickerDialog`):** ventana edge-to-edge con `decorFitsSystemWindows = false`, `windowInsetsPadding(WindowInsets.safeDrawing)`, altura máxima limitada (640 dp) y `LazyColumn` con `weight(1f, fill = true)` para que el pie quede siempre dentro de la tarjeta.
+- **Verificación:** tests unitarios y `:app:assembleDebug` OK; emulador API 34 con «Quitar todo / Listo» visibles dentro de la pantalla.
+
+---
+
+---
+
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
 
 - **Pospuestos al final por decisión del usuario:** N13 (App search real), N14 (colores por tarjeta; cubierto en la ronda 93 con acabado y color de acento por tarjeta), N15 (tema claro/contraste alto), N17 (región táctil real con `OnComputeInternalInsets` / limitación conocida).
@@ -1578,6 +1588,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 95 | R95 | Pedido: al abrir herramientas/widgets desde el cajón de acceso rápido, al volver atrás/cerrar volver al cajón; diseño limpio sin nombre ni cabecera; tema negro acorde a la app (rama `fix/app-drawer-return-and-design`) | `IslandReducer` devuelve `Expanded(drawer, …)` al cerrar/apagar herramientas encolando el cajón al frente (`FocusKeeping`); `AlertHold` vuelve al cajón; overlay/Demo usan `FocusKeeping` para herramientas y linterna apagada devuelve al cajón; `AppDrawerCard` sin cabecera ni contador, rejilla limpia, fondo negro/glass y acentos por herramienta; `IslandStage` oculta el cajón de la pila; dimensiones 84/108/196 dp | 311 unitarios OK (96 core + 215 app); 108 goldens + 2 WaveSlider OK; builds debug/release OK; emulador API 34 Demo: cajón limpio negro, linterna on→off vuelve al cajón, grabadora + toque fuera vuelve al cajón | **Implementado y verificado en local** (sin merge/push/release; pendiente Nothing A065 y Liquid Glass) |
 | 96 | R96 | Pedido: aplicar la receta CSS solo al Liquid Glass de la píldora y sus widgets, sin cambiar el tema principal de la app (rama `feature/liquid-glass-theme`) | `GlassStyle.kt` con tokens/helpers de tarjeta, tecla/píldora, primario y estado; `LiquidGlass.kt` con velo índigo, relleno diagonal, manchas de tema, borde/inset/destellos/lente y preview vibrante; controles y widgets de las tarjetas en cristal solo con Liquid Glass; `AppDrawerCard` glass; `IslandStackCard` sin borde duplicado; Inicio/Ajustes/Demo intactos | 311 unitarios OK (96 core + 215 app); 108 goldens + 2 WaveSlider OK (3 glass regrabados); builds debug/release OK; emulador API 34: píldora, tarjeta de música, controles rápidos, widget en reposo, mini-tarjeta y cajón de apps | **Implementado y verificado en local** (sin merge/push/release; pendiente Nothing A065) |
 | 97 | R97 | Publicar release 1.8.4 con el nuevo Liquid Glass de la píldora y sus widgets (ronda 96) sobre 1.8.3 | Bump `versionCode 22` / `versionName 1.8.4`; APK firmado `luma-1.8.4.apk` (2 046 099 B, SHA-256 `e2af6255...1b83`); mapping comprimido `luma-1.8.4-mapping.txt.gz` (2 982 687 B, SHA-256 `d1aa2058...7f1`); notas EN solo 1.8.4; READMEs ES/EN/FR/PT actualizados (311 tests, 2,05 MB, Liquid Glass CSS) | 311 unitarios OK (96 core + 215 app); 108 goldens + 2 WaveSlider OK; apksigner v2 y zipalign OK; instalado/arrancado en emulador API 34 (1.8.4 / 22) | **Hecho** |
+| 98 | R98 | Fix: botones «Quitar todo» y «Listo» del diálogo «Apps y herramientas» fuera de pantalla | `AppDrawerPickerDialog`: edge-to-edge + `WindowInsets.safeDrawing`, altura máxima 640 dp y lista con `weight(1f, fill = true)` para mantener el pie visible | Tests core/app y assembleDebug OK; verificado en emulador API 34 | **Hecho en local** |
 
 ---
 
