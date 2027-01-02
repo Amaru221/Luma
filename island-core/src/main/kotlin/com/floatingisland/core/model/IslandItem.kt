@@ -438,7 +438,7 @@ data class IslandAlert(
 }
 
 enum class AlertIcon {
-    Bolt, BatteryLow, Volume, Check, Timer, Info, Message, Phone, Lock, Unlock,
+    Bolt, BatteryFull, BatteryLow, Volume, Check, Timer, Info, Message, Phone, Lock, Unlock,
     // System status pulses (on / off pairs).
     Wifi, WifiOff,
     Headphones, HeadphonesOff,

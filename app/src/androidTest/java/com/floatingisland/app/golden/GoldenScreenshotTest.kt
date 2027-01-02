@@ -568,7 +568,7 @@ class GoldenScreenshotTest {
         // Phase 2: battery, lock and system status alerts as compact NoticeItem main pills.
         holePill(
             "hole_notice_full_charge",
-            NoticeItem(alert = IslandAlert("Carga completa", AlertIcon.Check, 0xFFA9E8C6, 2_800L, tickSlot = TickSlot.FullCharge)),
+            NoticeItem(alert = IslandAlert("100%", AlertIcon.BatteryFull, 0xFFA9E8C6, 2_800L, tickSlot = TickSlot.FullCharge)),
         ),
         holePill(
             "hole_notice_low_battery",

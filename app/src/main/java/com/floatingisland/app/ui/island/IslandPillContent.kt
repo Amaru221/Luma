@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AirplanemodeInactive
 import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothDisabled
@@ -161,16 +162,23 @@ fun IslandPillContent(item: IslandItem, modifier: Modifier = Modifier) {
 @Composable
 fun IslandAlertPillContent(alert: IslandAlert, modifier: Modifier = Modifier) {
     val hasText = !alert.status && alert.title.isNotEmpty()
+    val fullCharge = alert.icon == AlertIcon.BatteryFull
     PillRow(modifier, horizontalPadding = 10.dp) {
         AlertGlyph(alert = alert, size = if (alert.status) 24.dp else 22.dp)
         if (hasText) {
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(if (fullCharge) 6.dp else 7.dp))
             Text(
                 text = alert.title,
-                style = TextStyle(color = IslandColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
+                style = TextStyle(
+                    color = IslandColors.TextPrimary,
+                    fontSize = if (fullCharge) 15.sp else 13.5.sp,
+                    fontWeight = if (fullCharge) FontWeight.Bold else FontWeight.SemiBold,
+                    fontFeatureSettings = if (fullCharge) "tnum" else null,
+                ),
+                textAlign = if (fullCharge) TextAlign.Center else null,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f, fill = fullCharge),
             )
             Spacer(Modifier.width(6.dp))
         } else {
@@ -1160,6 +1168,7 @@ internal fun ArtworkThumb(
 
 internal fun AlertIcon.vector(): ImageVector = when (this) {
     AlertIcon.Bolt -> Icons.Rounded.Bolt
+    AlertIcon.BatteryFull -> Icons.Rounded.BatteryChargingFull
     AlertIcon.BatteryLow -> Icons.Rounded.BatteryAlert
     AlertIcon.Volume -> Icons.Rounded.VolumeUp
     AlertIcon.Check -> Icons.Rounded.CheckCircle

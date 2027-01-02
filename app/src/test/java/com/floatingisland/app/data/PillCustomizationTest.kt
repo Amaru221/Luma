@@ -553,7 +553,8 @@ class PillCustomizationTest {
         val full = previewSpecFor(IconEditTarget(tickSlot = TickSlot.FullCharge))
         val notice = full.item as NoticeItem
         assertNull(full.alert)
-        assertEquals(AlertIcon.Check, notice.alert.icon)
+        assertEquals(AlertIcon.BatteryFull, notice.alert.icon)
+        assertEquals("100%", notice.alert.title)
         assertEquals(TickSlot.FullCharge, notice.alert.tickSlot)
         assertEquals(IslandDimens.noticeWidth(notice.alert.title), IslandDimens.compactWidth(notice))
         assertEquals(

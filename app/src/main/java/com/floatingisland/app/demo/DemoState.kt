@@ -27,6 +27,7 @@ import com.floatingisland.core.model.NotificationItem
 import com.floatingisland.core.model.QuickControlsItem
 import com.floatingisland.core.model.RecordingItem
 import com.floatingisland.core.model.StopwatchItem
+import com.floatingisland.core.model.TickSlot
 import com.floatingisland.core.model.TimerItem
 import com.floatingisland.core.model.TransferItem
 import com.floatingisland.core.model.VolumeItem
@@ -425,7 +426,7 @@ class DemoState(private val scope: CoroutineScope) {
                 publishIfInScene(charging, keys)
                 if (nextPercent == 100 && !fullPulseSent) {
                     fullPulseSent = true
-                    coordinator.send(IslandIntent.Pulse(IslandAlert("Fully charged", AlertIcon.Check, 0xFFA9E8C6, 2_800L)))
+                    coordinator.send(IslandIntent.Pulse(IslandAlert("100%", AlertIcon.BatteryFull, 0xFFA9E8C6, 2_800L, tickSlot = TickSlot.FullCharge)))
                 }
             }
         }

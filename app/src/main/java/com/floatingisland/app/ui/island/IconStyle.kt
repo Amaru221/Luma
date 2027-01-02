@@ -371,7 +371,7 @@ internal fun alertSlot(icon: AlertIcon): IconSlot? = when (icon) {
     AlertIcon.Silent -> IconSlot.Silent
     AlertIcon.Vibrate -> IconSlot.Vibrate
     AlertIcon.MobileData, AlertIcon.MobileDataOff -> IconSlot.MobileData
-    AlertIcon.Check, AlertIcon.Info -> null
+    AlertIcon.Check, AlertIcon.Info, AlertIcon.BatteryFull -> null
 }
 
 /** True for the "off / disconnected" half of a status pulse pair. */

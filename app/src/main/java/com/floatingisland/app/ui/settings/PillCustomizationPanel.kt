@@ -192,7 +192,7 @@ internal data class PillPreviewSpec(val item: IslandItem?, val alert: IslandAler
 
 private fun previewAlertForTick(tick: TickSlot): IslandAlert = when (tick) {
     TickSlot.Charging -> IslandAlert("Cargando · 82%", AlertIcon.Bolt, 0xFF5BE38F, tickSlot = tick)
-    TickSlot.FullCharge -> IslandAlert("Carga completa", AlertIcon.Check, 0xFFA9E8C6, tickSlot = tick)
+    TickSlot.FullCharge -> IslandAlert("100%", AlertIcon.BatteryFull, 0xFFA9E8C6, tickSlot = tick)
     TickSlot.LowBattery -> IslandAlert("Batería baja · 15%", AlertIcon.BatteryLow, 0xFFFF8E86, tickSlot = tick)
     TickSlot.WhatsAppMessages -> IslandAlert("Nuevo mensaje", AlertIcon.Message, 0xFF25D366, brand = ChatBrand.WhatsApp, tickSlot = tick)
     TickSlot.TelegramMessages -> IslandAlert("Nuevo mensaje", AlertIcon.Message, 0xFF2AABEE, brand = ChatBrand.Telegram, tickSlot = tick)

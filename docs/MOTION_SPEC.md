@@ -341,7 +341,7 @@ cámara.
 | Cápsula compacta | `compactWidthWithHole(item, holeW) = clamp(holeW) + 90 dp` (uniforme para todos los ítems; ronda 15); `EXTRA_WIDTH = 2 × (EDGE_PAD 8 + WING 34 + CLEARANCE 3)` → **112 dp** con 22 dp, 100 dp con 10 o 138 dp con 48 |
 | Alas | izquierda (glifo) y derecha (valor) de 34 dp útiles; hueco + 2×3 dp (`CLEARANCE`) reservados en el centro; `IslandHolePillContent` en `IslandHolePill.kt`; fondo del shell compacto **negro puro `#000000` sin sheen ni borde** (ronda 15) |
 | Tarjeta full-bleed (P6.2) | sin corona ni franja negra: la tarjeta ocupa todo el shell desde arriba (fondo a sangre) y sólo su contenido se desplaza con `LocalCardTopInset`; `cardHoleTopInset(h) = 17 + h/2 + 6 − 13` (base 13 dp) → **21 dp** con hueco 22 y 24 dp con 28; alto del shell = `expandedHeight(item) + inset`; el stack de mini-tarjetas arranca tras `expandedHeight + inset` |
-| Alerta | `alertWidthWithHole(title, holeW) = holeW + 2 × (8 + max(34, len×6,9 + 14) + 3)`: alas simétricas, icono en la izquierda del hueco y título a la derecha (`IslandHoleAlertPillContent`) |
+| Alerta | `alertWidthWithHole(title, holeW) = holeW + 2 × (3 + max(29, titleW + 22) + 2)` con `titleW = len×6,9 + 10` (`len×9,5 + 10` para títulos de porcentaje como el aviso de carga completa «100%»): alas simétricas, icono en la izquierda del hueco y título a la derecha (`IslandHoleAlertPillContent`) |
 | Sin hueco | `cameraHoleEnabled = false` → renderer original exacto (`IslandPillContent`/`IslandAlertPillContent`/`IslandCardContent`), goldens base intactos |
 
 Contenido de las alas (izquierda | derecha): **Música** portada 24 | ecualizador 3 barras (sin tiempo) ·

@@ -320,6 +320,7 @@ fun IslandSettings.isTickCustomized(tickSlot: TickSlot): Boolean = tickStyleFor(
 fun tickSlotFor(alert: IslandAlert): TickSlot? = when {
     alert.tickSlot != null -> alert.tickSlot
     alert.icon == AlertIcon.Bolt -> TickSlot.Charging
+    alert.icon == AlertIcon.BatteryFull -> TickSlot.FullCharge
     alert.icon == AlertIcon.BatteryLow -> TickSlot.LowBattery
     alert.icon == AlertIcon.Message -> when (alert.brand) {
         ChatBrand.WhatsApp -> TickSlot.WhatsAppMessages
