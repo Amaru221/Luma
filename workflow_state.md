@@ -1285,6 +1285,18 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 104 - Release 1.8.5 (cerrado)
+
+- **Versión y build:** bump `versionCode 23` / `versionName 1.8.5`; 315 unitarios OK (96 core + 219 app); 108 goldens + 2 `WaveSliderGestureTest` OK; APK release firmado; `apksigner` v2 y `zipalign` OK.
+- **Contenido:** avisos de batería minimalistas (carga completa «100%» y batería baja «15%» con tic alerta/exclamación personalizable), X en avisos de sistema desconectados/apagados con «Cruz» personalizable, cajón de apps sin nombres y fixes de seek de vídeo y pie del selector de apps; incluye todo 1.8.4.
+- **Artefactos:** `releases/luma-1.8.5.apk` (2 046 191 B, SHA-256 `64bc7a2f52b7b43c4fdc893c18da147f21a7a6528800fe5cbb57c5cb0cf87135`), `releases/luma-1.8.5-mapping.txt.gz` (2 985 876 B, SHA-256 `f7d7e09bd2ac6a31d51863e5a084e9da95bb711baf0f6fa51dc672fec3627840`), `releases/SHA256SUMS.txt` y `releases/RELEASE_NOTES.md` en inglés solo de 1.8.5.
+- **Publicación:** commit de release en `main`, tag `v1.8.5` y GitHub Release publicada con APK + mapping: https://github.com/Amaru221/Luma/releases/tag/v1.8.5
+- **Pendiente:** validación física en Nothing A065 del overlay real, grabadora con micrófono físico, lanzar apps desde el cajón y YouTube real.
+
+---
+
+---
+
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
 
 - **Pospuestos al final por decisión del usuario:** N13 (App search real), N14 (colores por tarjeta; cubierto en la ronda 93 con acabado y color de acento por tarjeta), N15 (tema claro/contraste alto), N17 (región táctil real con `OnComputeInternalInsets` / limitación conocida).
@@ -1648,6 +1660,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 101 | R101 | Pedido: mejorar aviso de batería baja como píldora simple con símbolo derecho de alerta o exclamación, personalizable en la app | Aviso `15%` con `AlertIcon.BatteryLow` y `TickSlot.LowBattery`; nuevos `TickGlyph.Alert`/`Exclamation` con `Alert` por defecto y color coral automático; editor/preview y i18n ES/EN/FR/PT | 314 unitarios OK (96 core + 218 app); `hole_notice_low_battery` regrabado (540×102) y 108 goldens + 2 WaveSlider OK; builds debug/release OK | **Hecho en local** (pendiente Nothing A065) |
 | 102 | R102 | Pedido: avisos de sistema (Bluetooth, GPS, etc.): al desconectar mostrar icono tachado y una X a la derecha, personalizable como actualmente | Aviso de estado apagado con icono tachado + `TickGlyph.Cross` por defecto (`alertTickGlyph`) en gris pizarra; nueva «Cruz» en los selectores de tic derecho y i18n ES/EN/FR/PT | 315 unitarios OK (96 core + 219 app); 7 goldens `hole_alert_*_off` regrabados y 108 goldens + 2 WaveSlider OK; builds debug/release OK | **Hecho en local** (pendiente Nothing A065) |
 | 103 | R103 | Pedido: cajón de aplicaciones sin el texto del nombre de las aplicaciones | `AppDrawerCard` solo iconos centrados; sin etiquetas bajo las fichas y nombre en `contentDescription` de accesibilidad | 315 unitarios OK (96 core + 219 app); 108 goldens + 2 WaveSlider OK; builds debug/release OK; cajón verificado en emulador API 34 | **Hecho en local** (pendiente Nothing A065) |
+| 104 | R104 | Publicar release 1.8.5 con los avisos de batería minimalistas, X en avisos de sistema desconectados, cajón sin nombres y fixes de seek/selector | Bump `versionCode 23` / `versionName 1.8.5`; APK firmado `luma-1.8.5.apk` (2 046 191 B, SHA-256 `64bc7a2f...7135`); mapping `luma-1.8.5-mapping.txt.gz`; notas en inglés solo de 1.8.5; READMEs ES/EN/FR/PT actualizados a 1.8.5 | 315 unitarios OK (96 core + 219 app); 108 goldens + 2 WaveSlider OK; builds OK; release instalado/arrancado en emulador (`versionCode=23`, `versionName=1.8.5`); tag `v1.8.5` y GitHub Release publicados | **Hecho** |
 
 ---
 

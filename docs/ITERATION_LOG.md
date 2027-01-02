@@ -1891,3 +1891,13 @@ Wi‑Fi on, avión off).
 
 - **Cambio (`AppDrawerCard`):** las fichas del cajón muestran solo el icono (app instalada o herramienta), centrado en su celda, sin el texto del nombre debajo; se mantienen la cuadrícula 1-4 / 3×2 / 4×2, las alturas de tarjeta y los estilos sólido y Liquid Glass. El nombre se conserva como descripción de accesibilidad de la ficha (`contentDescription = entry.label`) para TalkBack.
 - **Verificación:** builds debug y release OK; 315 unitarios OK (96 core + 219 app); 108 goldens + 2 `WaveSliderGestureTest` OK; en emulador API 34 (Demo, pulsación larga en la píldora) el cajón muestra las herramientas (linterna, grabadora, cronómetro) solo con iconos, sin etiquetas.
+
+## Ronda 104 - Release 1.8.5
+
+- **Versión y build:** bump a `versionCode 23` / `versionName 1.8.5`; `:island-core:test :app:testDebugUnitTest :app:assembleRelease` OK (315 tests: 96 core + 219 app); APK release R8 firmado con `signing/luma-release.jks`; `apksigner` v2 y `zipalign` OK.
+- **Contenido:** avisos de batería minimalistas (carga completa «100%» con batería llena y check; batería baja «15%» con tic de alerta/exclamación personalizable), X en el tic derecho de los avisos de sistema desconectados/apagados con nueva «Cruz» personalizable, cajón de apps solo con iconos sin nombres y fixes de fiabilidad del seek de vídeo/YouTube y del pie del selector de apps. Incluye todo 1.8.4 (Liquid Glass de píldora y widgets, cajón de apps, herramientas, llamadas VoIP, clima, etc.).
+- **Artefactos:** `releases/luma-1.8.5.apk` (2 046 191 B, SHA-256 `64bc7a2f52b7b43c4fdc893c18da147f21a7a6528800fe5cbb57c5cb0cf87135`), `releases/luma-1.8.5-mapping.txt.gz` (2 985 876 B, SHA-256 `f7d7e09bd2ac6a31d51863e5a084e9da95bb711baf0f6fa51dc672fec3627840`), `releases/SHA256SUMS.txt` y `releases/RELEASE_NOTES.md` en inglés solo de 1.8.5.
+- **Validación:** 315 unitarios OK; 108 goldens + 2 `WaveSliderGestureTest` OK en emulador API 34; APK release instalado y arrancado en emulador (`versionName=1.8.5`, `versionCode=23`).
+- **Documentación:** READMEs ES/EN/FR/PT actualizados a 1.8.5 (luma-1.8.5.apk, SHA-256, tamaño, 315 tests, 108 goldens, descripción de novedades, 11 iconos de tic) y `workflow_state.md`.
+- **Publicación:** commit de release en `main`, tag `v1.8.5` y GitHub Release publicada con APK + mapping: https://github.com/Amaru221/Luma/releases/tag/v1.8.5
+- **Pendiente:** validación física en Nothing A065 del overlay real, grabadora con micrófono físico, lanzar apps desde el cajón y YouTube real.

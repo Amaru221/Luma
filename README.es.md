@@ -9,7 +9,7 @@
     <img alt="Jetpack Compose · Material 3" src="https://img.shields.io/badge/Jetpack%20Compose-Material%206-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   </p>
   <p>
-    <img alt="311 tests unitarios" src="https://img.shields.io/badge/tests-311%20en%20verde-2EA043?style=flat-square">
+    <img alt="315 tests unitarios" src="https://img.shields.io/badge/tests-315%20en%20verde-2EA043?style=flat-square">
     <img alt="108 goldens" src="https://img.shields.io/badge/goldens-108-2EA043?style=flat-square">
     <img alt="APK release 1,9 MB" src="https://img.shields.io/badge/APK%20release-1%2C9%20MB-7C5CFF?style=flat-square">
     <img alt="Consumo ≈ 0,10 %/h" src="https://img.shields.io/badge/consumo-≈%200%2C10%20%25%2Fh-7C5CFF?style=flat-square">
@@ -32,21 +32,21 @@ Hecha en **Kotlin + Jetpack Compose**, con un núcleo puro (sin Android) para la
 
 ---
 
-## 📥 Descargar · Release 1.8.4
+## 📥 Descargar · Release 1.8.5
 
 | Archivo | Qué es |
 |---|---|
-| **[`releases/luma-1.8.4.apk`](releases/luma-1.8.4.apk)** | APK release **firmado** (R8 + shrinkResources, 2 046 099 B ~ 2,05 MB), listo para Android 8.0+. Incluye todas las funciones y correcciones de 1.8.3 (cajón de apps al mantener pulsado con hasta 8 apps y herramientas, reconocimiento event-driven de YouTube/vídeo, llamadas VoIP, widget del tiempo y más) más **1.8.4**: nuevo acabado **Liquid Glass** claro para la píldora flotante y sus widgets con receta de cristal tipo CSS (brillo diagonal blanco, borde blanco, brillo/reflejo interior, manchas de color del tema, teclas/botones y tiles de controles rápidos de cristal), sin los puntos decorativos de luz. Inicio, Ajustes y el tema principal de la app no cambian. |
+| **[`releases/luma-1.8.5.apk`](releases/luma-1.8.5.apk)** | APK release **firmado** (R8 + shrinkResources, 2 046 191 B ~ 2,05 MB), listo para Android 8.0+. Incluye todas las funciones y correcciones de 1.8.4 (píldora y widgets Liquid Glass claros, cajón de apps al mantener pulsado con hasta 8 apps y herramientas, seek de vídeo, llamadas VoIP, widget del tiempo y más) más **1.8.5**: avisos de batería minimalistas («100%» al cargar completa y «15%» con batería baja con tic de alerta/exclamación personalizable), icono tachado + X en los avisos de estado desconectados/apagados, cajón de aplicaciones solo con iconos sin nombres, fix del pie del selector de apps del cajón y seek de vídeo más fiable. |
 | [`releases/RELEASE_NOTES.md`](releases/RELEASE_NOTES.md) | Notas de la versión en inglés solo de esta versión (novedades, instalación, permisos, firma y cómo reproducirla). Es también el cuerpo de la release de GitHub. |
-| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 del APK y del mapping de R8 comprimido (`luma-1.8.4-mapping.txt.gz`). |
+| [`releases/SHA256SUMS.txt`](releases/SHA256SUMS.txt) | SHA-256 del APK y del mapping de R8 comprimido (`luma-1.8.5-mapping.txt.gz`). |
 | [`signing/`](signing/README.md) | Clave de distribución autofirmada (`luma-release.jks` + `keystore.properties`) para regenerar la release con la misma firma. |
 
-SHA-256 del APK: `e2af625517a093c59f59c63a8674205b51db707e6ec5de40b40690530c991b83`.
+SHA-256 del APK: `64bc7a2f52b7b43c4fdc893c18da147f21a7a6528800fe5cbb57c5cb0cf87135`.
 
 **Actualizaciones in-app:** en Inicio → **Acerca de la versión** se comprueba la última release publicada en [GitHub Releases](https://github.com/Amaru221/Luma/releases) y se descarga e instala en un toque (con permiso «Instalar apps desconocidas»). Para publicar una nueva versión: sube `versionCode`/`versionName`, compila `.\gradlew.bat :app:assembleRelease`, copia el APK a `releases/luma-X.Y.Z.apk` y crea la release de GitHub con el tag `vX.Y.Z` y ese APK como asset (`gh release create vX.Y.Z releases/luma-X.Y.Z.apk --notes-file releases/RELEASE_NOTES.md`). Sustituye `RELEASE_NOTES.md` por las **notas en inglés solo de esa versión** — no arrastres versiones anteriores. Certificado de firma (SHA-256): `78:F0:B0:37:41:41:17:33:8C:5F:8B:C3:B7:7B:0D:02:50:EC:47:45:09:35:44:D4:E6:E2:00:58:C9:09:AE:25`.
 
 ```powershell
-adb install -r releases\luma-1.8.4.apk
+adb install -r releases\luma-1.8.5.apk
 ```
 
 > **¿Venís de un APK debug?** La release está firmada con la clave de Luma, no con la clave de debug: Android no deja actualizar por encima de otra firma (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Desinstala primero la versión anterior (se pierden sus ajustes) e instala este APK; las siguientes releases con la misma clave ya se instalarán encima.
@@ -55,7 +55,7 @@ adb install -r releases\luma-1.8.4.apk
 
 Luma se distribuye **fuera de Google Play**, firmada con su propia clave de distribución (SHA-256 arriba) y usa permisos sensibles (accesibilidad, superposición, acceso a notificaciones). Por eso Android y Play Protect pueden mostrar un aviso o bloquear la instalación. **La app está limpia**: no tiene rastreadores, ni anuncios, ni conexiones ocultas; todo el código está en este repositorio y el APK coincide con el SHA-256 publicado.
 
-- **Play Protect dice que la app es peligrosa o bloquea la instalación:** abre **Play Store → perfil → Play Protect → engranaje**, desactiva temporalmente **Analizar apps con Play Protect**, instala `luma-1.8.4.apk` **desde Archivos o el navegador** (el actualizador interno no siempre muestra el bypass «Instalar de todos modos»), y vuelve a activar Play Protect después. Si aparece **Más detalles → Instalar de todos modos**, úsalo.
+- **Play Protect dice que la app es peligrosa o bloquea la instalación:** abre **Play Store → perfil → Play Protect → engranaje**, desactiva temporalmente **Analizar apps con Play Protect**, instala `luma-1.8.5.apk` **desde Archivos o el navegador** (el actualizador interno no siempre muestra el bypass «Instalar de todos modos»), y vuelve a activar Play Protect después. Si aparece **Más detalles → Instalar de todos modos**, úsalo.
 - **«Se ha denegado el acceso» al activar Accesibilidad (ajustes restringidos de Android 13+):** abre **Ajustes → Aplicaciones → Ver todas las apps → Luma → ⋮ → Permitir ajustes restringidos** y confirma con tu PIN/huella; después activa **Accesibilidad → Apps descargadas → Luma**. Si el menú no aparece, intenta activar Accesibilidad una vez para que salga la denegación y repite el paso.
 - **Compruébalo tú mismo:** compara el SHA-256 del APK con `releases/SHA256SUMS.txt` o deja que tu **agente de IA de confianza** revise el repositorio y el APK antes de instalar. No hay ningún problema en comprobarlo: hacerlo es siempre buena idea.
 
@@ -152,7 +152,7 @@ Más de 200 capturas del proceso (emulador y Nothing A065) en [`docs/screenshots
 | Área | Qué incluye |
 |---|---|
 | **Cápsula y tarjetas** | Cápsula compacta con hueco de cámara + **16 tarjetas**: Música, Carga, Linterna, Notificación, Grabación, Timer, Quick controls, Volumen, Transferencia, Barcode, Notas, Navegación, Búsqueda de apps e Idle (reloj + clima). Pila de tarjetas con mini-tarjetas promovibles, swipe horizontal para ciclar píldoras y gestos de arrastre en seek/brillo. |
-| **Cajón de apps al mantener pulsado** | Mantén pulsada la píldora compacta para abrir una tarjeta Material 3 con hasta **8 accesos**: apps instaladas (iconos reales, buscador, máximo 8) y herramientas integradas: linterna (enciende el flash real y abre su widget), grabadora (grabación real AAC/MP4 con permiso de micrófono, pausa/reanudar y parar) y cronómetro (pausa y reinicio). La rejilla se adapta al número de accesos (1-4 en una fila, 5-6 en 3 columnas, 7-8 en 4 columnas) y la píldora anterior vuelve al cerrar el cajón. |
+| **Cajón de apps al mantener pulsado** | Mantén pulsada la píldora compacta para abrir una tarjeta Material 3 con hasta **8 accesos**: apps instaladas (iconos reales, buscador, máximo 8) y herramientas integradas: linterna (enciende el flash real y abre su widget), grabadora (grabación real AAC/MP4 con permiso de micrófono, pausa/reanudar y parar) y cronómetro (pausa y reinicio). La rejilla se adapta al número de accesos (1-4 en una fila, 5-6 en 3 columnas, 7-8 en 4 columnas) y la píldora anterior vuelve al cerrar el cajón. Las fichas son solo iconos (sin nombres de apps/herramientas); el nombre queda como descripción de accesibilidad. |
 | **Carga** | Anillo verde luminoso que empieza arriba-centro, barre a la derecha y se cierra al 100 %; la píldora de carga permanece mientras el móvil está enchufado y deja pasar música, notificaciones y HUD de volumen por encima. Avisos de **carga completa** y **batería baja**. |
 | **Notificaciones** | `NotificationListenerService` real: agrupación por app, texto largo, acciones directas, descarte real y **respuesta inline** con `RemoteInput` (`ReplyActivity`). Pulsos compactos solo con el remitente. Interruptores por tipo en Inicio. |
 | **Chats: WhatsApp, Telegram, Signal y Discord** | Mensajes de WhatsApp / Business, Telegram / X / Plus, **Signal** y **Discord** con identidad de color propia, remitente, vista previa y respuesta inline. **Llamadas VoIP** de voz y vídeo vía `Notification.CallStyle`: píldora con el **logo de la app**, tarjeta y acciones reales Responder / Rechazar / Colgar / Silenciar. Los mensajes se anuncian con la propia píldora compacta (sin alerta secundaria), las llamadas entrantes muestran el nombre del contacto en la píldora compacta y los mensajes vienen activados por defecto; las llamadas son opcionales por app, con interruptores propios en Inicio. |
@@ -161,12 +161,12 @@ Más de 200 capturas del proceso (emulador y Nothing A065) en [`docs/screenshots
 | **Píldoras de mensaje: nombre o foto del contacto** | Elige **Contador / Nombre / Foto** para cada app de chat en el panel de la píldora. **Nombre** sustituye el contador del ala derecha por el nombre de quien escribe en el color de marca de la app; **Foto** usa la foto que trae la notificación (icono del remitente de `MessagingStyle` o icono grande) y, si falta, muestra su inicial. La cápsula crece de forma simétrica para mantener el hueco centrado, y el contador gana espacio extra para no cortarse. |
 | **Liquid Glass** | Estilo opcional (**Normal / Liquid Glass**) con vista previa en vivo: cristal claro tipo CSS dibujado en Compose (velo índigo `#0f1021` para legibilidad, brillo diagonal blanco, manchas de luz del tema, borde blanco con brillo/reflejo interior, destellos especulares y lente inferior coloreada; sin puntos de luz); se aplica a la píldora, avisos, píldoras apiladas y **las 16 tarjetas** (fondos translúcidos al ~34 % + carcasa de cristal) con controles de widgets como teclas/botones de cristal y tiles de controles rápidos; se guarda en DataStore (`pill_style`). Sin blur nativo de ventana para no bloquear la pantalla de bloqueo (la 1.3.4, retirada, lo introdujo y se corrigió en la 1.3.5). Inicio, Ajustes y el estilo sólido mantienen su tema original. |
 | **Linterna, batería y reloj** | Linterna real con `CameraManager` (brillo por niveles si el HAL lo soporta; en Nothing A065 se indica que el brillo es fijo). Batería, carga e Idle con hora, clima y batería. |
-| **Estado del sistema** | Avisos con icono + tic animado para bloqueo/desbloqueo (el candado se cierra al bloquear y se abre, con la animación inversa, al desbloquear, también sobre la pantalla de bloqueo), Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, hotspot, NFC, ahorro de batería, silencio/vibración y datos móviles. En Inicio, **interruptores individuales** (mismo estilo que el resto de switches, con el icono de cada aviso) para elegir cuáles quieres ver, con «Quitar todos / Marcar todos», guardados en DataStore. |
+| **Estado del sistema** | Avisos con icono + tic animado para bloqueo/desbloqueo (el candado se cierra al bloquear y se abre, con la animación inversa, al desbloquear, también sobre la pantalla de bloqueo), Wi‑Fi, auriculares, Bluetooth, modo avión, No molestar, ubicación, USB, hotspot, NFC, ahorro de batería, silencio/vibración y datos móviles. En Inicio, **interruptores individuales** (mismo estilo que el resto de switches, con el icono de cada aviso) para elegir cuáles quieres ver, con «Quitar todos / Marcar todos», guardados en DataStore. Los avisos de desconexión/apagado conservan el icono tachado y muestran una X a la derecha. |
 | **Tailscale, clima y quick controls** | Píldora con candado animado y **tarjeta minimalista de 100 dp** (estado en una línea «VPN conectada / VPN desconectada», Conectar / Desconectar y chip discreto «Abrir app»). **Con la VPN desconectada no tapa la píldora Idle**, pero sigue siendo una píldora activa: **desliza lateralmente para verla** (o promociónala desde la pila) y conéctala; al vaciarse la cola vuelve Idle. **Clima:** lectura real de la app del tiempo del teléfono o respaldo **Open-Meteo** por internet (sin app extra ni clave API). La ubicación sale de **GPS/red** si hay permiso; si no, de una **consulta IP** aproximada; Inicio y Live muestran la fuente, la insignia **Ubicación por IP (aprox.) / Ubicación por GPS / Notificación del teléfono**, un aviso claro y botones **Actualizar / Permitir GPS**. Temperatura, condición, sensación, H/L, UV, viento y humedad. La tarjeta Idle usa **paisaje nocturno con luna creciente** de noche y el paisaje diurno de día (`is_day` de Open-Meteo si existe; si no, la hora real 24 h: noche 19:00–05:59); el chip del clima muestra luna en lugar de sol de noche. Quick controls con panel de Internet, Bluetooth, DND y linterna. |
 | **Home, Demo, Lab y Live** | Inicio localizado en **ES / EN / FR / PT** (idioma del sistema automático, inglés como respaldo) con estado del overlay, permisos y switches persistidos (DataStore) agrupados por naturaleza: Carga y batería, Isla y reposo, Mensajería, Llamadas y notificaciones, Música/linterna/volumen, Red y tiempo, Bloqueo y pantalla. Demo interactiva con 14 toggles; Lab con scrub 0–1, rigidez, damping, slow-mo, HUD y replay; Live con el estado de cada fuente, la insignia IP/GPS del clima y pruebas de extremo a extremo de mensajes y llamadas de WhatsApp, Telegram, Signal y Discord, clima, media y respuestas. |
 | **Ajustes** | Hoja Material 3: **Hueco de cámara primero**; al abrir la hoja la **píldora real se ancla arriba sobre la barra de estado** con el hueco resaltado en **rojo y aro blanco**, y se ajusta en directo con los sliders de ancho y alto (el alto agranda la cápsula hasta 38 dp); **flechas ↑ ↓ ← →** bajo los sliders mueven la isla en pasos de 2 dp (la ventana, el hueco de cámara y la vista previa se desplazan juntos en directo) con **Restablecer**; las tarjetas expandidas siempre quedan centradas en pantalla; y la hoja usa un diálogo propio que no se cierra al hacer scroll; apariencia (Material You o 6 paletas), animación, auto-colapso, hápticos, overlay, efectos de entrada, botón **Restablecer valores** con confirmación y más. El pie **Listo** queda por encima de la barra de gestos en móviles Android 16 como el Nothing A065. |
 | **Panel de personalización por píldora** | Se abre desde la burbuja de icono (con lápiz) de cualquier fila de Inicio: **vista previa fiel en vivo** de la píldora real y de un aviso de ejemplo a tamaño real (geometría exacta de `IslandDimens`, alas partidas por el hueco de cámara, hueco oscuro, anillo de carga, Liquid Glass, tamaño real) con selectores **Izq. / Der.** alrededor de la cápsula. **Contenido:** animación (Quieta / Pulso / Brillo), velocidad (0,5x–2x), variante de contenido (Original / Compacto / Destacado) y **Contacto en la píldora** (Contador / Nombre / Foto) en filas de mensajería. **Icono:** opciones de dibujo por píldora, incluido el **icono propio de cada app** de chat (WhatsApp, Telegram, Signal, Discord) como opción por defecto en mensajes. **Color:** 16 paletas por lado (Automático + 15), sincronizadas con Inicio y el tic derecho. **Estilo:** relleno del icono (Tonificado / Relleno / Simple), 5 formas y 4 efectos (Ninguno / Resplandor / Halo / Sombra), aplicados de forma coherente a Carga, Clima en reposo, iconos de marca, Tailscale, llamadas y pulsos de aviso. **Entrada:** animación de entrada propia por píldora (Global heredada, Ninguna o cualquiera de los 7 efectos) con su propio color (Automático + 15 colores); Vice City conserva su paleta fija de atardecer. **Mostrar evento** reproduce el aviso de ejemplo; **Restablecer lado / todo** y persistencia en DataStore; las personalizaciones antiguas siguen siendo compatibles. |
-| **Tics y biblioteca de iconos** | Cada píldora guarda su propio tic derecho (8 iconos: tic, destello, estrella, corazón, rayo, campana, doble tic y pulgar; 5 cuadros: redondo, cuadrado redondeado, cuadrado, rombo o sin cuadro; y 15 colores + Automático). Los **29 iconos** de píldoras, avisos y tarjetas siguen disponibles; los de Demo/Lab están en Ajustes → Iconos → «Otros iconos». Todos los selectores (tics, iconos, colores, estilos, efectos, paletas) usan un **`ChoiceCarousel`** horizontal y se guardan en DataStore. |
+| **Tics y biblioteca de iconos** | Cada píldora guarda su propio tic derecho (11 iconos: tic, alerta, exclamación, cruz, destello, estrella, corazón, rayo, campana, doble tic y pulgar; 5 cuadros: redondo, cuadrado redondeado, cuadrado, rombo o sin cuadro; y 15 colores + Automático). Los **29 iconos** de píldoras, avisos y tarjetas siguen disponibles; los de Demo/Lab están en Ajustes → Iconos → «Otros iconos». Todos los selectores (tics, iconos, colores, estilos, efectos, paletas) usan un **`ChoiceCarousel`** horizontal y se guardan en DataStore. |
 | **Entrada y pulido visual** | 8 animaciones de entrada (Ninguna, **Chispas, Radar y Ondulado renovadas**, Halo, Pixels, Vice City y Halftone) con **previsualización en vivo** encima de los chips, `AnimatedTick` personalizable, `AnimatedPadlock`, `WaveSlider`, anillo de carga, tarjetas full-bleed alrededor del hueco y **despliegue de la píldora desde el centro (la cámara) hacia los lados** al cerrar la persiana de notificaciones. |
 
 > La interfaz, los textos del sistema y los avisos están localizados en **ES / EN / FR / PT** (idioma del sistema automático, inglés como respaldo). Algunas capturas de referencia y el contenido de ejemplo del laboratorio conservan textos en inglés.
@@ -236,7 +236,7 @@ flowchart TB
 git clone https://github.com/Amaru221/Luma.git
 cd Luma
 
-# Tests JVM (96 del núcleo + 215 de la app = 311)
+# Tests JVM (96 del núcleo + 219 de la app = 315)
 ./gradlew :island-core:test :app:testDebugUnitTest
 
 # APK debug
@@ -257,7 +257,7 @@ En Windows usa `.\gradlew.bat` con los mismos argumentos. Instalar y abrir:
 
 ```powershell
 # release empaquetada (firmada) o APK debug recién compilado
-adb install -r releases\luma-1.8.4.apk
+adb install -r releases\luma-1.8.5.apk
 # adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
@@ -302,15 +302,15 @@ python tools\perf_suite.py
 
 | Métrica | Resultado | Dónde |
 |---|---|---|
-| Tests unitarios | **311 en verde** (96 `island-core` + 215 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
+| Tests unitarios | **315 en verde** (96 `island-core` + 219 `:app`) | `./gradlew :island-core:test :app:testDebugUnitTest` |
 | Golden screenshots | **108** capturas de referencia Compose | `app/src/androidTest/assets/goldens/` |
 | Arranque en frío · Nothing A065 (Android 16) | **273,7 ms** con Baseline Profile vs 311,2 ms sin perfil (**−12,1 %**) | [`macrobenchmark_phone.md`](docs/measurements/macrobenchmark_phone.md) |
 | Animación con toques reales · Nothing A065 | 1 153 frames, **0,35 % janky**, 0 vsync perdidos, **89,8 Hz** | [`perf_phone.md`](docs/measurements/perf_phone.md) |
 | Arranque y frames · emulador API 34 (sin GPU) | 1 354 ms de arranque; línea base comparable entre rondas | [`perf_emulator.md`](docs/measurements/perf_emulator.md) |
 | Consumo · Nothing A065 | **≈ 0,10 %/h** de media (≈ 2,4 %/día): 0,15 %/h con pantalla encendida, 0,04 %/h en reposo; solo CPU | `workflow_state.md` (R30) |
-| Tamaño APK | debug **~18–21 MB** · release R8 firmado **2,05 MB** (`releases/luma-1.8.4.apk`) · benchmark **1,63 MB** | `releases/` · `app/build/outputs/apk/` |
+| Tamaño APK | debug **~18–21 MB** · release R8 firmado **2,05 MB** (`releases/luma-1.8.5.apk`) · benchmark **1,63 MB** | `releases/` · `app/build/outputs/apk/` |
 
-El **Baseline Profile** (290 reglas de clase) va empaquetado en `assets/dexopt/baseline.prof` con `profileinstaller`. El módulo `:benchmark` usa Macrobenchmark oficial (`StartupTimingMetric` y `FrameTimingMetric`). Luma 1.8.4 limita las animaciones decorativas lentas a 20-30 fps, separa el wallpaper del Demo en capas estáticas y móviles, pausa Demo fuera de primer plano y sustituye los sondeos en segundo plano por fuentes basadas en eventos; el morphing y los gestos interactivos mantienen refresco completo. La validación final de FPS/batería en hardware físico sigue pendiente (N18) y no se fuerza 120 Hz.
+El **Baseline Profile** (290 reglas de clase) va empaquetado en `assets/dexopt/baseline.prof` con `profileinstaller`. El módulo `:benchmark` usa Macrobenchmark oficial (`StartupTimingMetric` y `FrameTimingMetric`). Luma 1.8.5 limita las animaciones decorativas lentas a 20-30 fps, separa el wallpaper del Demo en capas estáticas y móviles, pausa Demo fuera de primer plano y sustituye los sondeos en segundo plano por fuentes basadas en eventos; el morphing y los gestos interactivos mantienen refresco completo. La validación final de FPS/batería en hardware físico sigue pendiente (N18) y no se fuerza 120 Hz.
 
 ---
 
@@ -368,7 +368,7 @@ Luma/
 3. **Internacionalización:** localización de la app ES / EN / FR / PT entregada en 1.7.0 (idioma del sistema automático, inglés como respaldo); mantener las cadenas nuevas sincronizadas en los cuatro idiomas.
 4. **Mejoras de la auditoría UX:** swipe/hora con Tailscale, Idle honesto sin clima demo, prioridades y HUD de volumen coherentes, pulido de Inicio/Ajustes.
 5. **N6 - Onboarding guiado de permisos (hecho):** bienvenida de 2 pasos con Omitir, checklist en vivo de overlay de accesibilidad, acceso a notificaciones y permiso de notificaciones, reutilizada en Inicio y Live.
-6. **N18 - Demo/overlay a 60/90/120 fps:** validar en hardware físico las optimizaciones de rendimiento/batería de 1.8.4 y decidir sobre 120 Hz.
+6. **N18 - Demo/overlay a 60/90/120 fps:** validar en hardware físico las optimizaciones de rendimiento/batería de 1.8.5 y decidir sobre 120 Hz.
 7. **N19 — Baseline Profile method-level:** ejecutar `BaselineProfileRule` en un entorno que lo permita.
 
 ---

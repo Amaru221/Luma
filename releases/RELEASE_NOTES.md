@@ -1,41 +1,53 @@
-# Luma 1.8.4 - Release notes
+# Luma 1.8.5 - Release notes
 
-**Date:** 1 January 2027 - **Package:** `com.floatingisland.app` - **versionCode:** 22 - **versionName:** 1.8.4
-**File:** [`luma-1.8.4.apk`](luma-1.8.4.apk) (2,046,099 bytes - ~2.05 MB) - **Signature:** Luma distribution key (self-signed, RSA 4096)
+**Date:** 2 January 2027 - **Package:** `com.floatingisland.app` - **versionCode:** 23 - **versionName:** 1.8.5
+**File:** [`luma-1.8.5.apk`](luma-1.8.5.apk) (2,046,191 bytes - ~2.05 MB) - **Signature:** Luma distribution key (self-signed, RSA 4096)
 **Requirements:** Android 8.0+ (API 26) - **targetSdk:** 35 (Android 15)
 
-Luma **1.8.4** rebuilds the **Liquid Glass** finish for the floating pill and its widgets using a new clear-glass recipe, on top of every 1.8.3 feature (long-press app drawer, tools, YouTube/video recognition), 1.8.2 fixes and all previous features. Existing settings and data are preserved.
+Luma **1.8.5** refines the battery notices, makes disconnection alerts clearer, cleans up the app drawer and ships two reliability fixes, on top of every 1.8.4 feature (Liquid Glass pill and widgets, app drawer tools, media/video, VoIP calls, weather and more). Existing settings and data are preserved.
 
 ---
 
-## What's new in 1.8.4
+## What's new in 1.8.5
 
-### Liquid Glass for the pill and its widgets
+### Minimal, clearer battery notices
 
-- **New clear-glass recipe:** the Liquid Glass pill and cards now follow a clean CSS-style glass language: a deep indigo `#0f1021` legibility veil, a bright diagonal white sheen, theme-coloured light spots (primary, secondary and tertiary), a contained top gloss, a crisp white border with theme refraction, an inner top highlight and bottom reflection, short specular dashes and a subtle coloured lens line along the lower edge.
-- **Widget controls become glass:** when Liquid Glass is active (or a card uses the Glass finish), the controls inside the expanded cards are restyled as reference glass keys and buttons:
-  - circular controls (play/pause, skip, shuffle, repeat, timer, recording, volume, transfer) with top/bottom inset highlights, a bottom dark lip and a pressed state that squashes, lifts 2 dp and lights an accent glow;
-  - primary actions as white-to-accent diagonal glass pills with a brighter border and white labels;
-  - quick-control tiles as glass cards with a glowing status chip; flashlight power button, Tailscale actions, call actions, notification reply/dismiss buttons, weather chip, date pill and idle stat boxes all follow the same glass language.
-- **Glass app drawer:** the long-press app drawer and its tiles use the same translucent card treatment, with tool icons in tinted glass.
-- **No point-light dots:** the two decorative light-reflection dots at the upper-left side of pills and cards were removed; the glass is defined only by the sheen, border, highlights and lens line.
-- **Scope respected:** the main app theme, Home, Settings, Demo dock and the solid capsule/widget style are unchanged. Liquid Glass changes only the floating pill and its cards/widgets when that style is selected.
-- **Style preview:** the pill-style preview inside its own frame now uses the vibrant violet/cyan/pink backdrop from the reference so the clear glass reads properly while comparing finishes.
+- **Full-charge notice:** the notice is now a compact **"100%"** pill instead of the longer "Carga completa" text. It shows a full-battery icon in the green bubble on the left, a bold tabular **100%** label in the middle and the animated check tick on the right. The percentage wording never clips (its right wing reserves room for bold digits, including large system font scales), and the full-charge tick stays customizable as before.
+- **Low-battery notice:** the notice is now a simple **"15%"** pill: battery-low icon on the left, bold percentage label and an **alert or exclamation symbol** on the right instead of a generic check.
+  - Two new right-tick glyphs are available everywhere ticks are customized: **Alert** (warning triangle) and **Exclamation**.
+  - The low-battery notice uses **Alert** by default, tinted with the notice's coral accent; you can switch to Exclamation (or any other glyph), chip shape and colour from the pill/notice editor in Home or Settings. Resetting returns to Alert.
+  - Existing installs that had stored the old generic check tick for every slot are migrated to the new Alert default without losing real customizations.
+
+### Clearer system status alerts when disconnecting or turning off
+
+- Wi-Fi, headphones, Bluetooth, airplane mode, Do Not Disturb, location/GPS, USB, hotspot and the other system status notices keep their coloured icon and check tick while connected/active.
+- When **disconnecting or switching off**, the pill keeps the crossed-out icon on the left and now shows an **X** on the right, using the same muted slate accent as the off state.
+- The X is the new **Cross** tick glyph, available in the tick pickers; glyph, chip shape and colour remain customizable per status notice as before. If you choose another glyph, it is also used for the off state; shape/colour-only changes keep the X. Lock/unlock pulses keep their check.
+
+### Cleaner icon-only app drawer
+
+- The long-press app drawer no longer draws app/tool names under the icons: each tile is just the centred app or tool icon.
+- The responsive grid (1-4 in one row, 5-6 in 3x2, 7-8 in 4x2), card heights, normal and Liquid Glass finishes are unchanged, and the name is kept as the tile's accessibility description for TalkBack.
+
+### Reliability fixes
+
+- **Apps and tools picker footer:** the "Remove all" / "Done" footer of the drawer picker dialog now stays visible inside the screen with system bars, cutouts and the keyboard (edge-to-edge with `WindowInsets.safeDrawing`, max height and a weighted scrollable list).
+- **Reliable video/media seek:** seeking now works across YouTube close/reopen, pill switches and buffering. Luma resolves the live media controller before every action, keeps a pending seek target per session token, waits 3.5 s (extended up to 8 s while buffering), retries up to 3 times every 450 ms if the player did not settle and logs diagnostics (`IslandMedia` / `IslandOverlay`).
 
 ### Compatibility
 
-- Version bump to **1.8.4 (versionCode 22)**; release signing key unchanged, so the APK installs over 1.8.3 and earlier release-signed installs without uninstalling and keeps all settings, customizations and overlay state.
-- Existing persisted data remains compatible (no new settings keys required).
-- All 1.8.3 features remain available: long-press app drawer with up to 8 apps and the flashlight, recorder and stopwatch tools, event-driven YouTube/video playback recognition, long-press drawer return behaviour, VoIP call controls, full weather widget and the rest of the island features.
+- Version bump to **1.8.5 (versionCode 23)**; release signing key unchanged, so the APK installs over 1.8.4 and earlier release-signed installs without uninstalling and keeps all settings, customizations and overlay state.
+- Existing persisted data remains compatible (the new low-battery tick default is migrated automatically).
+- Everything from 1.8.4 and earlier remains available: clear Liquid Glass pill/widgets, long-press app drawer with up to 8 shortcuts and the flashlight, recorder and stopwatch tools, event-driven YouTube/video playback recognition, VoIP call controls, full weather widget and the rest of the island features.
 
 ---
 
 ## Tests and quality
 
-- **311 unit tests passing** (96 `island-core` + 215 `:app`).
-- **108 golden screenshots + 2 WaveSlider gesture tests** verified on the API 34 emulator (3 instrumented tests OK); the 3 Liquid Glass goldens (`glass_pill_idle`, `glass_pill_music`, `glass_alert_message_whatsapp`) were re-recorded for the new renderer without point-light dots.
+- **315 unit tests passing** (96 `island-core` + 219 `:app`), including new tests for the low-battery tick defaults/overrides, the off-status cross rule and updated geometry/preview expectations.
+- **108 golden screenshots + 2 WaveSlider gesture tests** verified on the API 34 emulator (3 instrumented tests OK). Re-recorded goldens: `hole_notice_full_charge` (minimal 100% pill), `hole_notice_low_battery` (15% + alert tick) and the 7 off-status capsules `hole_alert_{wifi,headphones,bluetooth,airplane,dnd,location,usb}_off` (X tick).
 - Builds debug and release OK; release APK signed with R8 + resource shrinking and verified with `apksigner` (APK Signature Scheme v2) and `zipalign`.
-- Installed and launched on the API 34 emulator (`versionName=1.8.4`, `versionCode=22`); verified in Demo: compact glass pill, expanded music card with glass controls, quick-controls widget, idle widget with glass chips and stats, stacked mini-card and translucent app drawer. Home and Settings keep the original theme.
+- Installed and launched on the API 34 emulator (`versionName=1.8.5`, `versionCode=23`). Verified in the app/emulator along the way: full-charge and low-battery notices (including large system font scale), low-battery editor with Alert/Exclamation selection and persistence, icon-only app drawer from the Demo long-press, and the video seek flow with real YouTube.
 - Physical-hardware validation on Nothing A065 remains recommended for the accessibility overlay, real microphone recording, launching apps from the drawer and YouTube playback recognition.
 
 ---
@@ -44,21 +56,21 @@ Luma **1.8.4** rebuilds the **Liquid Glass** finish for the floating pill and it
 
 | File | What it is |
 |---|---|
-| `luma-1.8.4.apk` | Signed release APK, R8-minified and zipaligned. Ready to install and used by the in-app updater. |
-| `luma-1.8.4-mapping.txt.gz` | Compressed R8 mapping for this version (to deobfuscate crash traces). |
+| `luma-1.8.5.apk` | Signed release APK, R8-minified and zipaligned. Ready to install and used by the in-app updater. |
+| `luma-1.8.5-mapping.txt.gz` | Compressed R8 mapping for this version (to deobfuscate crash traces). |
 | `SHA256SUMS.txt` | SHA-256 hashes of the APK and mapping. |
 | `RELEASE_NOTES.md` | This document (used as the body of the GitHub release). |
 
 **APK SHA-256:**
 
 ```
-e2af625517a093c59f59c63a8674205b51db707e6ec5de40b40690530c991b83  luma-1.8.4.apk
+64bc7a2f52b7b43c4fdc893c18da147f21a7a6528800fe5cbb57c5cb0cf87135  luma-1.8.5.apk
 ```
 
 **Mapping SHA-256:**
 
 ```
-d1aa2058f61feb5a58c5933729d1d40355947b9af88fcc99a67266b5c55ef7f1  luma-1.8.4-mapping.txt.gz
+f7d7e09bd2ac6a31d51863e5a084e9da95bb711baf0f6fa51dc672fec3627840  luma-1.8.5-mapping.txt.gz
 ```
 
 **Signing certificate fingerprint (SHA-256):**
@@ -74,13 +86,13 @@ The key and its credentials live in `signing/` (`luma-release.jks` + `keystore.p
 ## Installation
 
 ### From the phone
-1. Copy `luma-1.8.4.apk` to the phone (or download it from the repository / GitHub release).
+1. Copy `luma-1.8.5.apk` to the phone (or download it from the repository / GitHub release).
 2. Open the file with the file manager and allow "Install unknown apps" for that app when asked.
-3. Open **Luma**; 1.8.4 updates over 1.8.3 keeping your settings and onboarding state.
+3. Open **Luma**; 1.8.5 updates over 1.8.4 keeping your settings and onboarding state.
 
 ### Via ADB
 ```powershell
-adb install -r releases\luma-1.8.4.apk
+adb install -r releases\luma-1.8.5.apk
 adb shell am start -n com.floatingisland.app/.MainActivity
 ```
 
