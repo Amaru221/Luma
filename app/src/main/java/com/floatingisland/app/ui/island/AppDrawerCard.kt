@@ -34,10 +34,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatingisland.app.i18n.Text
@@ -53,10 +53,11 @@ import com.floatingisland.core.model.AppDrawerTool
 import com.floatingisland.core.motion.IslandDimens
 
 /**
- * Clean headerless app drawer: just the user-selected apps/tools in a responsive grid (1-4 entries
- * on one row, 5-6 in 3x2, 7-8 in 4x2 with the last row centred). It follows the island theme: the
- * black capsule style gets a matching deep-black surface with vivid tool containers, while Liquid
- * Glass keeps the translucent frosted look. No title, count or header chrome is drawn.
+ * Clean headerless icon-only app drawer: just the user-selected apps/tools in a responsive grid
+ * (1-4 entries on one row, 5-6 in 3x2, 7-8 in 4x2 with the last row centred). No title, count,
+ * header chrome or per-app name labels are drawn; the tile keeps the app/tool name as its
+ * accessibility description. It follows the island theme: the black capsule style gets a matching
+ * deep-black surface with vivid tool containers, while Liquid Glass keeps the translucent frosted look.
  */
 @Composable
 internal fun AppDrawerCard(
@@ -128,7 +129,6 @@ internal fun AppDrawerCard(
             AppDrawerGrid(
                 entries = entries,
                 glass = glass,
-                labelColor = labelColor,
                 onEntry = callbacks.onDrawerEntry,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -140,7 +140,6 @@ internal fun AppDrawerCard(
 private fun AppDrawerGrid(
     entries: List<AppDrawerEntry>,
     glass: Boolean,
-    labelColor: Color,
     onEntry: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -168,7 +167,6 @@ private fun AppDrawerGrid(
                             AppDrawerTile(
                                 entry = entry,
                                 glass = glass,
-                                labelColor = labelColor,
                                 onClick = { onEntry(entry.id) },
                                 modifier = Modifier
                                     .width(cellWidth)
@@ -186,20 +184,20 @@ private fun AppDrawerGrid(
 private fun AppDrawerTile(
     entry: AppDrawerEntry,
     glass: Boolean,
-    labelColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tileModifier = modifier.semantics { contentDescription = entry.label }
     Surface(
         onClick = onClick,
         modifier = if (glass) {
-            modifier.glassCard(cornerDp = 20.dp, style = GlassStyle.Card, shadowElevation = 0.dp)
+            tileModifier.glassCard(cornerDp = 20.dp, style = GlassStyle.Card, shadowElevation = 0.dp)
         } else {
-            modifier
+            tileModifier
         },
         shape = RoundedCornerShape(20.dp),
         color = Color.Transparent,
-        contentColor = labelColor,
+        contentColor = Color.White,
         tonalElevation = 0.dp,
     ) {
         Column(
@@ -252,19 +250,6 @@ private fun AppDrawerTile(
                         .clip(RoundedCornerShape(13.dp)),
                 )
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = entry.label,
-                style = TextStyle(
-                    color = labelColor,
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

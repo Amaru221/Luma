@@ -1886,3 +1886,8 @@ Wi‑Fi on, avión off).
 - **Personalizable:** nuevo `TickGlyph.Cross` («Cruz»: `Icons.Rounded.Close`) disponible en todos los selectores de tic derecho; el tic sigue siendo personalizable por ranura (glifo, cuadro y color) como antes. Si el usuario elige otro glifo se respeta también en apagado; si solo cambia cuadro o color, el estado apagado conserva la X con ese estilo. El pulso de bloqueo/desbloqueo (`Unlock` activo) mantiene el check.
 - **i18n:** «Cruz» traducida en ES/EN/FR/PT (1472 claves por idioma).
 - **Pruebas y verificación:** `PillCustomizationTest` ampliado -> **315 unitarios OK** (96 core + 219 app); 7 goldens de estados apagados regrabados (`hole_alert_wifi_off`, `hole_alert_headphones_off`, `hole_alert_bluetooth_off`, `hole_alert_airplane_off`, `hole_alert_dnd_off`, `hole_alert_location_off`, `hole_alert_usb_off`) y **108 goldens + 2 `WaveSliderGestureTest` OK** en emulador API 34; builds debug/release OK.
+
+## Ronda 103 - Cajón de aplicaciones sin nombres bajo los iconos
+
+- **Cambio (`AppDrawerCard`):** las fichas del cajón muestran solo el icono (app instalada o herramienta), centrado en su celda, sin el texto del nombre debajo; se mantienen la cuadrícula 1-4 / 3×2 / 4×2, las alturas de tarjeta y los estilos sólido y Liquid Glass. El nombre se conserva como descripción de accesibilidad de la ficha (`contentDescription = entry.label`) para TalkBack.
+- **Verificación:** builds debug y release OK; 315 unitarios OK (96 core + 219 app); 108 goldens + 2 `WaveSliderGestureTest` OK; en emulador API 34 (Demo, pulsación larga en la píldora) el cajón muestra las herramientas (linterna, grabadora, cronómetro) solo con iconos, sin etiquetas.

@@ -1276,6 +1276,15 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 
 ---
 
+## Ronda 103 - Cajón de aplicaciones sin nombres bajo los iconos
+
+- **Cambio:** `AppDrawerCard` dibuja solo el icono de cada app o herramienta, centrado en su celda, sin el texto del nombre; se mantienen cuadrícula, alturas y estilos sólido/Liquid Glass. El nombre queda en `contentDescription` para accesibilidad.
+- **Verificación:** 315 unitarios OK (96 core + 219 app); 108 goldens + 2 `WaveSliderGestureTest` OK; builds debug/release OK; en emulador API 34 el cajón de Demo (pulsación larga) muestra linterna, grabadora y cronómetro solo con iconos.
+
+---
+
+---
+
 ## Punto activo: pendientes (N16, N28 y N29 cerrados)
 
 - **Pospuestos al final por decisión del usuario:** N13 (App search real), N14 (colores por tarjeta; cubierto en la ronda 93 con acabado y color de acento por tarjeta), N15 (tema claro/contraste alto), N17 (región táctil real con `OnComputeInternalInsets` / limitación conocida).
@@ -1638,6 +1647,7 @@ Leyenda: `Pendiente` · `En curso` · `Hecho` · `Bloqueado (motivo)`.
 | 100 | R100 | Pedido: arreglar el corte del aviso de carga completa y rediseñarlo minimalista dejando claro que la batería llegó al 100 % | `AlertIcon.BatteryFull` + aviso `100%` con `TickSlot.FullCharge`; icono de batería, texto 15 sp negrita centrado y tic; `alertWidthWithHole` reserva 10,5 dp/carácter para títulos con `%` | 313 unitarios OK (96 core + 217 app); `hole_notice_full_charge` regrabado (540×102) y 108 goldens + 2 WaveSlider OK; builds debug/release OK; demo de carga en emulador muestra «100%» sin cortes | **Hecho en local** (pendiente Nothing A065) |
 | 101 | R101 | Pedido: mejorar aviso de batería baja como píldora simple con símbolo derecho de alerta o exclamación, personalizable en la app | Aviso `15%` con `AlertIcon.BatteryLow` y `TickSlot.LowBattery`; nuevos `TickGlyph.Alert`/`Exclamation` con `Alert` por defecto y color coral automático; editor/preview y i18n ES/EN/FR/PT | 314 unitarios OK (96 core + 218 app); `hole_notice_low_battery` regrabado (540×102) y 108 goldens + 2 WaveSlider OK; builds debug/release OK | **Hecho en local** (pendiente Nothing A065) |
 | 102 | R102 | Pedido: avisos de sistema (Bluetooth, GPS, etc.): al desconectar mostrar icono tachado y una X a la derecha, personalizable como actualmente | Aviso de estado apagado con icono tachado + `TickGlyph.Cross` por defecto (`alertTickGlyph`) en gris pizarra; nueva «Cruz» en los selectores de tic derecho y i18n ES/EN/FR/PT | 315 unitarios OK (96 core + 219 app); 7 goldens `hole_alert_*_off` regrabados y 108 goldens + 2 WaveSlider OK; builds debug/release OK | **Hecho en local** (pendiente Nothing A065) |
+| 103 | R103 | Pedido: cajón de aplicaciones sin el texto del nombre de las aplicaciones | `AppDrawerCard` solo iconos centrados; sin etiquetas bajo las fichas y nombre en `contentDescription` de accesibilidad | 315 unitarios OK (96 core + 219 app); 108 goldens + 2 WaveSlider OK; builds debug/release OK; cajón verificado en emulador API 34 | **Hecho en local** (pendiente Nothing A065) |
 
 ---
 
